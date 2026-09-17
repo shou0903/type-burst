@@ -4,7 +4,7 @@ import {
   leaderboardKey,
   parseSurvivalRuleset,
   playerEntryKey,
-} from "./scores";
+} from "../../api/scores";
 
 describe("サバイバルランキングのルール世代キー", () => {
   it("v1の既存キーを一文字も変更しない", () => {

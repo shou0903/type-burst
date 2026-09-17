@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DAILY_SHARE_TARGET, HOME_SHARE_TARGET } from "../shareTarget";
-import { renderHtml } from "./share-page";
+import { DAILY_SHARE_TARGET, HOME_SHARE_TARGET } from "../../shareTarget";
+import { renderHtml } from "../../api/share-page";
 
 const base = {
   id: "Abcd2345Efgh",

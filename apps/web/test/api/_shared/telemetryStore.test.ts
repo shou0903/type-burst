@@ -11,7 +11,7 @@ import {
   isTelemetryRequestId,
   telemetryHashPlayerId,
   validateTelemetryBatch,
-} from "./telemetryStore";
+} from "../../../api/_shared/telemetryStore";
 
 type Command = { name: string; args: unknown[] };
 

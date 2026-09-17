@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { histogram, summarize } from "./statsMath";
+import { histogram, summarize } from "../../../api/_shared/statsMath";
 
 describe("summarize", () => {
   it("空配列は null を返す", () => {

@@ -4,13 +4,13 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 const mockAccepted = vi.fn();
 const mockDeleted = vi.fn();
 
-vi.mock("./_shared/shareStore.js", () => ({
+vi.mock("../../api/_shared/shareStore.js", () => ({
   getClientIp: () => "198.51.100.20",
   getRedis: () => ({}),
 }));
 
-vi.mock("./_shared/telemetryStore.js", async () => {
-  const actual = await vi.importActual<typeof import("./_shared/telemetryStore.js")>("./_shared/telemetryStore.js");
+vi.mock("../../api/_shared/telemetryStore.js", async () => {
+  const actual = await vi.importActual<typeof import("../../api/_shared/telemetryStore.js")>("../../api/_shared/telemetryStore.js");
   return {
     ...actual,
     RedisTelemetryStore: class {
@@ -20,7 +20,7 @@ vi.mock("./_shared/telemetryStore.js", async () => {
     },
   };
 });
-import handler from "./telemetry";
+import handler from "../../api/telemetry";
 
 function makeResponse(): VercelResponse & { statusCode: number; body: unknown; headers: Record<string, string> } {
   const response = {

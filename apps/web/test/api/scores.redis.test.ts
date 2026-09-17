@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import type Redis from "ioredis";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ensureRankingIndexes, leaderboardKey, playerLeaderboardKey, playerEntryKey, readRankingSnapshot, upsertBestScore } from "./scores";
+import { ensureRankingIndexes, leaderboardKey, playerLeaderboardKey, playerEntryKey, readRankingSnapshot, upsertBestScore } from "../../api/scores";
 
 // Optional isolated Lua integration suite. Point this at an installed ioredis-mock
 // module, never a production Redis URL. No network/database credentials are used.

@@ -15,7 +15,7 @@ export default defineConfig({
     include: [
       "packages/*/test/**/*.test.ts",
       "apps/web/src/**/*.test.ts",
-      "apps/web/api/**/*.test.ts",
+      "apps/web/test/api/**/*.test.ts",
       "apps/x-automation/test/**/*.test.ts",
     ],
   },

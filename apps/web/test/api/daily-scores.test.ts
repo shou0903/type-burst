@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCurrentChallenge } from "./daily-scores";
+import { isCurrentChallenge } from "../../api/daily-scores";
 
 describe("デイリー挑戦チケットの日付・経過時間検証", () => {
   it("同日の開始は2分+猶予まで受理し、それを超えたものは拒否する", () => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { VercelRequest } from "@vercel/node";
-import { isAuthorizedAdmin } from "./adminAuth";
+import { isAuthorizedAdmin } from "../../../api/_shared/adminAuth";
 
 function requestWith(authorization?: string): VercelRequest {
   return { headers: authorization === undefined ? {} : { authorization } } as unknown as VercelRequest;

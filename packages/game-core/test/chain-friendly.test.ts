@@ -21,7 +21,7 @@ describe("chain-friendly survival drops", () => {
     dropOnce(a); dropOnce(b); dropOnce(old);
     expect(a.getCore().getSnapshot()).toEqual(b.getCore().getSnapshot());
     expect(a.getCore().getSnapshot().blocks.length).toBe(old.getCore().getSnapshot().blocks.length);
-    const identity = (g: SurvivalGame) => g.getCore().getSnapshot().blocks.map(({ id, kind, phraseId, row, col }) => ({ id, kind, phraseId, row, col }));
+    const identity = (g: SurvivalGame) => g.getCore().getSnapshot().blocks.map(({ id, kind, displayText, row, col }) => ({ id, kind, displayText, row, col }));
     expect(identity(a)).toEqual(identity(old));
   });
 

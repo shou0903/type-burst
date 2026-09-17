@@ -113,7 +113,8 @@ export class GameController {
             // 盤面を読む楽しさと、TYPE BURSTを溜めて欲張る駆け引きは
             // 通常サバイバルだけに提供する。デイリーは既存の2分ルールを
             // 固定し、DUEL/チュートリアルの競技性・導線を変えない。
-            enableChainVision: true,
+            enableChainVision: false,
+            chainFriendlyDrops: true,
             enableBurstOvercharge: true,
             enableClutchClear: true,
           })

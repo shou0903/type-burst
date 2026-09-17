@@ -130,6 +130,7 @@ interface RankingViewer {
 interface RankingSnapshot {
   entries: ScoreEntry[];
   viewer: RankingViewer | null;
+  total: number;
 }
 
 function isSurvivalDifficulty(value: unknown): value is SurvivalDifficulty {
@@ -197,7 +198,7 @@ async function handleGet(req: VercelRequest, res: VercelResponse): Promise<void>
   const key = legacy ? `${leaderboardKey(ruleset, difficulty)}:legacy` : playerLeaderboardKey(ruleset, difficulty);
   // 順位・スコア・本人情報を同じRedis実行で読む。個別コマンドを順番に
   // 発行すると、読取中の投稿で「順位とスコアが逆転した表」が返り得る。
-  const { entries, viewer } = await readRankingSnapshot(
+  const { entries, viewer, total } = await readRankingSnapshot(
     redis,
     key,
     ruleset,
@@ -214,7 +215,7 @@ async function handleGet(req: VercelRequest, res: VercelResponse): Promise<void>
   );
   // クライアントはこの印を確認してからv2スコアを送る。旧APIへロールバックした
   // 直後にキャッシュ済みの新クライアントが残っても、v2記録をv1へ誤送信しない。
-  res.status(200).json({ entries, viewer, ruleset });
+  res.status(200).json({ entries, viewer, total, ruleset, view: legacy ? "legacy" : "players" });
 }
 
 /** sorted setと詳細ハッシュを1回のLua実行でスナップショット化する。 */
@@ -306,7 +307,7 @@ export async function readRankingSnapshot(
       -- become an object instead of the promised empty array.
       local entries_json = cjson.encode(entries)
       if #entries == 0 then entries_json = "[]" end
-      return '{"entries":' .. entries_json .. ',"viewer":' .. cjson.encode(viewer) .. '}'
+      return '{"entries":' .. entries_json .. ',"viewer":' .. cjson.encode(viewer) .. ',"total":' .. total .. '}'
     `,
     1,
     key,

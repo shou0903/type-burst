@@ -10,6 +10,8 @@ import type {
 } from "./types";
 
 export interface SurvivalGameOptions {
+  /** 通常サバイバルの落下色を連鎖向けに重み付けする。 */
+  chainFriendlyDrops?: boolean;
   /** null/未指定なら従来どおりトップアウトまで続く */
   timeLimitMs?: number | null;
   /** デイリー等で難易度とは別のtier構成を使う場合の上書き */
@@ -95,6 +97,7 @@ export class SurvivalGame {
             enableClutchClear: options.enableClutchClear === true,
           }
         : {
+            chainFriendlyDrops: options.chainFriendlyDrops === true,
             enableChainVision: options.enableChainVision === true,
             enableBurstOvercharge: options.enableBurstOvercharge === true,
             enableClutchClear: options.enableClutchClear === true,

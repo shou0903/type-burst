@@ -563,8 +563,8 @@ describe("候補入力中のミス", () => {
     }
   });
 
-  it("行上昇中もロックと入力途中を維持し、同じ試行のミスをPERFECTに反映する", () => {
-    const game = newGame("rise-keeps-phrase-attempt");
+  it.each([false, true])("連鎖補助=%s: 行上昇中もロックと入力途中を維持し、同じ試行のミスをPERFECTに反映する", (chainFriendlyDrops) => {
+    const game = new SurvivalGame("rise-keeps-phrase-attempt", PHRASES, GARBAGE_PHRASES, "normal", DEFAULT_CONFIG, { chainFriendlyDrops });
     startPlaying(game);
     const target: Block = {
       id: 9_994,

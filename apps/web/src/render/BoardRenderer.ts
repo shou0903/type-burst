@@ -538,12 +538,6 @@ export class BoardRenderer {
 
     this.drawBackground(snapshot);
     this.drawBlocks(snapshot, dtMs);
-    // 通常サバイバルだけが snapshot.chainPreviews を持つ。盤面の文字と危険線を
-    // 覆わない端部へ小さく重ね、候補を「課題リスト」ではなく読み取り補助として
-    // 見せる。解決中は盤面が動くため一旦隠す。
-    if (meta.phase === "playing" && !snapshot.resolving && snapshot.chainPreviews.length > 0) {
-      this.drawChainVision(snapshot);
-    }
     this.drawDangerLine(snapshot);
     if (this.opts.demoCue && this.firstDraw) this.drawDemoCue();
     this.updateAndDrawParticles(dtMs);
@@ -765,62 +759,6 @@ export class BoardRenderer {
 
     for (const id of this.displayPos.keys()) {
       if (!alive.has(id)) this.displayPos.delete(id);
-    }
-  }
-
-  /**
-   * 連鎖予測を各ブロックの右下端へ表示する。文字の中央領域と入力進捗バーを
-   * 避けるため、ラベルは最下部の余白へ置き、strongest候補だけ外周を発光させる。
-   * reduced-motion時も情報は残すが、点滅・拡大は行わない。
-   */
-  private drawChainVision(snapshot: PlayerSnapshot): void {
-    const ctx = this.ctx;
-    const previews = snapshot.chainPreviews.slice(0, 3);
-    for (let index = 0; index < previews.length; index += 1) {
-      const preview = previews[index];
-      if (!preview) continue;
-      const block = snapshot.blocks.find((candidate) => candidate.id === preview.blockId);
-      if (!block) continue;
-
-      const position = this.displayPos.get(block.id) ?? {
-        x: this.cellX(block.col),
-        y: this.cellY(block.row),
-      };
-      const strong = index === 0;
-      const cellLeft = position.x + 3;
-      const cellTop = position.y + 3;
-      const cellWidth = this.opts.cellW - 6;
-      const cellHeight = this.opts.cellH - 6;
-      const labelHeight = this.opts.drawText ? 16 : 10;
-      const labelWidth = this.opts.drawText ? 31 : 19;
-      // 下端の文字・進捗バーと重ならないよう、右上の端に独立した小さなタブを置く。
-      // 既存アイコンは左上にあるため、アイコンとも重ならない。
-      const x = cellLeft + cellWidth - labelWidth - 3;
-      const y = cellTop + 4;
-      // core の predictedDepth は直消しを1連鎖として数える。ここで+1すると
-      // 表示だけが実際の予測より1段ずれるため、そのまま表示する。
-      const chainCount = Math.max(1, preview.predictedDepth);
-
-      ctx.save();
-      if (strong && !this.reducedMotion) {
-        ctx.shadowColor = "rgba(255,215,94,0.85)";
-        ctx.shadowBlur = 10;
-      }
-      ctx.fillStyle = strong ? "rgba(67,53,20,0.94)" : "rgba(12,18,38,0.88)";
-      roundRect(ctx, x, y, labelWidth, labelHeight, Math.min(5, labelHeight / 2));
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = strong ? "#ffd75e" : "rgba(159,191,255,0.85)";
-      ctx.lineWidth = strong ? 1.8 : 1;
-      roundRect(ctx, x, y, labelWidth, labelHeight, Math.min(5, labelHeight / 2));
-      ctx.stroke();
-
-      ctx.font = `900 ${this.opts.drawText ? 10 : 7}px "Arial Black", sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = strong ? "#fff0a5" : "#dbe6ff";
-      ctx.fillText(`›${chainCount}`, x + labelWidth / 2, y + labelHeight / 2 + 0.5);
-      ctx.restore();
     }
   }
 

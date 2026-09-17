@@ -29,7 +29,7 @@ interface Props {
 type LoadState =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "loaded"; entries: RankingEntry[]; viewer: RankingViewer | null };
+  | { status: "loaded"; entries: RankingEntry[]; viewer: RankingViewer | null; total?: number };
 
 function formatTime(ms: number): string {
   const total = Math.floor(ms / 1000);
@@ -98,7 +98,7 @@ export function RankingScreen({ onBack, initialDifficulty = "normal" }: Props): 
     fetchRanking(difficulty, 100, view)
       .then((response) => {
         if (!cancelled) {
-          setState({ status: "loaded", entries: response.entries, viewer: response.viewer });
+          setState({ status: "loaded", entries: response.entries, viewer: response.viewer, total: response.total });
           setLastUpdated(Date.now());
           trackBehaviorEvent("ranking_action", {
             surface: "world",
@@ -165,6 +165,13 @@ export function RankingScreen({ onBack, initialDifficulty = "normal" }: Props): 
           ? "各難易度につき、1プレイヤーの最高得点だけを掲載。再挑戦でベストを更新しよう。"
           : "プレイヤー識別導入前の記録です。同じ人の複数の記録が含まれる場合があります。"}
       </p>
+      {state.status === "loaded" && state.total !== undefined && (
+        <p className="rk-record-explainer">
+          {view === "players" ? `登録プレイヤー ${state.total.toLocaleString()}人` : `保存記録 ${state.total.toLocaleString()}件`}
+          {` · 上位${Math.min(100, state.total)}件を表示`}
+          {view === "players" && state.total > 100 ? "（100位以下の自己ベストも保存・順位集計しています）" : ""}
+        </p>
+      )}
       <div className="rk-tabs" role="group" aria-label="難易度">
         {DIFFICULTY_ORDER.map((d, i) => (
           <button

@@ -101,7 +101,7 @@ describe.skipIf(!Mock)("one best per player: executable Redis Lua", () => {
   it("returns a true empty array before the first registration", async () => {
     await ensureRankingIndexes(redis, ruleset, "easy");
     const response = await readRankingSnapshot(redis, playerLeaderboardKey(ruleset, "easy"), ruleset, "easy", 100, null);
-    expect(response).toEqual({ entries: [], viewer: null });
+    expect(response).toEqual({ entries: [], viewer: null, total: 0 });
   });
 
   it("retains a player's old best outside the top 500", async () => {
@@ -109,5 +109,9 @@ describe.skipIf(!Mock)("one best per player: executable Redis Lua", () => {
     await write("person-0", 0);
     expect(await redis.zcard(playerLeaderboardKey(ruleset, "normal"))).toBe(502);
     expect(await redis.zscore(playerLeaderboardKey(ruleset, "normal"), "player:person-0")).toBe("1");
+    const snapshot = await readRankingSnapshot(redis, playerLeaderboardKey(ruleset, "normal"), ruleset, "normal", 100, "person-0");
+    expect(snapshot.entries).toHaveLength(100);
+    expect(snapshot.total).toBe(502);
+    expect(snapshot.viewer?.rank).toBe(502);
   });
 });

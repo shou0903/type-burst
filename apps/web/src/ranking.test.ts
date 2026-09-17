@@ -132,12 +132,22 @@ describe("通常ランキングの自己ベスト送信", () => {
   });
 
   it("旧記録は明示的に選んだときだけ取得する", async () => {
-    const fetchMock = vi.fn().mockImplementation(() => new Response(JSON.stringify({ entries: [], viewer: null, ruleset: "survival-v1" }), { status: 200 }));
+    const fetchMock = vi.fn().mockImplementation((url: string) => new Response(JSON.stringify({ entries: [], viewer: null, ruleset: "survival-v1", view: url.includes("view=legacy") ? "legacy" : "players" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     await fetchRanking("hard");
     await fetchRanking("hard", 100, "legacy");
     expect(fetchMock.mock.calls[0]?.[0]).toContain("view=players");
     expect(fetchMock.mock.calls[1]?.[0]).toContain("view=legacy");
+  });
+
+  it("旧APIがview指定を無視した表を旧記録として誤表示しない", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => new Response(JSON.stringify({ entries: [], viewer: null, ruleset: "survival-v1" }))));
+    await expect(fetchRanking("normal", 100, "legacy")).rejects.toThrow("更新待ち");
+  });
+
+  it("表示上位件数と登録全件数を区別する", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => new Response(JSON.stringify({ entries: [], viewer: null, ruleset: "survival-v1", view: "players", total: 502 }))));
+    expect((await fetchRanking("normal")).total).toBe(502);
   });
 
   it("明示的に異なるrulesetのAPIへは送信しない", async () => {

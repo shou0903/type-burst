@@ -32,6 +32,7 @@ export interface RankingViewer {
 export interface RankingResponse {
   entries: RankingEntry[];
   viewer: RankingViewer | null;
+  total?: number;
 }
 
 /** ランキング送信に必要な結果だけを表す型。分析データ全体は保持・再送しない。 */
@@ -129,11 +130,17 @@ export async function fetchRanking(
     entries?: unknown;
     viewer?: RankingViewer | null;
     ruleset?: unknown;
+    view?: unknown;
+    total?: unknown;
   };
   if (!isCompatibleRankingRuleset(data.ruleset)) throw new Error("ランキングのルール世代が一致しません");
+  if ((view === "legacy" && data.view !== "legacy") || (data.view !== undefined && data.view !== view)) {
+    throw new Error("ランキングAPIの更新待ちです。時間をおいて再試行してください");
+  }
   return {
     entries: Array.isArray(data.entries) ? (data.entries as RankingEntry[]) : [],
     viewer: data.viewer ?? null,
+    ...(typeof data.total === "number" && Number.isSafeInteger(data.total) && data.total >= 0 ? { total: data.total } : {}),
   };
 }
 

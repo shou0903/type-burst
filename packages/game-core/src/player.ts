@@ -52,6 +52,8 @@ interface IncomingGarbage {
 }
 
 export interface PlayerCoreOptions {
+  /** 通常サバイバル専用。落下色を既存の小グループ・段差へ寄せる。 */
+  chainFriendlyDrops?: boolean;
   /** 盤面から連鎖候補を読み取り専用で予測する */
   enableChainVision?: boolean;
   /** 100到達後もゲージを150まで溜め、BURSTのtierを強化する */
@@ -141,6 +143,7 @@ export class PlayerCore {
   private readonly includeRefillSpecials: boolean;
   private readonly dangerEnabled: boolean;
   private readonly enableChainVision: boolean;
+  private readonly chainFriendlyDrops: boolean;
   private readonly enableBurstOvercharge: boolean;
   private readonly enableClutchClear: boolean;
 
@@ -209,6 +212,7 @@ export class PlayerCore {
     this.includeRefillSpecials = options.includeRefillSpecials === true;
     this.dangerEnabled = options.dangerEnabled !== false;
     this.enableChainVision = options.enableChainVision === true;
+    this.chainFriendlyDrops = options.chainFriendlyDrops === true;
     this.enableBurstOvercharge = options.enableBurstOvercharge === true;
     this.enableClutchClear = options.enableClutchClear === true;
     this.pauseRise = options.pauseRise === true;
@@ -949,6 +953,7 @@ export class PlayerCore {
     let hasPrism = this.blocks.some((b) => b.kind === "prism");
 
     const rowAttrs: (Attribute | null)[] = [];
+    const firstNewBlock = this.blocks.length;
     let specialPlaced = false;
     for (let col = 0; col < columns; col++) {
       const row = heights[col]!;
@@ -982,6 +987,7 @@ export class PlayerCore {
       rowAttrs.push(attr);
       this.pushBlock("normal", attr, this.pickPhrase(), row, col);
     }
+    if (this.chainFriendlyDrops) this.improveDroppedRow(firstNewBlock);
     this.invalidateChainPreviews();
     // 行の追加は既存ブロックを移動・削除しないため、入力中の対象を
     // 継続する。candidateIds は追加前に作られたID集合のままなので、
@@ -1025,6 +1031,76 @@ export class PlayerCore {
       if (run < 4) return attr;
     }
     return shuffled[0]!;
+  }
+
+  /** 元の行と候補2行だけを比較。既存ブロックや入力中の言葉は変えない。 */
+  private improveDroppedRow(firstNewBlock: number): void {
+    const added = this.blocks.slice(firstNewBlock);
+    const existing = this.blocks.slice(0, firstNewBlock);
+    // 一度の落下だけで無制限に最適化しない。小さな選択肢を増やす補助に留める。
+    const quality = (): number => {
+      let depth = 0;
+      let opportunities = 0;
+      for (const block of this.blocks) {
+        if (block.kind !== "normal") continue;
+        const preview = this.predictChain(block, this.config.visibleRows + 2);
+        depth = Math.max(depth, preview.predictedDepth);
+        if (preview.predictedDepth >= 2) opportunities++;
+      }
+      return depth * 100 + Math.min(opportunities, 99);
+    };
+    let best = added.map(b => b.attribute);
+    let bestQuality = quality();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      this.blocks = [...existing];
+      const attributes: (Attribute | null)[] = [];
+      for (const block of added) {
+        if (block.kind === "normal") {
+          block.attribute = this.pickChainFriendlyAttribute(block.row, block.col, attributes);
+        }
+        attributes.push(block.attribute);
+        this.blocks.push(block);
+      }
+      const candidateQuality = quality();
+      if (candidateQuality > bestQuality) {
+        bestQuality = candidateQuality;
+        best = added.map(b => b.attribute);
+      }
+    }
+    added.forEach((block, i) => { block.attribute = best[i]!; });
+  }
+
+  /**
+   * 色を確定させるのではなく重み付けする。小グループを育て、1段違いの
+   * 同色を落下後につなげやすくする。巨大な同色塊や横一色には寄せない。
+   * 特殊ブロック・語句・落下周期・入力対象には触れない。
+   */
+  private pickChainFriendlyAttribute(row: number, col: number, previous: readonly (Attribute | null)[]): Attribute {
+    const weighted = ATTRIBUTES.map((attribute) => {
+      let run = 1;
+      for (let i = previous.length - 1; i >= 0 && previous[i] === attribute; i--) run++;
+      if (run >= 4) return { attribute, weight: 0 };
+      const probe: Block = {
+        id: -1, kind: "normal", attribute, row, col,
+        phraseId: "", displayText: "", readingKana: "",
+      };
+      const size = findGroup([...this.blocks, probe], probe, this.config.columns, this.config.visibleRows).length;
+      // 全色に機会を残しつつ、2〜4個のまとまりを作りやすくする。
+      let weight = size >= 2 && size <= 4 ? 4 : size > 5 ? 0.5 : 1;
+      // 下の1個を消すとつながる縦/横の段差。起点を選ぶ楽しさを残す。
+      const bridge = this.blocks.some((b) => b.kind === "normal" && b.attribute === attribute && (
+        (b.col === col && b.row === row - 2) ||
+        (Math.abs(b.col - col) === 1 && b.row === row - 1)
+      ));
+      if (bridge && size <= 4) weight += 3;
+      return { attribute, weight };
+    });
+    let roll = this.rng.next() * weighted.reduce((sum, item) => sum + item.weight, 0);
+    for (const item of weighted) {
+      roll -= item.weight;
+      if (roll < 0) return item.attribute;
+    }
+    return weighted.find((item) => item.weight > 0)!.attribute;
   }
 
   private generateInitialBoard(rows: number, includeSpecials: boolean): void {

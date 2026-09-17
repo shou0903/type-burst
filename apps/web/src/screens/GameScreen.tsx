@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import type { GameEvent } from "@type-burst/game-core";
 import { GameController, type AnySnapshot, type GameMode, type GameResult } from "../game/GameController";
 import { SoundEngine } from "../audio/SoundEngine";
-import { chainOpportunityHint } from "../chainOpportunity";
 import { useFitToViewport } from "../hooks/useFitToViewport";
 import {
   createFocusProgress,
@@ -356,8 +355,6 @@ export function GameScreen({
   const feverWarning = Boolean(player?.feverActive && feverSeconds <= 3);
   const showFeverPrimer = mode.type === "survival";
   const candidateCount = player?.candidateBlockIds.length ?? 0;
-  const opportunity = chainOpportunityHint(player ?? null);
-  const showChainVision = opportunity !== null;
   const challenge = focusProgress ? focusChallenge(focusProgress) : null;
 
   return (
@@ -545,18 +542,6 @@ export function GameScreen({
               </div>
             )}
           </div>
-
-          {mode.type === "survival" && (
-            <div
-              className={`chain-vision-hint badge-reserved${showChainVision ? "" : " badge-hidden"}`}
-              aria-hidden={!showChainVision}
-              aria-label={showChainVision ? "連鎖候補の表示" : undefined}
-            >
-              <span className="chain-vision-mark" aria-hidden="true">›</span>
-              <span>{opportunity?.title ?? "連鎖チャンス"}</span>
-              <small title={opportunity?.detail}>{opportunity?.detail ?? "盤面の数字が連鎖の目安"}</small>
-            </div>
-          )}
 
           {overdrive ? (
             <div

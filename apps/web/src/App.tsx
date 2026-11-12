@@ -430,6 +430,7 @@ export function App(): JSX.Element {
           reducedMotion={settings.reducedMotion}
           highContrast={settings.highContrast}
           fontScale={settings.fontScale}
+          showFurigana={settings.showFurigana}
           survivalBestScore={
             screen.mode.type === "survival"
               ? bestScore(currentResults, screen.mode.difficulty)
@@ -437,6 +438,11 @@ export function App(): JSX.Element {
           }
           tutorialCompletionStartsGame={firstRun}
           onTutorialComplete={completeTutorial}
+          onTutorialSkip={
+            firstRun
+              ? () => void startGame({ type: "survival", difficulty: "easy" }, undefined, "onboarding")
+              : undefined
+          }
           onFinish={finishGame}
           onQuit={() => setScreen({ name: "landing" })}
         />

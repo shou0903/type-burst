@@ -5,6 +5,13 @@ import type {
   GamePhase,
   PlayerSnapshot,
 } from "@type-burst/game-core";
+import { GARBAGE_PHRASES, PHRASES } from "@type-burst/phrase-content";
+
+/** 表示文 → 読みがな。表示文は phrase-content の検証で一意が保証されている。 */
+const READING_BY_TEXT: ReadonlyMap<string, string> = new Map(
+  [...PHRASES, ...GARBAGE_PHRASES].map((p) => [p.displayText, p.readingKana]),
+);
+const HAS_KANJI = /[㐀-鿿々〆ヶ]/;
 
 export const BOARD_COLS = 6;
 export const BOARD_ROWS = 10;
@@ -195,9 +202,12 @@ export class BoardRenderer {
   private pulseMs = 0;
   private firstDraw = true;
   private textCache = new Map<string, TextLayout>();
+  private rubyCache = new Map<string, { text: string; size: number } | null>();
   reducedMotion = false;
   highContrast = false;
   fontScale = 1;
+  /** 漢字を含む1行ブロックの上に読みがなを小さく添える(表示のみ) */
+  showFurigana = true;
 
   constructor(private readonly canvas: HTMLCanvasElement, opts: RendererOptions) {
     const ctx = canvas.getContext("2d");
@@ -857,7 +867,21 @@ export class BoardRenderer {
       };
 
       if (layout.lines.length === 1) {
-        drawLine(layout.lines[0]!, by + h / 2 + 2);
+        const ruby = this.furiganaFor(block.displayText, w - 16);
+        if (ruby) {
+          drawLine(layout.lines[0]!, by + h / 2 + 8);
+          ctx.font = `bold ${ruby.size}px "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
+          const ry = by + h / 2 + 8 - layout.size / 2 - ruby.size / 2 - 2;
+          if (this.highContrast) {
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "rgba(8,10,20,0.9)";
+            ctx.strokeText(ruby.text, bx + w / 2, ry, w - 16);
+          }
+          ctx.fillStyle = "rgba(255,255,255,0.86)";
+          ctx.fillText(ruby.text, bx + w / 2, ry, w - 16);
+        } else {
+          drawLine(layout.lines[0]!, by + h / 2 + 2);
+        }
       } else {
         const lineGap = layout.size + 3;
         drawLine(layout.lines[0]!, by + h / 2 - lineGap / 2 + 2);
@@ -962,6 +986,36 @@ export class BoardRenderer {
   }
 
   /** 1行で入り切らなければ2行に分けて、できるだけ大きな文字で描く */
+  /**
+   * 読みがなの描画指定。漢字を含まない・読みが長すぎて潰れる場合は null。
+   * 読みは入力判定に使う readingKana と同じものなので、表示と正解がずれない。
+   */
+  private furiganaFor(text: string, maxWidth: number): { text: string; size: number } | null {
+    if (!this.showFurigana || !HAS_KANJI.test(text)) return null;
+    const reading = READING_BY_TEXT.get(text);
+    if (!reading || reading === text) return null;
+    const key = `ruby:${text}`;
+    const cached = this.rubyCache.get(key);
+    if (cached !== undefined) return cached;
+    const ctx = this.ctx;
+    const prevFont = ctx.font;
+    let result: { text: string; size: number } | null = null;
+    const maxSize = Math.round(12 * this.fontScale);
+    const minSize = Math.round(9 * this.fontScale);
+    for (let size = maxSize; size >= minSize; size -= 1) {
+      ctx.font = `bold ${size}px "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
+      // 最小サイズでは横方向に2割まで詰めて収める(fillText の maxWidth で圧縮)
+      const limit = size === minSize ? maxWidth * 1.2 : maxWidth;
+      if (ctx.measureText(reading).width <= limit) {
+        result = { text: reading, size };
+        break;
+      }
+    }
+    ctx.font = prevFont;
+    this.rubyCache.set(key, result);
+    return result;
+  }
+
   private layoutText(text: string, maxWidth: number): TextLayout {
     const cached = this.textCache.get(text);
     if (cached) return cached;

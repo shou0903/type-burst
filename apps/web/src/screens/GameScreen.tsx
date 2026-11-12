@@ -17,10 +17,17 @@ interface Props {
   reducedMotion: boolean;
   highContrast: boolean;
   fontScale: number;
+  showFurigana: boolean;
   /** 現行 survival-v2 の同難易度ベスト。ペース表示ではなく差分目標にだけ使う。 */
   survivalBestScore: number;
   tutorialCompletionStartsGame: boolean;
   onTutorialComplete: () => void;
+  /**
+   * 初回チュートリアルの「スキップ」。渡された場合は終了確認を挟まず、
+   * そのまま最初のゲームへ進める。以前はスキップが終了確認→タイトル戻りに
+   * なっており、「説明はいいから遊びたい」初回ユーザーを離脱させていた。
+   */
+  onTutorialSkip?: () => void;
   onFinish: (result: GameResult) => void;
   onQuit: () => void;
 }
@@ -85,9 +92,11 @@ export function GameScreen({
   reducedMotion,
   highContrast,
   fontScale,
+  showFurigana,
   survivalBestScore,
   tutorialCompletionStartsGame,
   onTutorialComplete,
+  onTutorialSkip,
   onFinish,
   onQuit,
 }: Props): JSX.Element {
@@ -208,6 +217,7 @@ export function GameScreen({
       reducedMotion,
       highContrast,
       fontScale,
+      showFurigana,
       onSnapshot: publishSnapshot,
       onPlayerEvent: (event) => {
         if (event.type === "survivalFinished" || event.type === "duelFinished") {
@@ -373,8 +383,11 @@ export function GameScreen({
           <p className="tutorial-step-instruction">{snapshot.stepInstruction}</p>
           <div className="tutorial-banner-actions">
             {!snapshot.isLastStep && (
-              <button className="btn-secondary tutorial-skip" onClick={requestQuit}>
-                スキップ
+              <button
+                className="btn-secondary tutorial-skip"
+                onClick={onTutorialSkip ?? requestQuit}
+              >
+                {onTutorialSkip ? "スキップして初級へ" : "スキップ"}
               </button>
             )}
             <button

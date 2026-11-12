@@ -81,6 +81,8 @@ export interface Settings {
   reducedMotion: boolean;
   highContrast: boolean;
   fontScale: FontScale;
+  /** 漢字を含むブロックに読みがなを添える。表示だけで、判定・スコアには関与しない。 */
+  showFurigana: boolean;
 }
 
 export interface StoredResult {
@@ -121,6 +123,7 @@ function defaultSettings(): Settings {
     reducedMotion: prefersReducedMotion(),
     highContrast: false,
     fontScale: 1,
+    showFurigana: true,
   };
 }
 

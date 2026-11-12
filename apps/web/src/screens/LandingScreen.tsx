@@ -281,6 +281,14 @@ export function LandingScreen({
               />
               High Contrast
             </label>
+            <label className="lp-check">
+              <input
+                type="checkbox"
+                checked={settings.showFurigana}
+                onChange={(e) => onUpdateSettings({ showFurigana: e.target.checked })}
+              />
+              漢字に読みがなを表示
+            </label>
           </div>
           <div className="lp-settings-group">
             <span className="lp-settings-label">文字サイズ</span>

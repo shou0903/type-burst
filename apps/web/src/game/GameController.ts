@@ -51,6 +51,7 @@ export interface GameControllerOptions {
   reducedMotion: boolean;
   highContrast: boolean;
   fontScale: number;
+  showFurigana: boolean;
   onSnapshot: (snapshot: AnySnapshot) => void;
   /** 盤面に重ねない軽量な状態通知(HUDのaria-live等)。キー入力は通知しない。 */
   onPlayerEvent?: (event: GameEvent) => void;
@@ -135,6 +136,7 @@ export class GameController {
     this.renderer.reducedMotion = options.reducedMotion;
     this.renderer.highContrast = options.highContrast;
     this.renderer.fontScale = options.fontScale;
+    this.renderer.showFurigana = options.showFurigana;
     this.cpuRenderer =
       options.cpuCanvas && options.mode.type === "duel"
         ? new BoardRenderer(options.cpuCanvas, MINI_RENDERER_OPTIONS)

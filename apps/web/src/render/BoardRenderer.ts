@@ -13,6 +13,13 @@ const READING_BY_TEXT: ReadonlyMap<string, string> = new Map(
 );
 const HAS_KANJI = /[㐀-鿿々〆ヶ]/;
 
+/** HUDの「いま打っている言葉」に添える読みがな。漢字を含まない・読みが無い場合は null */
+export function readingOf(displayText: string): string | null {
+  if (!HAS_KANJI.test(displayText)) return null;
+  const reading = READING_BY_TEXT.get(displayText);
+  return reading && reading !== displayText ? reading : null;
+}
+
 export const BOARD_COLS = 6;
 export const BOARD_ROWS = 10;
 const DANGER_ROW = 8;
@@ -102,7 +109,10 @@ export interface FrameMeta {
  * ライム=「次に打つもの・押せる操作」、コバルト=放送の地色、赤=危険。
  */
 const UI = {
-  board: "#0F131F",
+  /** 盤面の外枠(紙) */
+  paper: "#FFFFFF",
+  /** マスのある面 */
+  board: "#F2F3F6",
   ink: "#0B0D12",
   cobalt: "#1238E8",
   cobaltLight: "#5C7CFF",
@@ -139,7 +149,7 @@ const ATTRIBUTE_STYLES: Record<Attribute, AttributeStyle> = {
 const GARBAGE_STYLE: BlockStyle = { fill: "#4A5165", bright: "#B4BCD0", dark: "#2E3342", text: UI.white };
 const BOMB_STYLE: BlockStyle = { fill: "#16181F", bright: "#FF8A2A", dark: "#0B0D12", text: UI.white };
 const PRISM_STYLE: BlockStyle = { fill: "#2A2550", bright: "#CBB8FF", dark: "#1A1736", text: UI.white };
-const PRISM_COLORS = ["#FF7A5C", "#7A9BFF", "#3FE0A4", "#FFE27A"];
+const PRISM_COLORS = ["#D8341C", "#1E4BF0", "#08875C", "#F5C21A"];
 
 /**
  * 演出用の粒子(D-116)。
@@ -369,7 +379,7 @@ export class BoardRenderer {
         // 消えたまとまりの中心から、その色の衝撃波を広げる
         if (!this.reducedMotion && event.cause !== "burst") {
           const first = event.blocks[0];
-          const ringColor = first?.attribute ? ATTRIBUTE_STYLES[first.attribute].bright : "#ffffff";
+          const ringColor = first?.attribute ? ATTRIBUTE_STYLES[first.attribute].fill : UI.ink;
           const k = this.opts.drawText ? 1 : 0.45;
           this.rings.push({
             x: cx,
@@ -391,7 +401,7 @@ export class BoardRenderer {
             vr: event.cause === "burst" ? 900 : 550,
             age: 0,
             life: 450,
-            color: event.cause === "burst" ? UI.lime : UI.amber,
+            color: event.cause === "burst" ? UI.cobalt : UI.amber,
             width: event.cause === "burst" ? 10 : 6,
           });
         }
@@ -419,7 +429,7 @@ export class BoardRenderer {
             age: 0,
             life: 760,
             size: 28,
-            color: UI.white,
+            color: UI.ink,
             anim: "fly",
             numeric: true,
           });
@@ -441,7 +451,7 @@ export class BoardRenderer {
             age: 0,
             life: 900,
             size,
-            color: hot ? "#FFB4A3" : great ? UI.lime : UI.white,
+            color: hot ? UI.red : great ? UI.cobalt : UI.ink,
             stroke: true,
             anim: "stamp",
             lines: event.chain >= 3,
@@ -452,10 +462,10 @@ export class BoardRenderer {
         // 盤面自体は固定し、フラッシュ・リング・粒子・文字でヒット感を出す。
         // カメラ移動とズームは文字入力中の視覚ノイズになるため使用しない(D-105)。
         if (!this.reducedMotion) {
-          if (event.cause === "burst") this.flash("#ffffff", 0.55);
+          if (event.cause === "burst") this.flash(UI.lime, 0.42);
           else if (event.cause === "bomb") this.flash(UI.amber, 0.3);
           else if (event.cause === "prism") this.flash("#bfa5ff", 0.32);
-          else if (event.chain >= 2) this.flash("#ffffff", Math.min(0.55, 0.1 + event.chain * 0.05));
+          else if (event.chain >= 2) this.flash(UI.cobalt, Math.min(0.22, 0.04 + event.chain * 0.025));
 
         }
         break;
@@ -471,7 +481,7 @@ export class BoardRenderer {
         break;
       case "burstFired":
         if (!this.reducedMotion) {
-          this.flash("#ffffff", 0.6);
+          this.flash(UI.lime, 0.45);
           this.sweep = { age: 0, life: 560 };
         }
         if (this.opts.drawText) {
@@ -499,7 +509,7 @@ export class BoardRenderer {
               vr: 700,
               age: 0,
               life: 600,
-              color: i === 1 ? UI.white : UI.lime,
+              color: i === 1 ? UI.ink : UI.cobalt,
               width: 6,
             });
           }
@@ -574,13 +584,13 @@ export class BoardRenderer {
     if (this.reducedMotion) return;
 
     let colors: string[];
-    let core = "#ffffff";
-    if (kind === "bomb") colors = [UI.amber, "#FF7A5C", "#ffffff"];
+    let core: string = UI.cobalt;
+    if (kind === "bomb") colors = [UI.amber, "#D8341C", UI.ink];
     else if (kind === "prism") colors = PRISM_COLORS;
     else if (attribute) {
-      colors = [ATTRIBUTE_STYLES[attribute].bright, ATTRIBUTE_STYLES[attribute].fill, "#ffffff"];
-      core = ATTRIBUTE_STYLES[attribute].bright;
-    } else colors = [GARBAGE_STYLE.bright, "#ffffff"];
+      colors = [ATTRIBUTE_STYLES[attribute].fill, ATTRIBUTE_STYLES[attribute].dark, ATTRIBUTE_STYLES[attribute].fill];
+      core = ATTRIBUTE_STYLES[attribute].fill;
+    } else colors = [GARBAGE_STYLE.fill, GARBAGE_STYLE.dark];
     const pick = (): string => colors[Math.floor(Math.random() * colors.length)]!;
 
     const scale = this.opts.drawText ? 1 : 0.45;
@@ -617,7 +627,7 @@ export class BoardRenderer {
         vy: Math.sin(angle) * speed,
         life: 220 + Math.random() * 200,
         size: (1.6 + Math.random() * 1.6) * scale,
-        color: Math.random() < 0.5 ? "#ffffff" : pick(),
+        color: Math.random() < 0.3 ? UI.ink : pick(),
         rot: 0, spin: 0, gravity: 120, drag: 3.2,
       });
     }
@@ -635,7 +645,7 @@ export class BoardRenderer {
         vy: Math.sin(angle) * speed - 40 * scale,
         life: 520 + Math.random() * 200,
         size: (7 + Math.random() * 5) * scale,
-        color: i % 2 === 0 ? UI.lime : "#ffffff",
+        color: i % 2 === 0 ? UI.cobalt : UI.ink,
         rot: 0, spin: 0, gravity: 60, drag: 2.4,
       });
     }
@@ -653,7 +663,7 @@ export class BoardRenderer {
         vy: -(10 + Math.random() * 30) * scale,
         life: 300 + Math.random() * 160,
         size: (2.5 + Math.random() * 2.5) * scale,
-        color: "rgba(200,210,235,0.9)",
+        color: "rgba(11,13,18,0.5)",
         rot: 0, spin: 0, gravity: 40, drag: 3,
       });
     }
@@ -714,6 +724,9 @@ export class BoardRenderer {
     slantRect(ctx, x, y, width, height, height * 0.35);
     ctx.fillStyle = UI.lime;
     ctx.fill();
+    ctx.strokeStyle = UI.ink;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = UI.ink;
@@ -735,19 +748,19 @@ export class BoardRenderer {
     const ctx = this.ctx;
     const small = !this.opts.drawText;
     const b = this.boardRect();
-    ctx.fillStyle = UI.board;
+    ctx.fillStyle = UI.paper;
     ctx.fillRect(0, 0, this.w, this.h);
-    // 盤面の内側をわずかに明るくして、枠の外と区別する
-    ctx.fillStyle = "rgba(255,255,255,0.022)";
+    // マスのある面をわずかに灰色にして、枠の外と区別する
+    ctx.fillStyle = UI.board;
     ctx.fillRect(b.x, b.y, b.w, b.h);
 
     // 列の境目はごく薄い線、交点には中継画面の基準点のような小さな十字
-    ctx.fillStyle = "rgba(255,255,255,0.035)";
+    ctx.fillStyle = "rgba(11,13,18,0.045)";
     for (let c = 1; c < BOARD_COLS; c++) {
       ctx.fillRect(b.x + c * this.opts.cellW - 0.5, b.y, 1, b.h);
     }
     const m = small ? 2 : 4;
-    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.strokeStyle = "rgba(11,13,18,0.2)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let c = 0; c <= BOARD_COLS; c++) {
@@ -788,9 +801,10 @@ export class BoardRenderer {
       alpha = this.reducedMotion ? 1 : 0.65 + 0.35 * Math.sin(this.pulseMs / 85);
       fullFrame = small ? 2 : 4;
     } else if (snapshot.burstReady) {
+      // 白地ではライムの細線が見えにくいので、太い帯にして四隅を墨で締める
       frame = UI.lime;
-      alpha = this.reducedMotion ? 1 : 0.6 + 0.4 * Math.sin(this.pulseMs / 160);
-      fullFrame = small ? 1 : 2;
+      alpha = this.reducedMotion ? 1 : 0.7 + 0.3 * Math.sin(this.pulseMs / 160);
+      fullFrame = small ? 2 : 6;
     }
     const compact = this.opts.cellW < 90;
     const off = small ? 3 : Math.min(8, Math.round(this.opts.pad * 0.45));
@@ -801,7 +815,8 @@ export class BoardRenderer {
       ctx.lineWidth = fullFrame;
       ctx.strokeRect(b.x - off, b.y - off, b.w + off * 2, b.h + off * 2);
     }
-    ctx.globalAlpha = fullFrame > 0 ? alpha : 1;
+    ctx.globalAlpha = 1;
+    if (snapshot.burstReady && !snapshot.feverActive) ctx.strokeStyle = UI.ink;
     cornerMarks(ctx, b.x - off, b.y - off, b.w + off * 2, b.h + off * 2, small ? 8 : compact ? 14 : 24, small ? 2 : compact ? 3 : 4);
     ctx.restore();
   }
@@ -1046,7 +1061,7 @@ export class BoardRenderer {
     const off = (small ? 3 : 6) + (small ? 8 : 20) * (1 - easeOutCubic(t));
     ctx.save();
     ctx.globalAlpha = 0.35 + 0.65 * easeOutCubic(t);
-    ctx.strokeStyle = UI.lime;
+    ctx.strokeStyle = UI.ink;
     cornerMarks(ctx, pos.x + 3 - off, pos.y + 3 - off, w + off * 2, h + off * 2, small ? 5 : 12, small ? 2 : 3);
     // 吸い付いた瞬間にブロック全体をライムで一瞬照らす
     ctx.globalAlpha = 0.28 * (1 - t);
@@ -1073,10 +1088,9 @@ export class BoardRenderer {
     const band = this.h * 0.28;
     const grad = ctx.createLinearGradient(0, y - band, 0, y + band * 0.3);
     grad.addColorStop(0, "rgba(198,244,50,0)");
-    grad.addColorStop(0.75, "rgba(226,255,150,0.85)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
+    grad.addColorStop(0.75, "rgba(198,244,50,0.8)");
+    grad.addColorStop(1, "rgba(198,244,50,0)");
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = 1 - t * 0.8;
     ctx.fillStyle = grad;
     ctx.fillRect(0, y - band, this.w, band * 1.3);
@@ -1116,14 +1130,18 @@ export class BoardRenderer {
       }
       const t = this.reducedMotion ? 0 : Math.min(1, (this.pulseMs - start) / 200);
       const grow = this.reducedMotion ? 2 : 2 + 9 * easeOutCubic(t);
+      // 白地の盤面でも弾けたのが分かるよう、白い板を墨の線で縁取り、外側に属性色の線を重ねる
       ctx.globalAlpha = 0.95 * (1 - t * 0.75);
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(bx - grow, by - grow, w + grow * 2, h + grow * 2);
+      ctx.strokeStyle = UI.ink;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx - grow, by - grow, w + grow * 2, h + grow * 2);
       if (!this.reducedMotion) {
         ctx.globalAlpha = (1 - t) * 0.9;
-        ctx.strokeStyle = style.bright;
+        ctx.strokeStyle = style.fill;
         ctx.lineWidth = 4;
-        ctx.strokeRect(bx - grow - 3, by - grow - 3, w + grow * 2 + 6, h + grow * 2 + 6);
+        ctx.strokeRect(bx - grow - 4, by - grow - 4, w + grow * 2 + 8, h + grow * 2 + 8);
       }
       ctx.restore();
       return;
@@ -1166,6 +1184,11 @@ export class BoardRenderer {
     ctx.fillStyle = style.dark;
     ctx.fillRect(bx, by + h - base, w, base);
     ctx.restore();
+    // 白地の上で黄色いブロックの輪郭が溶けないよう、すべてのブロックに薄い墨の縁を付ける
+    ctx.strokeStyle = "rgba(11,13,18,0.22)";
+    ctx.lineWidth = 1;
+    roundRect(ctx, bx + 0.5, by + 0.5, w - 1, h - 1, radius);
+    ctx.stroke();
 
     // 属性の札(左上の斜めの板)と形
     if (small) {
@@ -1186,19 +1209,23 @@ export class BoardRenderer {
 
     // 状態ごとの縁取り
     if (block.state === "locked") {
-      // 黒の縁の上にライムを重ね、黄色いブロックの上でも狙いがはっきり見えるようにする
+      // 墨・ライム・墨の三重の縁。白地の上でも黄色いブロックの上でも狙いがはっきり見える
       ctx.strokeStyle = UI.ink;
-      ctx.lineWidth = small ? 3 : 6;
-      roundRect(ctx, bx + 1, by + 1, w - 2, h - 2, radius);
+      ctx.lineWidth = small ? 3 : 4;
+      roundRect(ctx, bx + 0.5, by + 0.5, w - 1, h - 1, radius);
       ctx.stroke();
       ctx.strokeStyle = UI.lime;
-      ctx.lineWidth = small ? 2 : 3;
-      roundRect(ctx, bx - 1.5, by - 1.5, w + 3, h + 3, radius + 1);
+      ctx.lineWidth = small ? 2 : 4;
+      roundRect(ctx, bx - 2, by - 2, w + 4, h + 4, radius + 1);
       ctx.stroke();
-      const off = small ? 3 : 6;
+      ctx.strokeStyle = UI.ink;
+      ctx.lineWidth = small ? 1 : 1.5;
+      roundRect(ctx, bx - 4.5, by - 4.5, w + 9, h + 9, radius + 2);
+      ctx.stroke();
+      const off = small ? 4 : 8;
       cornerMarks(ctx, bx - off, by - off, w + off * 2, h + off * 2, small ? 5 : 12, small ? 2 : 3);
     } else if (block.state === "candidate") {
-      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.strokeStyle = "rgba(255,255,255,0.95)";
       ctx.lineWidth = 2;
       roundRect(ctx, bx + 1, by + 1, w - 2, h - 2, radius);
       ctx.stroke();
@@ -1466,7 +1493,6 @@ export class BoardRenderer {
           break;
         }
         case "spark": {
-          ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = 1 - t;
           ctx.strokeStyle = p.color;
           ctx.lineWidth = p.size;
@@ -1480,11 +1506,9 @@ export class BoardRenderer {
         case "glow": {
           const r = p.size * (0.5 + easeOutCubic(t) * 0.9);
           const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-          grad.addColorStop(0, "rgba(255,255,255,0.9)");
-          grad.addColorStop(0.35, p.color);
+          grad.addColorStop(0, p.color);
           grad.addColorStop(1, "rgba(255,255,255,0)");
-          ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = (1 - t) * 0.7;
+          ctx.globalAlpha = (1 - t) * 0.35;
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
@@ -1501,7 +1525,6 @@ export class BoardRenderer {
         }
         case "star": {
           const s = p.size * (t < 0.3 ? t / 0.3 : 1 - (t - 0.3) * 0.8);
-          ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = 1 - t * 0.6;
           ctx.strokeStyle = p.color;
           ctx.lineWidth = 2;
@@ -1646,8 +1669,9 @@ export class BoardRenderer {
         slantRect(ctx, -cw / 2, -chipH / 2, cw, chipH, chipH * 0.35);
         ctx.fillStyle = popup.bg ?? UI.cobalt;
         ctx.fill();
-        if (popup.bg === UI.ink) {
-          ctx.strokeStyle = popup.color;
+        if (popup.bg === UI.ink || popup.bg === UI.lime) {
+          // 墨の札は文字色で、ライムの札は墨で縁取り、白地の上でも形を保つ
+          ctx.strokeStyle = popup.bg === UI.ink ? popup.color : UI.ink;
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
@@ -1665,14 +1689,11 @@ export class BoardRenderer {
       if (popup.stroke !== false) {
         ctx.lineWidth = Math.max(4, popup.size / 9);
         ctx.lineJoin = "round";
-        ctx.strokeStyle = "rgba(11,13,18,0.92)";
+        ctx.strokeStyle = "#ffffff";
         ctx.strokeText(popup.text, left, 0);
       }
-      ctx.shadowColor = popup.color;
-      ctx.shadowBlur = this.reducedMotion ? 0 : popup.size >= 36 ? 18 : 0;
       ctx.fillStyle = popup.color;
       ctx.fillText(popup.text, left, 0);
-      ctx.shadowBlur = 0;
       if (popup.sub) {
         // 「れんさ」は数字の右下に斜めの札で添える
         const sx = left + mainW + subGap;
@@ -1680,6 +1701,11 @@ export class BoardRenderer {
         slantRect(ctx, sx, sy, subW, subH, subH * 0.35);
         ctx.fillStyle = popup.subBg ?? UI.cobalt;
         ctx.fill();
+        if (popup.subBg === UI.lime) {
+          ctx.strokeStyle = UI.ink;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
         ctx.font = subFont;
         ctx.fillStyle = popup.subFg ?? UI.white;
         ctx.textAlign = "center";
@@ -1741,7 +1767,8 @@ export class BoardRenderer {
   private drawOverlay(meta: FrameMeta): void {
     const ctx = this.ctx;
     if (meta.phase === "countdown") {
-      ctx.fillStyle = "rgba(11,13,18,0.8)";
+      // 中継の「本番前」。明るい幕に墨の大きな数字
+      ctx.fillStyle = "rgba(236,238,241,0.9)";
       ctx.fillRect(0, 0, this.w, this.h);
       const seconds = Math.max(1, Math.ceil(meta.countdownMsLeft / 1000));
       const frac = 1 - ((meta.countdownMsLeft % 1000) || 1000) / 1000;
@@ -1752,34 +1779,46 @@ export class BoardRenderer {
       ctx.font = `italic 800 160px ${NUM_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = UI.ink;
       ctx.fillText(String(seconds), 0, 4);
       ctx.restore();
       // 1秒ごとに縮むライムの帯
-      const barW = 120 * (1 - frac);
-      slantRect(ctx, this.w / 2 - 60, this.h / 2 + 78, Math.max(8, barW), 8, 4);
+      const barW = Math.max(10, 120 * (1 - frac));
+      slantRect(ctx, this.w / 2 - 60, this.h / 2 + 78, barW, 10, 4);
       ctx.fillStyle = UI.lime;
       ctx.fill();
+      ctx.strokeStyle = UI.ink;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       ctx.font = `bold 16px ${JP_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = "rgba(255,255,255,0.8)";
-      ctx.fillText("キーボードの英数入力モードで待機", this.w / 2, this.h / 2 + 116);
+      ctx.fillStyle = "#2A2E36";
+      ctx.fillText("キーボードの英数入力モードで待機", this.w / 2, this.h / 2 + 118);
     } else if (meta.phase === "playing") {
       if (meta.elapsedMs < 650) {
+        ctx.save();
+        ctx.globalAlpha = this.reducedMotion ? 1 : 1 - meta.elapsedMs / 650;
+        const cw = 280;
+        const ch = 128;
+        slantRect(ctx, (this.w - cw) / 2, (this.h - ch) / 2, cw, ch, 40);
+        ctx.fillStyle = UI.lime;
+        ctx.fill();
+        ctx.strokeStyle = UI.ink;
+        ctx.lineWidth = 2;
+        ctx.stroke();
         ctx.font = `italic 800 110px ${NUM_FONT}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.globalAlpha = this.reducedMotion ? 1 : 1 - meta.elapsedMs / 650;
-        ctx.fillStyle = UI.lime;
-        ctx.fillText("GO!", this.w / 2, this.h / 2 + 4);
-        ctx.globalAlpha = 1;
+        ctx.fillStyle = UI.ink;
+        ctx.fillText("GO!", this.w / 2, this.h / 2 + 6);
+        ctx.restore();
       }
     } else if (meta.phase === "ended" && meta.endText) {
-      ctx.fillStyle = "rgba(11,13,18,0.6)";
+      ctx.fillStyle = "rgba(236,238,241,0.6)";
       ctx.fillRect(0, 0, this.w, this.h);
       const color = meta.endColor ?? "#ffffff";
-      const ascii = /^[\x20-\x7e…]+$/.test(meta.endText);
+      const ascii = /^[ -~…]+$/.test(meta.endText);
       this.drawBandPopup(
         {
           text: meta.endText, x: this.w / 2, y: this.h / 2, age: 0, life: 1,

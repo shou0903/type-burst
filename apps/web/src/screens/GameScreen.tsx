@@ -10,6 +10,9 @@ import {
 } from "../focusContract";
 import { bandDuration, trackBehaviorEvent } from "../behaviorTelemetry";
 import type { GameFeature, TelemetryPropertiesMap } from "../telemetryContract";
+import { readingOf } from "../render/BoardRenderer";
+import { fingerForKey, keyCapLabel } from "../game/fingerGuide";
+import "./GameScreen.css";
 
 interface Props {
   mode: GameMode;
@@ -47,40 +50,36 @@ function gameEventCue(event: GameEvent): string | null {
   switch (event.type) {
     case "burstTierChanged":
       return event.tier === "max"
-        ? "MAX BURST 準備完了"
+        ? "TYPE BURST 5段ぶん たまった"
         : event.tier === "power"
-          ? "POWER BURST 準備完了"
+          ? "TYPE BURST 4段ぶん たまった"
           : event.tier === "ready"
-            ? "BURST 準備完了。Enterで発動"
+            ? "TYPE BURST が使える。Enterで発動"
             : null;
     case "burstFired":
-      return event.tier === "max"
-        ? `MAX BURST 発動。${event.rows}行を消去`
-        : event.tier === "power"
-          ? `POWER BURST 発動。${event.rows}行を消去`
-          : `BURST 発動。${event.rows}行を消去`;
+      return `TYPE BURST 発動。${event.rows}段を消した`;
     case "chainFinished":
-      return event.depth >= 2 ? `${event.depth} CHAIN 完了` : null;
+      return event.depth >= 2 ? `${event.depth}れんさ!` : null;
     case "clutchClear":
-      return `CLUTCH CLEAR！ ${event.depth}連鎖で危機を脱出`;
+      return `ギリギリ脱出! ${event.depth}れんさで危機を切り抜けた`;
     case "feverStarted":
-      return "FEVER 開始。連鎖をつなげよう";
+      return "フィーバー開始。れんさをつなげよう";
     case "feverEnded":
-      return "FEVER 終了";
+      return "フィーバー終了";
     case "dangerChanged":
-      return event.danger ? "DANGER！ 次の落下までに盤面を救おう" : "DANGER 脱出";
+      return event.danger ? "危険! 次の段が落ちる前に盤面を減らそう" : "危険から脱出";
     case "garbageSent":
-      return `妨害ブロックを${event.count}個送信`;
+      return `妨害ブロックを${event.count}個送った`;
     case "garbageCancelled":
-      return `妨害を${event.count}個相殺`;
+      return `妨害を${event.count}個打ち消した`;
     case "garbageLanded":
-      return `妨害ブロック${event.count}個が着弾`;
+      return `妨害ブロックが${event.count}個落ちてきた`;
     case "selectionCancelled":
-      return "選択をキャンセル";
+      return "選び直し";
     case "allClear":
-      return `ALL CLEAR！ +${event.bonus.toLocaleString()}`;
+      return `全消し! +${event.bonus.toLocaleString("en-US")}`;
     case "levelUp":
-      return `LEVEL ${event.level}`;
+      return `レベル ${event.level}`;
     default:
       return null;
   }
@@ -277,6 +276,12 @@ export function GameScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 新デザインの明るい地色を画面全体(縮小時の余白を含む)に敷く
+  useEffect(() => {
+    document.body.classList.add("stage-light");
+    return () => document.body.classList.remove("stage-light");
+  }, []);
+
   useEffect(() => {
     if (!imeWarning) return;
     const timer = window.setTimeout(() => setImeWarning(false), 4000);
@@ -354,8 +359,8 @@ export function GameScreen({
   // 最大レイアウトを予約し、開始直後のBURST欄の伸長を防ぐ。
   const overdrive = mode.type === "survival";
   const burstTier = player?.burstTier ?? "charging";
-  const burstTierLabel =
-    burstTier === "max" ? "MAX BURST" : burstTier === "power" ? "POWER BURST" : "BURST";
+  const burstRows = burstTier === "max" ? 5 : burstTier === "power" ? 4 : 3;
+  const burstUsable = overdrive ? burstTier !== "charging" : Boolean(player?.burstReady);
   const currentScore = player?.score ?? 0;
   const bestScore = Math.max(0, survivalBestScore);
   const bestProgress = bestScore > 0 ? Math.min(100, (currentScore / bestScore) * 100) : 0;
@@ -363,17 +368,65 @@ export function GameScreen({
   const feverSeconds = Math.ceil((player?.feverMsLeft ?? 0) / 1000);
   const feverDurationMs = Math.max(1, player?.feverDurationMs ?? 1);
   const feverWarning = Boolean(player?.feverActive && feverSeconds <= 3);
-  const showFeverPrimer = mode.type === "survival";
   const candidateCount = player?.candidateBlockIds.length ?? 0;
   const challenge = focusProgress ? focusChallenge(focusProgress) : null;
+  const riseSeconds = Math.max(0, (player?.riseMsLeft ?? 0) / 1000);
+  const targetText = player?.targetDisplayText ?? null;
+  const targetReading = targetText ? readingOf(targetText) : null;
+  const nextKey = targetText ? (player?.remainingRomaji[0] ?? null) : null;
+  const nextFinger = nextKey ? fingerForKey(nextKey) : null;
+  const timeMs =
+    mode.type === "daily" && snapshot?.mode === "survival" && snapshot.timeLimitMs
+      ? Math.max(0, snapshot.timeLimitMs - snapshot.elapsedMs)
+      : snapshot?.elapsedMs ?? 0;
+  const levelText = snapshot?.mode === "survival" && mode.type !== "daily" ? String(snapshot.level) : "―";
 
   return (
-    <div ref={ref} style={style} className="screen game">
+    <div className="screen game gf">
       {imeWarning && (
-        <div className="ime-banner">日本語IMEがONのようです。半角英数モードに切り替えてください。</div>
+        <div className="ime-banner gf-ime" role="alert">
+          日本語入力がONのようです。半角英数に切り替えてください。
+        </div>
       )}
+      {/* 固定幅の中身だけを縮める。外側は画面幅のまま中央に置くので、縮んでも左右にずれない */}
+      <div ref={ref} style={style} className="gf-frame">
+      <header className="gf-head">
+        <img src="/icon-512.png" alt="TYPE BURST" width={36} height={36} className="gf-logo" />
+        <span className="gf-diff">{difficultyLabel(mode)}</span>
+        <span className="gf-mode">{modeLabel(mode)}</span>
+        <span className="gf-spacer" />
+        <span className="gf-keyhint">
+          {snapshot?.mode === "tutorial" ? (
+            <>
+              <span>次へ</span>
+              <kbd>Enter</kbd>
+              <span>終了</span>
+              <kbd>Esc</kbd>
+            </>
+          ) : (
+            <>
+              <span>選び直す</span>
+              <kbd>Esc</kbd>
+              <span>TYPE BURST</span>
+              <kbd>Enter</kbd>
+            </>
+          )}
+        </span>
+        <button
+          className="btn-pause gf-headbtn"
+          type="button"
+          aria-pressed={paused}
+          onClick={paused ? resumeGame : () => controllerRef.current?.pause()}
+        >
+          {paused ? "再開" : "一時停止"}
+        </button>
+        <button className="btn-quit gf-headbtn" type="button" onClick={requestQuit}>
+          やめる
+        </button>
+      </header>
+
       {snapshot?.mode === "tutorial" && (
-        <div className="tutorial-banner">
+        <div className="tutorial-banner gf-tutorial">
           <div className="tutorial-banner-head">
             <span className="tutorial-step-counter">
               {snapshot.stepIndex + 1} / {snapshot.totalSteps}
@@ -414,300 +467,284 @@ export function GameScreen({
           </div>
         </div>
       )}
-      <div className="game-layout">
-        <canvas
-          ref={canvasRef}
-          className="board-canvas"
-          tabIndex={-1}
-          onPointerDown={(event) => {
-            // HUDボタンをTab操作した後でも、盤面をクリックすれば即座にゲーム入力へ戻れる。
-            // tabIndex=-1なので通常のTab順序には盤面を増やさない。
-            event.currentTarget.focus();
-          }}
-        />
-        <aside className="hud">
-          <div className="hud-row">
-            <div className="hud-mini">
-              <div className="hud-label">
-                {mode.type === "daily" ? "TIME LEFT" : "TIME"}
-                {snapshot?.mode === "survival" && (
-                  <>
-                    {" "}
-                    <span className="level-chip">
-                      {mode.type === "daily" ? "TODAY" : `LV ${snapshot.level}`}
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="hud-time">
-                {formatTime(
-                  mode.type === "daily" && snapshot?.mode === "survival" && snapshot.timeLimitMs
-                    ? Math.max(0, snapshot.timeLimitMs - snapshot.elapsedMs)
-                    : snapshot?.elapsedMs ?? 0,
-                )}
-              </div>
-            </div>
-            <div className="hud-mini">
-              <div className="hud-label">SCORE</div>
-              <div className="hud-score">{(player?.score ?? 0).toLocaleString()}</div>
-              {mode.type === "survival" && (
-                <div className="personal-best-goal" aria-label="自己ベストへの進捗">
-                  <span>
-                    {bestScore > 0
-                      ? currentScore >= bestScore
-                        ? currentScore > bestScore ? "自己ベスト更新中！" : "あと1点で自己ベスト更新"
-                        : `自己ベストまで ${(bestScore - currentScore).toLocaleString()}点`
-                      : "まずは自己ベストを作ろう"}
-                  </span>
-                  {bestScore > 0 && (
-                    <span className="personal-best-track" aria-hidden="true">
-                      <span style={{ width: `${bestProgress}%` }} />
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
 
+      <div className="game-layout gf-layout">
+        <section className="gf-tower" aria-label="成績">
+          <div className="gf-score">
+            <span className="gf-score-label">スコア</span>
+            <span className="gf-score-value">{currentScore.toLocaleString("en-US")}</span>
+            {mode.type === "survival" && (
+              <span className="gf-best" aria-label="自己ベストへの進捗">
+                <span>
+                  {bestScore > 0
+                    ? currentScore >= bestScore
+                      ? currentScore > bestScore ? "自己ベスト更新中!" : "あと1点で自己ベスト更新"
+                      : `自己ベストまで あと ${(bestScore - currentScore).toLocaleString("en-US")}`
+                    : "まずは自己ベストを作ろう"}
+                </span>
+                <span className="gf-best-track" aria-hidden="true">
+                  <span style={{ width: `${bestProgress}%` }} />
+                </span>
+              </span>
+            )}
+          </div>
+          <div className="gf-stat">
+            <span className="gf-lab">{mode.type === "daily" ? "残り時間" : "時間"}</span>
+            <span className="gf-num">{formatTime(timeMs)}</span>
+          </div>
+          <div className="gf-stat">
+            <span className="gf-lab">れんさ</span>
+            <span>
+              <span className={`gf-num${player && player.currentChain > 0 ? " gf-num-live" : ""}`}>
+                {player?.currentChain ?? 0}
+              </span>
+              <span className="gf-lab gf-after">最大 {player?.maxChain ?? 0}</span>
+            </span>
+          </div>
+          <div className="gf-stat">
+            <span className="gf-lab">打つ速さ</span>
+            <span>
+              <span className="gf-num">{Math.round(player?.kpm ?? 0)}</span>
+              <span className="gf-lab gf-after">打/分</span>
+            </span>
+          </div>
+          <div className="gf-stat">
+            <span className="gf-lab">正確さ</span>
+            <span>
+              <span className="gf-num">{((player?.accuracy ?? 1) * 100).toFixed(1)}</span>
+              <span className="gf-lab gf-after">%</span>
+            </span>
+          </div>
+          <div className="gf-stat">
+            <span className="gf-lab">レベル</span>
+            <span className="gf-num">{levelText}</span>
+          </div>
           <div
-            className={`streak-badge badge-reserved${
+            className={`gf-stat gf-streak badge-reserved${
               player && player.perfectStreak >= 2 ? "" : " badge-hidden"
             }`}
           >
-            🔥 PERFECT ×{player?.perfectStreak ?? 0}
-          </div>
-
-          <div
-            className={`fever-badge badge-reserved${
-              player?.feverActive
-                ? " fever-active"
-                : showFeverPrimer
-                  ? " fever-inactive"
-                  : " fever-inactive badge-hidden"
-            }${feverWarning ? " fever-warning" : ""}`}
-            aria-label={
-              player?.feverActive
-                ? `フィーバー中。スコア${player.feverScoreMultiplier}倍。残り${feverSeconds}秒`
-                : showFeverPrimer
-                  ? `フィーバーは${feverTarget}連鎖で発動`
-                  : undefined
-            }
-          >
-            {player?.feverActive ? (
-              <>
-                <span>🔥 FEVER TIME! SCORE ×{player.feverScoreMultiplier}</span>
-                <span className="fever-countdown">
-                  {feverWarning ? "急げ！" : "残り"} {feverSeconds}s
-                </span>
-                <span className="fever-track" aria-hidden="true">
-                  <span style={{ width: `${Math.min(100, (player.feverMsLeft / feverDurationMs) * 100)}%` }} />
-                </span>
-              </>
-            ) : (
-              showFeverPrimer ? <span>FEVER: {feverTarget}連鎖で発動</span> : null
-            )}
+            <span className="gf-lab">ノーミス連続</span>
+            <span className="gf-num">{player?.perfectStreak ?? 0}</span>
           </div>
 
           {focusProgress && challenge && (
             <section
-              className={`focus-hud${focusProgress.achieved ? " focus-hud-achieved" : ""}`}
-              aria-label={`3段階チャレンジ ${challenge.medal}。${challenge.text}`}
+              className={`gf-goal${focusProgress.achieved ? " gf-goal-achieved" : ""}`}
+              aria-label={`次のめあて ${challenge.medal}。${challenge.text}`}
               data-medal={challenge.level}
             >
-              <div className="focus-hud-head">
-                <span>CHALLENGE · {challenge.next}</span>
-                <strong>{[1, 2, 3].map((level) => <span key={level} className={challenge.level >= level ? "medal-earned" : "medal-pending"} aria-hidden="true">◆</span>)}</strong>
+              <div className="gf-goal-head">
+                <span className="gf-lab">次のめあて</span>
+                <span className="gf-pips" aria-hidden="true">
+                  {[1, 2, 3].map((level) => (
+                    <span key={level} className={challenge.level >= level ? "gf-pip-on" : "gf-pip"} />
+                  ))}
+                </span>
               </div>
-              <p>{challenge.text}</p>
-              <span className="focus-hud-track" aria-hidden="true">
+              <p className="gf-goal-text">{challenge.text}</p>
+              <span className="gf-goal-track" aria-hidden="true">
                 <span style={{ width: `${Math.round(challenge.ratio * 100)}%` }} />
               </span>
+              <span className="gf-lab gf-goal-next">{challenge.next}</span>
             </section>
           )}
+        </section>
 
-          <div
-            className="hud-block hud-typing"
-            style={{ height: `${Math.round(190 + Math.max(0, fontScale - 1) * 250)}px` }}
-          >
-            <div className="hud-label">INPUT</div>
-            {player?.targetDisplayText ? (
+        <div className="gf-board">
+          <canvas
+            ref={canvasRef}
+            className="board-canvas"
+            tabIndex={-1}
+            onPointerDown={(event) => {
+              // HUDボタンをTab操作した後でも、盤面をクリックすれば即座にゲーム入力へ戻れる。
+              // tabIndex=-1なので通常のTab順序には盤面を増やさない。
+              event.currentTarget.focus();
+            }}
+          />
+        </div>
+
+        <section className="gf-desk" aria-label="入力">
+          <div className="gf-input" style={{ minHeight: `${Math.round(250 + Math.max(0, fontScale - 1) * 250)}px` }}>
+            <span className="gf-lab gf-lab-dark">いま打っている言葉</span>
+            {targetText ? (
               <>
-                <div className="typing-target">{player.targetDisplayText}</div>
-                <div className="typing-romaji">
-                  <span className="typed">{player.typedRomaji}</span>
-                  <span className="rest">{player.remainingRomaji}</span>
-                </div>
+                <span className="gf-reading">{targetReading ?? " "}</span>
+                <span className="gf-word">{targetText}</span>
+                <span className="gf-romaji">
+                  <span className="gf-typed">{player?.typedRomaji.toUpperCase()}</span>
+                  <span className="gf-next">{(player?.remainingRomaji[0] ?? "").toUpperCase()}</span>
+                  <span className="gf-rest">{(player?.remainingRomaji.slice(1) ?? "").toUpperCase()}</span>
+                </span>
               </>
             ) : player && player.typedRomaji.length > 0 ? (
               <>
-                <div className="typing-target typing-hint">
-                  候補{candidateCount}件・入力は保持中
-                </div>
-                <div className="typing-romaji">
-                  <span className="typed">{player.typedRomaji}</span>
-                </div>
+                <span className="gf-reading"> </span>
+                <span className="gf-word gf-word-hint">候補 {candidateCount}件・入力は保持中</span>
+                <span className="gf-romaji">
+                  <span className="gf-typed">{player.typedRomaji.toUpperCase()}</span>
+                </span>
               </>
             ) : (
-              <div className="typing-target typing-hint">
-                消したいブロックの文章を
-                <br />
-                ローマ字で入力
+              <>
+                <span className="gf-reading"> </span>
+                <span className="gf-word gf-word-hint">消したいブロックの言葉を、ローマ字で打つ</span>
+              </>
+            )}
+            <span className="gf-nextkey">
+              <span className={`gf-keycap${nextKey ? "" : " gf-keycap-empty"}`} aria-hidden="true">
+                {nextKey ? keyCapLabel(nextKey) : "―"}
+              </span>
+              <span>
+                <span className="gf-lab gf-lab-dark">次のキー</span>
+                <span className="gf-finger">{nextFinger ?? (nextKey ? "" : "ブロックを選ぶと表示")}</span>
+              </span>
+            </span>
+          </div>
+
+          <div
+            className={`gf-card gf-burst${burstUsable ? " gf-burst-ready" : ""} burst-tier-${burstTier}`}
+            aria-label={
+              overdrive
+                ? `TYPE BURSTのたまり具合 ${Math.round(burstCharge)} / 150`
+                : `TYPE BURSTのたまり具合 ${gaugePercent}%`
+            }
+          >
+            <div className="gf-card-head">
+              <span className="gf-card-title">TYPE BURST</span>
+              <span className="gf-lab">
+                {overdrive
+                  ? burstUsable
+                    ? `いま使うと ${burstRows}段`
+                    : `100まで あと ${Math.max(0, Math.ceil(100 - burstCharge))}`
+                  : burstUsable
+                    ? "使える"
+                    : `${gaugePercent}%`}
+              </span>
+            </div>
+            <div className="gf-gauge" aria-hidden="true">
+              <span
+                className="gf-gauge-fill"
+                style={{ width: `${overdrive ? (burstCharge / 150) * 100 : gaugePercent}%` }}
+              />
+              {overdrive && (
+                <>
+                  <i style={{ left: "66.667%" }} />
+                  <i style={{ left: "83.333%" }} />
+                </>
+              )}
+            </div>
+            <p className="gf-card-note">
+              {overdrive
+                ? burstTier === "max"
+                  ? "Enter で下の5段をまとめて吹き飛ばす。"
+                  : burstTier === "power"
+                    ? "Enter で下の4段を吹き飛ばす。150までためると5段。"
+                    : burstTier === "ready"
+                      ? "Enter で下の3段を吹き飛ばす。125までためると4段。"
+                      : "たまったら Enter で、下の3〜5段をまとめて吹き飛ばす。"
+                : burstUsable
+                  ? "Enter で下の段をまとめて吹き飛ばす。"
+                  : "たまったら Enter で、下の段をまとめて吹き飛ばす。"}
+            </p>
+          </div>
+
+          {mode.type === "daily" ? (
+            <div className="gf-card">
+              <div className="gf-card-head">
+                <span className="gf-card-title">今日のチャレンジのきまり</span>
+              </div>
+              <p className="gf-card-note">全部消すと、すぐに次の盤面が出る。爆弾・虹・TYPE BURSTも使える。</p>
+            </div>
+          ) : mode.type !== "tutorial" && (
+            <div className={`gf-card${player?.riseWarningActive ? " gf-rise-warning" : ""}`}>
+              <div className="gf-card-head">
+                <span className="gf-card-title">次の段が落ちるまで</span>
+                <span>
+                  <span className="gf-num gf-num-small">{riseSeconds.toFixed(1)}</span>
+                  <span className="gf-lab gf-after">秒</span>
+                </span>
+              </div>
+              <div className="gf-bar" aria-hidden="true">
+                <span style={{ width: `${Math.round((player?.risePressure ?? 0) * 100)}%` }} />
+              </div>
+            </div>
+          )}
+
+          <div
+            className={`gf-card gf-fever${player?.feverActive ? " gf-fever-on" : ""}${feverWarning ? " gf-fever-warning" : ""}`}
+            aria-label={
+              player?.feverActive
+                ? `フィーバー中。得点${player.feverScoreMultiplier}倍。残り${feverSeconds}秒`
+                : `フィーバーは${feverTarget}れんさで始まる`
+            }
+          >
+            <div className="gf-card-head">
+              <span className="gf-card-title">フィーバー</span>
+              <span className="gf-lab">
+                {player?.feverActive
+                  ? `得点×${player.feverScoreMultiplier}・${feverWarning ? "急いで!" : "残り"} ${feverSeconds}秒`
+                  : `${feverTarget}れんさで始まる`}
+              </span>
+            </div>
+            {player?.feverActive && (
+              <div className="gf-bar gf-bar-fever" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, (player.feverMsLeft / feverDurationMs) * 100)}%` }} />
               </div>
             )}
           </div>
 
-          {overdrive ? (
-            <div
-              className={`hud-block burst-box burst-overdrive burst-tier-${burstTier}`}
-              aria-label={`バーストゲージ ${Math.round(burstCharge)} / 150。現在${burstTierLabel}`}
-            >
-              <div className="hud-label">
-                <span>BURST OVERDRIVE</span>
-                <strong className="burst-tier-label">{burstTierLabel}</strong>
-              </div>
-              <div className="overdrive-track" aria-hidden="true">
-                <div className="overdrive-fill" style={{ width: `${(burstCharge / 150) * 100}%` }} />
-                <i className="overdrive-marker overdrive-marker-ready" />
-                <i className="overdrive-marker overdrive-marker-power" />
-                <i className="overdrive-marker overdrive-marker-max" />
-              </div>
-              <div className="overdrive-scale" aria-hidden="true">
-                <span>0</span>
-                <span>READY 100</span>
-                <span>POWER 125</span>
-                <span>MAX 150</span>
-              </div>
-              <div className="burst-hint burst-overdrive-hint">
-                {burstTier === "max"
-                  ? "MAX BURST! Enterで5行を消去"
-                  : burstTier === "power"
-                    ? "POWER BURST! Enterで4行を消去"
-                    : burstTier === "ready"
-                      ? "Enterで安全に発動／溜めるとPOWERへ"
-                      : `READYまであと${Math.max(0, Math.ceil(100 - burstCharge))}`}
-              </div>
-            </div>
-          ) : (
-            <div className={player?.burstReady ? "hud-block burst-box burst-ready" : "hud-block burst-box"}>
-              <div className="hud-label">
-                BURST {player?.burstReady && <span className="burst-hint">Enter で発動!!</span>}
-              </div>
-              <div className="gauge-bar">
-                <div
-                  className={player?.burstReady ? "gauge-fill gauge-full" : "gauge-fill"}
-                  style={{ width: `${gaugePercent}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="hud-row">
-            <div className="hud-mini">
-              <div className="hud-label">CHAIN</div>
-              <div className="hud-chain">
-                {player && player.currentChain > 0 ? (
-                  <span className="chain-now">{player.currentChain}</span>
-                ) : (
-                  <span className="chain-max">MAX {player?.maxChain ?? 0}</span>
-                )}
-              </div>
-            </div>
-            <div className="hud-mini">
-              <div className="hud-label">KPM / ACC</div>
-              <div className="hud-kpm">
-                {Math.round(player?.kpm ?? 0)}{" "}
-                <span className="hud-acc">{Math.round((player?.accuracy ?? 1) * 100)}%</span>
-              </div>
-            </div>
-          </div>
-
-          {mode.type === "daily" ? (
-            <div className="hud-block daily-board-rule">
-              <div className="hud-label">FULL BOARD RUSH</div>
-              <strong>全消しで即リフィル</strong>
-              <span>BOMB・PRISM・BURST</span>
-            </div>
-          ) : mode.type !== "tutorial" && (
-            <div className="hud-block">
-              <div className="hud-label">NEXT ROW</div>
-              <div className="rise-bar">
-                <div
-                  className={player?.riseWarningActive ? "rise-fill rise-fill-warning" : "rise-fill"}
-                  style={{ width: `${Math.round((player?.risePressure ?? 0) * 100)}%` }}
-                />
-              </div>
-            </div>
-          )}
-
           {mode.type === "duel" && (
-            <div className="hud-block cpu-panel">
-              <div className="hud-label">
-                CPU{" "}
+            <div className="gf-card gf-cpu">
+              <div className="gf-card-head">
+                <span className="gf-card-title">CPU</span>
                 <span
-                  className={`cpu-incoming badge-reserved${
+                  className={`gf-lab cpu-incoming badge-reserved${
                     snapshot?.mode === "duel" && snapshot.cpu.incomingGarbage > 0 ? "" : " badge-hidden"
                   }`}
                 >
-                  ▼{snapshot?.mode === "duel" ? snapshot.cpu.incomingGarbage : 0}
+                  妨害 ▼{snapshot?.mode === "duel" ? snapshot.cpu.incomingGarbage : 0}
+                </span>
+                <span className="gf-num gf-num-small">
+                  {snapshot?.mode === "duel" ? snapshot.cpu.score.toLocaleString("en-US") : 0}
                 </span>
               </div>
               <canvas ref={cpuCanvasRef} className="cpu-canvas" />
-              <div className="cpu-score">
-                {snapshot?.mode === "duel" ? snapshot.cpu.score.toLocaleString() : 0}
-              </div>
             </div>
           )}
           {mode.type === "duel" && (
             <div
-              className={`incoming-badge badge-reserved${
+              className={`gf-alert gf-alert-red badge-reserved${
                 snapshot?.mode === "duel" && player && player.incomingGarbage > 0 ? "" : " badge-hidden"
               }`}
             >
-              妨害接近 ▼{snapshot?.mode === "duel" && player ? player.incomingGarbage : 0}
+              妨害が来る ▼{snapshot?.mode === "duel" && player ? player.incomingGarbage : 0}
             </div>
           )}
 
           <div
-            className={`game-event-cue${eventCue ? "" : " game-event-cue-empty"}`}
+            className={`gf-alert gf-alert-red gf-danger badge-reserved${player?.danger ? "" : " badge-hidden"}`}
+            role="status"
+            // 秒数は毎フレーム変わるため、音とイベント通知をまとめた下の
+            // game-event-cueだけを読み上げ対象にする。
+            aria-live="off"
+            aria-atomic="true"
+            aria-label={player?.danger ? `危険。次の段まで${riseSeconds.toFixed(1)}秒` : undefined}
+          >
+            <strong>危険!</strong>
+            <span>次の段まで {riseSeconds.toFixed(1)}秒</span>
+          </div>
+
+          <div
+            className={`game-event-cue gf-cue${eventCue ? "" : " game-event-cue-empty"}`}
             role="status"
             aria-live="polite"
             aria-atomic="true"
           >
             {eventCue}
           </div>
-
-          <div
-            className={`danger-badge badge-reserved${player?.danger ? "" : " badge-hidden"}`}
-            role="status"
-            // 秒数は毎フレーム変わるため、音とイベント通知をまとめた上の
-            // game-event-cueだけを読み上げ対象にする。
-            aria-live="off"
-            aria-atomic="true"
-            aria-label={
-              player?.danger
-                ? `DANGER。次の落下まで${Math.max(0, player.riseMsLeft / 1000).toFixed(1)}秒`
-                : undefined
-            }
-          >
-            <strong>DANGER!</strong>
-            <span className="danger-countdown">
-              次の落下まで {player ? Math.max(0, player.riseMsLeft / 1000).toFixed(1) : "0.0"}秒
-            </span>
-          </div>
-
-          <div className="key-help">
-            {snapshot?.mode === "tutorial"
-              ? "Enter: 次へ / Esc: 終了確認"
-              : "Enter: バースト / Esc・BS: 選択キャンセル"}
-          </div>
-
-          <button className="btn-pause" type="button" aria-pressed={paused} onClick={paused ? resumeGame : () => controllerRef.current?.pause()}>
-            {paused ? "再開" : "一時停止"}
-          </button>
-          <button className="btn-quit" type="button" onClick={requestQuit}>
-            やめる
-          </button>
-        </aside>
+        </section>
+      </div>
       </div>
 
       {paused && !quitRequested && (
@@ -718,7 +755,7 @@ export function GameScreen({
             aria-modal="true"
             aria-labelledby="game-paused-title"
           >
-            <p className="game-overlay-kicker">GAME PAUSED</p>
+            <p className="game-overlay-kicker">一時停止</p>
             <h2 id="game-paused-title">一時停止中</h2>
             <p>盤面・時間・スコアは止まっています。準備ができたら続けてください。</p>
             <div className="game-overlay-actions">
@@ -741,8 +778,8 @@ export function GameScreen({
             aria-modal="true"
             aria-labelledby="game-quit-title"
           >
-            <p className="game-overlay-kicker">LEAVE GAME?</p>
-            <h2 id="game-quit-title">ゲームを終了しますか？</h2>
+            <p className="game-overlay-kicker">確認</p>
+            <h2 id="game-quit-title">ゲームを終了しますか?</h2>
             <p>このプレイの途中経過は結果として保存されません。</p>
             <div className="game-overlay-actions">
               <button ref={quitCancelRef} className="btn-primary" type="button" onClick={cancelQuit}>
@@ -757,4 +794,33 @@ export function GameScreen({
       )}
     </div>
   );
+}
+
+const SURVIVAL_LABELS: Record<string, string> = { easy: "初級", normal: "中級", hard: "上級", god: "神級" };
+const CPU_LABELS: Record<string, string> = { easy: "CPU 弱い", normal: "CPU ふつう", hard: "CPU 強い" };
+
+function difficultyLabel(mode: GameMode): string {
+  switch (mode.type) {
+    case "survival":
+      return SURVIVAL_LABELS[mode.difficulty] ?? mode.difficulty;
+    case "duel":
+      return CPU_LABELS[mode.difficulty] ?? "CPU";
+    case "daily":
+      return "今日";
+    default:
+      return "練習";
+  }
+}
+
+function modeLabel(mode: GameMode): string {
+  switch (mode.type) {
+    case "survival":
+      return "サバイバル";
+    case "duel":
+      return "CPU対戦";
+    case "daily":
+      return "今日のチャレンジ";
+    default:
+      return "はじめての練習";
+  }
 }

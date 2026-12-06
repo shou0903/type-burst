@@ -1,0 +1,677 @@
+/*
+ * プレイ画面(D-118)。サイト全体のF案「中継番組の画面」にそろえる。
+ * 地色 #ECEEF1 / 墨 #0B0D12 / コバルト #1238E8 / ライム #C6F432(次に打つもの・押せる操作)
+ * 数字は Barlow Condensed、日本語は Murecho。角は丸めず、斜めに切るのは札とゲージだけ。
+ */
+
+body.stage-light {
+  background: #eceef1;
+  color: #0b0d12;
+}
+
+.screen.game.gf {
+  --gf-ink: #0b0d12;
+  --gf-stage: #eceef1;
+  --gf-cobalt: #1238e8;
+  --gf-lime: #c6f432;
+  --gf-label: #5b616e;
+  --gf-text: #2a2e36;
+  --gf-red: #e0321e;
+  --gf-amber: #ffb020;
+  --gf-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  justify-content: flex-start;
+  padding: 0;
+  background: var(--gf-stage);
+  color: var(--gf-ink);
+  font-family: "Murecho", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
+}
+
+.gf button:focus-visible,
+.gf [tabindex]:focus-visible {
+  outline: 3px solid var(--gf-cobalt);
+  outline-offset: 2px;
+}
+
+.gf .gf-frame {
+  flex-shrink: 0;
+  width: 1438px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 24px 28px;
+}
+
+/* ---------- 上の帯 ---------- */
+
+.gf .gf-head {
+  width: 1390px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.gf .gf-logo {
+  display: block;
+  border-radius: 8px;
+}
+
+.gf .gf-diff {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  background: var(--gf-ink);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.gf .gf-mode {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.gf .gf-spacer {
+  flex: 1;
+}
+
+.gf .gf-keyhint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gf-label);
+}
+
+.gf .gf-keyhint kbd {
+  margin-right: 10px;
+  padding: 2px 8px;
+  border: 1.5px solid var(--gf-ink);
+  color: var(--gf-ink);
+  font-family: var(--gf-num);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.gf .gf-headbtn {
+  margin: 0;
+  height: 36px;
+  padding: 0 16px;
+  border: 1.5px solid var(--gf-ink);
+  border-radius: 0;
+  background: #fff;
+  color: var(--gf-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gf .gf-headbtn:hover {
+  background: var(--gf-ink);
+  color: #fff;
+}
+
+/* ---------- 3列 ---------- */
+
+.gf .gf-layout {
+  display: grid;
+  grid-template-columns: 300px 696px 330px;
+  gap: 32px;
+  align-items: start;
+}
+
+.gf .gf-lab {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gf-label);
+}
+
+.gf .gf-after {
+  margin-left: 6px;
+}
+
+.gf .gf-num {
+  font-family: var(--gf-num);
+  font-weight: 700;
+  font-size: calc(30px * var(--font-scale));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gf .gf-num-live {
+  color: var(--gf-cobalt);
+}
+
+.gf .gf-num-small {
+  font-size: calc(22px * var(--font-scale));
+}
+
+/* 左: 成績の塔 */
+
+.gf .gf-tower {
+  height: 836px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gf .gf-score {
+  display: grid;
+  gap: 4px;
+  padding: 16px 20px 16px;
+  background: var(--gf-cobalt);
+  color: #fff;
+}
+
+.gf .gf-score-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #c9d3fb;
+}
+
+.gf .gf-score-value {
+  font-family: var(--gf-num);
+  font-weight: 700;
+  font-size: calc(64px * var(--font-scale));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gf .gf-best {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #c9d3fb;
+  white-space: nowrap;
+}
+
+.gf .gf-best-track {
+  display: block;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.gf .gf-best-track > span {
+  display: block;
+  height: 100%;
+  background: var(--gf-lime);
+  transition: width 0.18s linear;
+}
+
+.gf .gf-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 20px;
+  background: #fff;
+}
+
+.gf .gf-streak {
+  box-shadow: inset 4px 0 0 var(--gf-lime);
+}
+
+.gf .gf-goal {
+  margin-top: auto;
+  display: grid;
+  gap: 6px;
+  padding: 18px 20px;
+  background: #fff;
+  box-shadow: inset 4px 0 0 var(--gf-cobalt);
+}
+
+.gf .gf-goal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.gf .gf-pips {
+  display: flex;
+  gap: 4px;
+}
+
+.gf .gf-pip,
+.gf .gf-pip-on {
+  width: 14px;
+  height: 8px;
+  background: #e1e4e9;
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+}
+
+.gf .gf-pip-on {
+  background: var(--gf-cobalt);
+}
+
+.gf .gf-goal-text {
+  margin: 0;
+  font-size: calc(17px * var(--font-scale));
+  font-weight: 900;
+  line-height: 1.45;
+}
+
+.gf .gf-goal-track {
+  display: block;
+  height: 6px;
+  background: #e1e4e9;
+}
+
+.gf .gf-goal-track > span {
+  display: block;
+  height: 100%;
+  background: var(--gf-cobalt);
+  transition: width 0.16s ease;
+}
+
+.gf .gf-goal-achieved {
+  box-shadow: inset 4px 0 0 var(--gf-lime), inset 0 0 0 2px var(--gf-ink);
+}
+
+.gf .gf-goal-achieved .gf-goal-track > span,
+.gf .gf-goal-achieved .gf-pip-on {
+  background: var(--gf-lime);
+}
+
+/* 中央: 盤面 */
+
+.gf .gf-board {
+  position: relative;
+  width: 696px;
+  height: 836px;
+}
+
+.gf .board-canvas {
+  display: block;
+  width: 696px;
+  height: 836px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 0 1px rgba(11, 13, 18, 0.1);
+  background: #fff;
+}
+
+/* 右: 入力の机 */
+
+.gf .gf-desk {
+  width: 330px;
+  height: 836px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gf .gf-input {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 22px;
+  background: var(--gf-ink);
+  color: #fff;
+}
+
+.gf .gf-lab-dark {
+  color: #b9bec8;
+}
+
+.gf .gf-reading {
+  margin-top: 12px;
+  min-height: 1.5em;
+  font-size: calc(14px * var(--font-scale));
+  font-weight: 700;
+  color: #b9bec8;
+  white-space: pre;
+}
+
+.gf .gf-word {
+  min-height: 1.25em;
+  font-size: calc(34px * var(--font-scale));
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.gf .gf-word-hint {
+  font-size: calc(18px * var(--font-scale));
+  font-weight: 700;
+  line-height: 1.6;
+  color: #d5d8de;
+}
+
+.gf .gf-romaji {
+  margin-top: 14px;
+  min-height: 1em;
+  font-family: var(--gf-num);
+  font-weight: 700;
+  font-size: calc(32px * var(--font-scale));
+  letter-spacing: 0.05em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.gf .gf-typed {
+  color: #fff;
+}
+
+.gf .gf-next {
+  color: var(--gf-lime);
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.gf .gf-rest {
+  color: #6b717e;
+}
+
+.gf .gf-nextkey {
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid #2a2e36;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.gf .gf-nextkey > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.gf .gf-keycap {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  background: var(--gf-lime);
+  color: var(--gf-ink);
+  font-family: var(--gf-num);
+  font-weight: 700;
+  font-size: 34px;
+}
+
+.gf .gf-keycap-empty {
+  background: #2a2e36;
+  color: #6b717e;
+}
+
+.gf .gf-finger {
+  font-size: calc(17px * var(--font-scale));
+  font-weight: 900;
+}
+
+.gf .gf-card {
+  padding: 16px 20px 18px;
+  background: #fff;
+}
+
+.gf .gf-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.gf .gf-card-title {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.gf .gf-card-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--gf-text);
+}
+
+.gf .gf-gauge {
+  position: relative;
+  margin-top: 12px;
+  height: 14px;
+  background: #e1e4e9;
+}
+
+.gf .gf-gauge-fill {
+  display: block;
+  height: 100%;
+  background: var(--gf-cobalt);
+  transition: width 0.12s linear;
+}
+
+.gf .gf-gauge i {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 22px;
+  background: var(--gf-ink);
+}
+
+/* 使えるときは、ゲージと枠をライムに。Enter が「いま押せる操作」になる */
+.gf .gf-burst-ready {
+  box-shadow: inset 0 0 0 3px var(--gf-ink);
+}
+
+.gf .gf-burst-ready .gf-gauge-fill {
+  background: var(--gf-lime);
+  box-shadow: inset 0 0 0 1.5px var(--gf-ink);
+}
+
+.gf .gf-burst-ready .gf-card-head .gf-lab {
+  padding: 2px 8px;
+  background: var(--gf-lime);
+  color: var(--gf-ink);
+  font-weight: 900;
+}
+
+.gf .gf-bar {
+  margin-top: 12px;
+  height: 6px;
+  background: #e1e4e9;
+}
+
+.gf .gf-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--gf-ink);
+  transition: width 0.15s linear;
+}
+
+.gf .gf-rise-warning {
+  box-shadow: inset 4px 0 0 var(--gf-amber);
+}
+
+.gf .gf-rise-warning .gf-bar > span {
+  background: var(--gf-amber);
+}
+
+.gf .gf-fever-on {
+  background: var(--gf-amber);
+}
+
+.gf .gf-fever-on .gf-lab {
+  color: var(--gf-ink);
+}
+
+.gf .gf-bar-fever {
+  background: rgba(11, 13, 18, 0.18);
+}
+
+.gf .gf-fever-warning {
+  background: #ff7a3d;
+}
+
+.gf .gf-cpu .cpu-canvas {
+  margin: 10px auto 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 0 1px rgba(11, 13, 18, 0.12);
+  background: #fff;
+}
+
+.gf .gf-alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 20px;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.gf .gf-alert-red {
+  background: var(--gf-red);
+  color: #fff;
+}
+
+.gf .gf-danger {
+  animation: gf-blink 0.6s steps(2) infinite;
+}
+
+.gf .gf-cue {
+  height: auto;
+  min-height: 40px;
+  margin-top: auto;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--gf-ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gf .gf-cue.game-event-cue-empty {
+  background: transparent;
+}
+
+@keyframes gf-blink {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- 練習の案内・日本語入力の注意 ---------- */
+
+.gf .gf-tutorial {
+  width: 1390px;
+  max-width: none;
+  margin: 0;
+  padding: 14px 22px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 4px 0 0 var(--gf-cobalt);
+  color: var(--gf-ink);
+}
+
+.gf .gf-tutorial .tutorial-step-counter {
+  border-radius: 0;
+  background: var(--gf-ink);
+  color: #fff;
+  font-family: var(--gf-num);
+  font-size: 14px;
+}
+
+.gf .gf-tutorial .tutorial-step-title {
+  color: var(--gf-ink);
+}
+
+.gf .gf-tutorial .tutorial-step-instruction {
+  color: var(--gf-text);
+  font-size: 15px;
+}
+
+.gf .btn-primary,
+.gf .btn-secondary {
+  border-radius: 0;
+  font-family: inherit;
+}
+
+.gf .btn-primary {
+  background: var(--gf-lime);
+  color: var(--gf-ink);
+  box-shadow: none;
+  font-weight: 900;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+
+.gf .btn-secondary {
+  background: #fff;
+  color: var(--gf-ink);
+  border: 1.5px solid var(--gf-ink);
+  font-weight: 700;
+}
+
+.gf .tutorial-next kbd,
+.gf .game-overlay-panel kbd {
+  border-color: var(--gf-ink);
+}
+
+.gf .gf-ime {
+  border-radius: 0;
+  background: var(--gf-red);
+  box-shadow: none;
+}
+
+/* ---------- 一時停止・終了確認 ---------- */
+
+.gf .game-overlay-backdrop {
+  background: rgba(236, 238, 241, 0.86);
+  backdrop-filter: blur(4px);
+}
+
+.gf .game-overlay-panel {
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 0 4px 0 var(--gf-cobalt), 0 20px 60px rgba(11, 13, 18, 0.18);
+  color: var(--gf-ink);
+}
+
+.gf .game-overlay-panel > p:not(.game-overlay-kicker) {
+  color: var(--gf-text);
+}
+
+.gf .game-overlay-kicker {
+  color: var(--gf-label);
+  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+
+.gf .game-quit-panel {
+  box-shadow: inset 0 4px 0 var(--gf-red), 0 20px 60px rgba(11, 13, 18, 0.18);
+}
+
+.gf .game-quit-panel .game-overlay-kicker {
+  color: var(--gf-red);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf .gf-danger {
+    animation: none;
+  }
+
+  .gf .gf-best-track > span,
+  .gf .gf-goal-track > span,
+  .gf .gf-gauge-fill,
+  .gf .gf-bar > span {
+    transition: none;
+  }
+}
+
+:root.high-contrast .gf .gf-stat,
+:root.high-contrast .gf .gf-card,
+:root.high-contrast .gf .gf-goal {
+  box-shadow: inset 0 0 0 2px var(--gf-ink);
+}
+
+:root.high-contrast .gf .gf-lab {
+  color: #2a2e36;
+}

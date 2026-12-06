@@ -1,0 +1,281 @@
+/*
+ * 新デザイン(F案「中継番組の画面」)のサイト共通の土台(D-120)。
+ * styles.css(旧デザイン)の後に読み込み、地色・文字色・書体・フォーカス枠を明るい地へ切り替える。
+ * 各画面はこの変数と部品(.f-*)を使い、画面ごとのCSSファイルで組み立てる。
+ *
+ * 色の役割
+ *   地 #ECEEF1 / 板 #FFFFFF / 墨 #0B0D12(文字・強い面)
+ *   コバルト #1238E8 = 放送の地色(見出しの帯・選択中・リンク)
+ *   ライム #C6F432 = 「いま押せる一番の操作」「次に打つもの」「首位」。1画面に1〜2か所だけ
+ *   赤 #E0321E = 危険・失敗 / 琥珀 #FFB020 = フィーバー・注意
+ * 角は丸めない。斜めに切るのは札(順位・難易度)と主ボタンだけ。
+ */
+
+:root {
+  color-scheme: light;
+  --f-stage: #eceef1;
+  --f-paper: #ffffff;
+  --f-ink: #0b0d12;
+  --f-text: #2a2e36;
+  --f-label: #5b616e;
+  --f-line: rgba(11, 13, 18, 0.12);
+  --f-cobalt: #1238e8;
+  --f-cobalt-soft: #c9d3fb;
+  --f-lime: #c6f432;
+  --f-red: #e0321e;
+  --f-amber: #ffb020;
+  --f-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  --f-jp: "Murecho", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
+  --f-slant: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  --f-slant-s: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+
+body {
+  background: var(--f-stage);
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--f-cobalt);
+  outline-offset: 2px;
+}
+
+/* ---------- 部品 ---------- */
+
+/* 小さな見出し・ラベル */
+.f-lab {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+/* 数字(スコア・順位・時間) */
+.f-num {
+  font-family: var(--f-num);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* 白い板 */
+.f-card {
+  background: var(--f-paper);
+  color: var(--f-ink);
+}
+
+/* 墨の見出し帯(カードの上に付ける) */
+.f-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--f-ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.f-band-cobalt {
+  background: var(--f-cobalt);
+}
+
+/* 主ボタン: ライムの斜めの板。1画面に1つ */
+.f-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 0 28px 0 32px;
+  border: 0;
+  border-radius: 0;
+  background: var(--f-lime);
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+  font-size: 20px;
+  font-weight: 900;
+  text-decoration: none;
+  cursor: pointer;
+  clip-path: var(--f-slant);
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.f-btn-primary:hover {
+  filter: brightness(0.95);
+}
+
+.f-btn-primary:active {
+  transform: translateY(1px);
+}
+
+.f-btn-primary:disabled {
+  cursor: default;
+  filter: grayscale(0.6);
+  opacity: 0.6;
+}
+
+.f-btn-primary:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 3px var(--f-ink);
+}
+
+.f-btn-primary .f-key {
+  font-family: var(--f-num);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* 副ボタン: 白地に墨の線 */
+.f-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1.5px solid var(--f-ink);
+  border-radius: 0;
+  background: var(--f-paper);
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.f-btn:hover {
+  background: var(--f-ink);
+  color: #fff;
+}
+
+.f-btn:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.f-btn:disabled:hover {
+  background: var(--f-paper);
+  color: var(--f-ink);
+}
+
+/* 切り替え(難易度・CPUの強さ・タブ)。選択中は下にコバルトの線 */
+.f-seg {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  background: var(--f-paper);
+}
+
+.f-seg > button {
+  height: 42px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--f-label);
+  font-family: var(--f-jp);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.f-seg > button:hover {
+  color: var(--f-ink);
+}
+
+.f-seg > button[aria-pressed="true"],
+.f-seg > button[aria-selected="true"] {
+  color: var(--f-ink);
+  font-weight: 900;
+  box-shadow: inset 0 -3px 0 var(--f-cobalt);
+}
+
+/* 斜めの札(順位・難易度など) */
+.f-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 28px;
+  padding: 0 12px;
+  background: var(--f-ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  clip-path: var(--f-slant-s);
+}
+
+.f-chip-cobalt {
+  background: var(--f-cobalt);
+}
+
+.f-chip-lime {
+  background: var(--f-lime);
+  color: var(--f-ink);
+}
+
+/* 四隅のかぎ括弧(映像・盤面の枠) */
+.f-corners {
+  position: relative;
+}
+
+.f-corners::before,
+.f-corners::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--f-cobalt), var(--f-cobalt)) top left / 18px 3px no-repeat,
+    linear-gradient(var(--f-cobalt), var(--f-cobalt)) top left / 3px 18px no-repeat,
+    linear-gradient(var(--f-cobalt), var(--f-cobalt)) top right / 18px 3px no-repeat,
+    linear-gradient(var(--f-cobalt), var(--f-cobalt)) top right / 3px 18px no-repeat;
+}
+
+.f-corners::after {
+  background:
+    linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom left / 18px 3px no-repeat,
+    linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom left / 3px 18px no-repeat,
+    linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom right / 18px 3px no-repeat,
+    linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom right / 3px 18px no-repeat;
+}
+
+/* 文字だけのリンク */
+.f-link {
+  color: var(--f-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.f-link:hover {
+  color: var(--f-cobalt);
+}
+
+:root.high-contrast {
+  --f-label: #2a2e36;
+  --f-line: rgba(11, 13, 18, 0.4);
+}
+
+:root.high-contrast .f-card {
+  box-shadow: inset 0 0 0 2px var(--f-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .f-btn-primary {
+    transition: none;
+  }
+}
+
+:root.reduced-motion .f-btn-primary {
+  transition: none;
+}

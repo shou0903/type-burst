@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AD_SLOT_LEFT, AD_SLOT_RIGHT, ADSENSE_CLIENT_ID, isAdsenseConfigured } from "../adsConfig";
 
-/** 1120pxのホーム本文と左右160px広告の間に、それぞれ20px以上の余白を確保できる幅 */
+/** 左右160pxの広告と本文の間に、それぞれ20px以上の余白を確保できる幅(本文の幅は LandingScreen.css で広告分を空ける) */
 const MIN_WIDTH_FOR_ADS = 1520;
 
 function AdSlot({ side, slotId }: { side: "left" | "right"; slotId: string }): JSX.Element {

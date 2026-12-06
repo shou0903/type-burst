@@ -42,70 +42,72 @@ export function DailyChallengeCard({ progress, onStart, starting = false }: Prop
   }, []);
 
   return (
-    <section className="daily-card">
-      <div className="daily-heading-row">
+    <section className="fd-card" aria-labelledby="fd-title">
+      <div className="fd-band">
         <div>
-          <div className="daily-kicker">DAILY CHALLENGE・全員共通の2分間</div>
-          <h2 className="daily-title">今日のTYPE BURST</h2>
+          <span className="fd-kicker">全員同じ盤面の2分間・毎日0時に更新</span>
+          <h2 id="fd-title" className="fd-title">今日のチャレンジ</h2>
         </div>
-        <div className="daily-date">{formatJapaneseDate(challengeId)}</div>
+        <span className="fd-date">{formatJapaneseDate(challengeId)}</span>
       </div>
 
-      <div className="daily-card-grid">
-        <div className="daily-card-main">
-          <p className="daily-description">
-            盤面は最初から満杯。ボム・プリズム・TYPE BURSTを使って全消しすると、
-            次の満杯盤面が即スタートします。2分間、止まらずスコアを伸ばそう。
+      <div className="fd-grid">
+        <div className="fd-main">
+          <p className="fd-description">
+            盤面は最初から満杯。ボム・プリズム・TYPE BURSTを使って全部消すと、
+            次の満杯の盤面がすぐ始まります。2分間、止まらずスコアを伸ばそう。
           </p>
-          <ul className="daily-rules">
+          <ul className="fd-rules">
             <li>制限時間は2:00。最高スコアを競います</li>
             <li>ランキング挑戦は1日3回まで</li>
-            <li>4回目以降は練習（ランキング外）</li>
+            <li>4回目からは練習(ランキング外)</li>
           </ul>
 
-          <div className="daily-stats">
-            <DailyStat label="今日のベスト" value={best > 0 ? best.toLocaleString() : "未挑戦"} />
-            <DailyStat
-              label="ランキング挑戦（残り）"
-              value={ranked ? `${remaining}/3回` : "0/3回"}
-            />
+          <div className="fd-stats">
+            <DailyStat label="今日のベスト" value={best > 0 ? best.toLocaleString("en-US") : "未挑戦"} />
+            <DailyStat label="ランキング挑戦の残り" value={ranked ? `${remaining} / 3回` : "0 / 3回"} />
           </div>
 
           <button
-            className="btn-daily"
+            type="button"
+            className="f-btn fd-start"
             disabled={starting}
             onClick={() => onStart({ type: "daily", challengeId, ranked })}
           >
-            <span>{starting ? "チャレンジを準備中…" : ranked ? "今日のランキングに挑戦" : "同じステージを練習"}</span>
-            <span className="btn-sub">2:00</span>
+            <span>{starting ? "チャレンジを準備中…" : ranked ? "今日のランキングに挑戦" : "同じ盤面で練習"}</span>
+            <span className="f-num">2:00</span>
           </button>
-          <p className="daily-attempt-help">
+          <p className="fd-help">
             {ranked
-              ? `ランキング対象は残り${remaining}回。練習は何度でも可能です`
-              : "本日のランキング枠は終了。練習スコアは送信されません"}
+              ? `ランキング対象は残り${remaining}回。練習は何度でもできます`
+              : "今日のランキング枠は終わりました。練習のスコアは送信されません"}
           </p>
         </div>
 
         <DailyLeaderboardPreview challengeId={challengeId} />
       </div>
 
-      <div className="daily-continuity">
-        <div className="daily-continuity-summary">
+      <div className="fd-streak">
+        <div className="fd-streak-row">
           <div>
-            <span className="daily-continuity-label">毎日プレイ記録</span>
-            <strong>🔥 {progress.currentStreak}日連続</strong>
+            <span className="f-lab">毎日のプレイ記録</span>
+            <b>
+              <span className="f-num">{progress.currentStreak}</span>日連続
+            </b>
             <small>最長 {progress.bestStreak}日</small>
           </div>
-          <div className="daily-protection">
-            <span>連続記録保護</span>
-            <strong>{progress.freezes}回分</strong>
+          <div className="fd-protect">
+            <span className="f-lab">連続記録の保護</span>
+            <b>
+              <span className="f-num">{progress.freezes}</span>回分
+            </b>
           </div>
         </div>
-        <p className="daily-continuity-explanation">
+        <p className="fd-streak-note">
           1日1回プレイすると連続日数が伸びます。7日続けると、
-          <strong>1日休んでも記録が途切れない保護</strong>を1回獲得し、必要な日に自動で使われます。
+          <strong>1日休んでも記録が途切れない保護</strong>を1回もらえ、必要な日に自動で使われます。
         </p>
-        <details className="daily-calendar-details">
+        <details className="fd-calendar-details">
           <summary>プレイカレンダーを見る</summary>
           <DailyCalendar progress={progress} challengeId={challengeId} />
         </details>
@@ -172,24 +174,23 @@ function DailyLeaderboardPreview({ challengeId }: { challengeId: string }): JSX.
   }, [load]);
 
   return (
-    <aside className="daily-leaderboard-preview" aria-live="polite">
-      <div className="daily-leaderboard-head">
-        <div>
-          <span>本日のランキング</span>
-          <strong>{ranking ? `${ranking.total.toLocaleString()}件の登録記録` : "集計中"}</strong>
-        </div>
-        <span className="daily-live-label">TODAY</span>
+    <aside className="fd-board" aria-live="polite">
+      <div className="f-band fd-board-head">
+        <span>今日のランキング</span>
+        <span className="fd-board-total">{ranking ? `${ranking.total.toLocaleString("en-US")}件の記録` : "集計中"}</span>
       </div>
 
       {status === "loading" && (
-        <div className="daily-ranking-loading" role="status" aria-live="polite">
+        <div className="fd-board-note" role="status" aria-live="polite">
           ランキングを読み込んでいます…
         </div>
       )}
       {status === "error" && (
-        <div className="daily-ranking-error" role="alert" aria-live="polite">
+        <div className="fd-board-note" role="alert" aria-live="polite">
           <p>ランキングを取得できませんでした。</p>
           <button
+            type="button"
+            className="f-btn"
             onClick={() => {
               pendingActionRef.current = "retry";
               load(true);
@@ -200,24 +201,26 @@ function DailyLeaderboardPreview({ challengeId }: { challengeId: string }): JSX.
         </div>
       )}
       {status === "done" && ranking?.viewer && (
-        <div className="daily-my-rank">
-          <span>あなたの今日の順位</span>
+        <div className="fd-mine">
+          <span className="f-lab">あなたの今日の順位</span>
           <div>
-            <strong>{ranking.viewer.rank}位</strong>
-            <small>／ {ranking.viewer.total.toLocaleString()}件の登録記録</small>
+            <b>
+              <span className="f-num">{ranking.viewer.rank}</span>位
+            </b>
+            <small>／ {ranking.viewer.total.toLocaleString("en-US")}件の記録</small>
           </div>
-          <div className="daily-my-rank-details">
+          <div className="fd-mine-details">
             <span>上位 {ranking.viewer.percentile.toFixed(1)}%</span>
             <span>
               {ranking.viewer.scoreToNext === null
                 ? "現在1位"
-                : `次の順位まであと ${ranking.viewer.scoreToNext.toLocaleString()}点`}
+                : `次の順位まであと ${ranking.viewer.scoreToNext.toLocaleString("en-US")}点`}
             </span>
           </div>
         </div>
       )}
       {status === "done" && ranking && !ranking.viewer && (
-        <div className="daily-rank-guidance">
+        <div className="fd-board-note">
           {ranking.total > 0
             ? "挑戦後、あなたの順位・上位割合・次の順位までの点差がここに表示されます。"
             : "まだ記録はありません。今日最初のランカーになろう！"}
@@ -225,19 +228,20 @@ function DailyLeaderboardPreview({ challengeId }: { challengeId: string }): JSX.
       )}
 
       {status === "done" && ranking && ranking.entries.length > 0 && (
-        <ol className={`daily-ranking-preview-list${expanded ? " is-expanded" : ""}`}>
+        <ol className={`fd-list${expanded ? " is-expanded" : ""}`}>
           {ranking.entries.slice(0, expanded ? 100 : 5).map((entry) => (
             <li key={`${entry.rank}-${entry.nickname}`}>
-              <span className="daily-preview-rank">{entry.rank}</span>
-              <span className="daily-preview-name">{entry.nickname}</span>
-              <strong>{entry.score.toLocaleString()}</strong>
+              <span className={`fd-rank f-num${entry.rank === 1 ? " fd-rank-top" : ""}`}>{entry.rank}</span>
+              <span className="fd-name">{entry.nickname}</span>
+              <b className="f-num">{entry.score.toLocaleString("en-US")}</b>
             </li>
           ))}
         </ol>
       )}
       {status === "done" && ranking && ranking.entries.length > 5 && (
         <button
-          className="daily-ranking-expand"
+          type="button"
+          className="f-link fd-expand"
           onClick={() => setExpanded((current) => !current)}
           aria-expanded={expanded}
         >
@@ -252,9 +256,9 @@ function DailyLeaderboardPreview({ challengeId }: { challengeId: string }): JSX.
 
 function DailyStat({ label, value }: { label: string; value: string }): JSX.Element {
   return (
-    <div className="daily-stat">
-      <span>{label}</span>
-      <strong>{value}</strong>
+    <div className="fd-stat">
+      <span className="f-lab">{label}</span>
+      <b>{value}</b>
     </div>
   );
 }
@@ -277,13 +281,13 @@ function DailyCalendar({
   ];
 
   return (
-    <div className="daily-calendar">
-      <div className="daily-calendar-title">
+    <div className="fd-calendar">
+      <div className="fd-calendar-title">
         {year}年{month}月
       </div>
-      <div className="daily-calendar-grid">
+      <div className="fd-calendar-grid">
         {WEEKDAYS.map((weekday) => (
-          <span className="daily-weekday" key={weekday}>{weekday}</span>
+          <span className="fd-weekday" key={weekday}>{weekday}</span>
         ))}
         {cells.map((day, index) => {
           if (day === null) return <span key={`blank-${index}`} />;
@@ -294,16 +298,18 @@ function DailyCalendar({
           return (
             <span
               key={date}
-              className={`daily-calendar-day${played ? " played" : ""}${protectedDay ? " protected" : ""}${today ? " today" : ""}`}
+              className={`fd-day${played ? " played" : ""}${protectedDay ? " protected" : ""}${today ? " today" : ""}`}
               title={played ? "プレイ済み" : protectedDay ? "連続記録を保護した日" : ""}
+              aria-label={`${day}日${played ? " プレイ済み" : protectedDay ? " 連続記録を保護" : ""}`}
             >
-              {played ? "🔥" : protectedDay ? "◇" : day}
+              {day}
             </span>
           );
         })}
       </div>
-      <div className="daily-calendar-note">
-        🔥 プレイした日　◇ 連続記録を保護した日
+      <div className="fd-calendar-note">
+        <span className="fd-key fd-key-played" aria-hidden="true" />プレイした日
+        <span className="fd-key fd-key-protected" aria-hidden="true" />連続記録を保護した日
       </div>
     </div>
   );

@@ -1,0 +1,781 @@
+/*
+ * 成長記録・タイピング分析画面(D-120)。F案の明るい地。共通の色と部品は f-base.css。
+ * コバルト=いちばん大事な札(称号)とグラフの線 / ライム=最新の点と「伸びた」札だけ
+ */
+
+.screen.fa {
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  background: var(--f-stage);
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+}
+
+.fa .fa-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: min(1240px, calc(100% - 48px));
+  padding: 24px 0 48px;
+}
+
+.fa kbd {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1.5px solid currentColor;
+  font-family: var(--f-num);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.fa .fa-unit {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.fa .fa-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--f-label);
+}
+
+/* ---------- 上の帯・見出し ---------- */
+
+.fa .fa-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+}
+
+.fa .fa-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fa .fa-brand img {
+  display: block;
+  border-radius: 8px;
+}
+
+.fa .fa-wordmark {
+  font-family: var(--f-num);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 30px;
+  letter-spacing: 0.01em;
+}
+
+.fa .fa-spacer {
+  flex: 1;
+}
+
+.fa .fa-titlebar {
+  margin-top: 8px;
+}
+
+.fa .fa-title {
+  margin: 0;
+  font-size: 44px;
+  line-height: 1.2;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.fa .fa-lede {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--f-text);
+}
+
+/* ---------- 称号と自己ベスト ---------- */
+
+.fa .fa-top {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.fa .fa-rank {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px 22px;
+  background: var(--f-cobalt);
+  color: #fff;
+}
+
+.fa .fa-rank-label,
+.fa .fa-rank-foot {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-cobalt-soft);
+}
+
+.fa .fa-rank-name {
+  margin-top: 6px;
+  font-size: 32px;
+  line-height: 1.25;
+  font-weight: 900;
+}
+
+.fa .fa-rank-track {
+  display: block;
+  height: 8px;
+  margin-top: 18px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.fa .fa-rank-track > span {
+  display: block;
+  height: 100%;
+  background: #fff;
+}
+
+.fa .fa-rank-foot {
+  display: block;
+  margin-top: 10px;
+  line-height: 1.6;
+}
+
+.fa .fa-rank-foot b {
+  margin-left: 4px;
+  font-size: 18px;
+  color: #fff;
+}
+
+.fa .fa-records {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.fa .fa-record {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 22px;
+  background: var(--f-paper);
+}
+
+.fa .fa-record-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.fa .fa-record-value strong {
+  font-size: 48px;
+}
+
+.fa .fa-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.fa .fa-totals > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  padding: 0 20px;
+  background: var(--f-paper);
+}
+
+.fa .fa-totals i {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-label);
+  align-self: center;
+}
+
+.fa .fa-totals b {
+  align-self: center;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.fa .fa-totals b.f-num {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+/* ---------- 見出し帯つきの区画 ---------- */
+
+.fa .fa-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.fa .fa-band h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.fa .fa-band-note {
+  font-size: 13px;
+  font-weight: 700;
+  color: #b9bec8;
+}
+
+.fa .fa-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px 20px;
+  background: var(--f-paper);
+}
+
+.fa .fa-growth-meta {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.fa .fa-difficulty {
+  flex: 0 0 320px;
+  box-shadow: inset 0 0 0 1px var(--f-line);
+}
+
+/* 成長グラフ */
+.fa .fa-charts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.fa .fa-chart {
+  margin: 0;
+  padding: 16px 16px 12px;
+  box-shadow: inset 0 0 0 1px var(--f-line);
+}
+
+.fa .fa-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fa .fa-chart-label {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.fa .fa-delta {
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.fa .fa-delta-up {
+  background: var(--f-lime);
+  color: var(--f-ink);
+}
+
+.fa .fa-delta-down {
+  background: #fde3df;
+  color: #a3220f;
+}
+
+.fa .fa-delta-flat {
+  background: #e7e9ee;
+  color: var(--f-text);
+}
+
+.fa .fa-chart-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.fa .fa-chart-now strong {
+  font-size: 36px;
+}
+
+.fa .fa-chart-best {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.fa .fa-chart-svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+  margin-top: 8px;
+  overflow: visible;
+}
+
+.fa .fa-chart-bestline {
+  stroke: var(--f-ink);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: 0.35;
+  vector-effect: non-scaling-stroke;
+}
+
+.fa .fa-chart-area {
+  fill: rgba(18, 56, 232, 0.1);
+}
+
+.fa .fa-chart-line {
+  fill: none;
+  stroke: var(--f-cobalt);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.fa .fa-chart-dot {
+  fill: var(--f-lime);
+  stroke: var(--f-ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.fa .fa-insight {
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--f-stage);
+  box-shadow: inset 4px 0 0 var(--f-cobalt);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.fa .fa-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 0;
+}
+
+.fa .fa-empty p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--f-text);
+}
+
+.fa .fa-start {
+  flex-shrink: 0;
+  min-height: 52px;
+  font-size: 17px;
+}
+
+.fa .fa-empty-note {
+  margin: 0;
+  padding: 16px 20px;
+  background: var(--f-paper);
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--f-text);
+}
+
+/* 今週の成長 */
+.fa .fa-weekly {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 260px;
+  gap: 16px;
+}
+
+.fa .fa-week {
+  padding: 14px 16px 16px;
+  box-shadow: inset 0 0 0 1px var(--f-line);
+}
+
+.fa .fa-week-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.fa .fa-week-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.fa .fa-week-head span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.fa .fa-week-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 12px 0 0;
+}
+
+.fa .fa-week-stats dt {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.fa .fa-week-stats dd {
+  margin: 2px 0 0;
+  font-size: 24px;
+}
+
+.fa .fa-week-none,
+.fa .fa-weekly-empty,
+.fa .fa-weekly-state {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--f-text);
+}
+
+.fa .fa-weekly-state {
+  margin: 0;
+  align-self: center;
+}
+
+.fa .fa-weekly-delta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 18px;
+  background: var(--f-ink);
+  color: #fff;
+}
+
+.fa .fa-weekly-delta span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #b9bec8;
+}
+
+.fa .fa-weekly-delta strong {
+  font-family: var(--f-num);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.fa .fa-weekly-delta-up strong {
+  color: var(--f-lime);
+}
+
+.fa .fa-weekly-delta-down strong {
+  color: #ff8a78;
+}
+
+/* ---------- 今回のプレイ ---------- */
+
+.fa .fa-focus {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 20px;
+  background: var(--f-paper);
+  box-shadow: inset 4px 0 0 var(--f-lime), inset 0 0 0 1px var(--f-line);
+}
+
+.fa .fa-focus-badge {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  background: var(--f-ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.fa .fa-focus p {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.fa .fa-focus-link {
+  flex-shrink: 0;
+}
+
+.fa .fa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.fa .fa-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px 20px;
+  background: var(--f-paper);
+}
+
+.fa .fa-card-wide {
+  grid-column: span 1;
+}
+
+.fa .fa-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+/* キーボード */
+.fa .fa-keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fa .fa-key-row {
+  display: flex;
+  gap: 6px;
+}
+
+.fa .fa-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--f-ink);
+  font-family: var(--f-num);
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.18);
+}
+
+.fa .fa-key-none {
+  background: var(--f-paper);
+  color: #a3a8b3;
+  box-shadow: inset 0 0 0 1px var(--f-line);
+  background-image: repeating-linear-gradient(-45deg, rgba(11, 13, 18, 0.05) 0 3px, transparent 3px 8px);
+}
+
+.fa .fa-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.fa .fa-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fa .fa-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.18);
+}
+
+.fa .fa-legend-none {
+  background: var(--f-paper)
+    repeating-linear-gradient(-45deg, rgba(11, 13, 18, 0.08) 0 2px, transparent 2px 5px);
+}
+
+/* 苦手キー */
+.fa .fa-caps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.fa .fa-cap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.fa .fa-cap-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 6px;
+  color: var(--f-ink);
+  font-family: var(--f-num);
+  font-size: 26px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.18), inset 0 -4px 0 rgba(11, 13, 18, 0.14);
+}
+
+.fa .fa-cap-rate {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fa .fa-cap-rate b {
+  font-size: 22px;
+}
+
+.fa .fa-cap-sub {
+  font-size: 12px;
+  color: var(--f-label);
+}
+
+/* 前半・後半 */
+.fa .fa-halves {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.fa .fa-half {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  padding: 12px 16px;
+  background: var(--f-stage);
+}
+
+.fa .fa-half-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.fa .fa-half-value {
+  font-size: 40px;
+}
+
+.fa .fa-half-sub {
+  font-size: 12px;
+  color: var(--f-label);
+}
+
+.fa .fa-halves-arrow {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--f-cobalt);
+}
+
+/* 手・指のミスの割合 */
+.fa .fa-hands,
+.fa .fa-fingers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fa .fa-fingers {
+  padding-top: 12px;
+  border-top: 1px solid var(--f-line);
+}
+
+.fa .fa-bar {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fa .fa-bar-strong {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.fa .fa-bar-track {
+  height: 10px;
+  background: #e1e4e9;
+}
+
+.fa .fa-bar-strong .fa-bar-track {
+  height: 14px;
+}
+
+.fa .fa-bar-fill {
+  display: block;
+  height: 100%;
+  box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.12);
+}
+
+.fa .fa-bar-rate {
+  text-align: right;
+  font-size: 18px;
+}
+
+/* ---------- 狭い画面・設定 ---------- */
+
+@media (max-width: 1100px) {
+  .fa .fa-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fa .fa-weekly {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .fa .fa-weekly-delta,
+  .fa .fa-weekly-state {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 860px) {
+  .fa .fa-records,
+  .fa .fa-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fa .fa-charts,
+  .fa .fa-grid,
+  .fa .fa-weekly {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fa .fa-growth-meta,
+  .fa .fa-empty,
+  .fa .fa-focus {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .fa .fa-difficulty {
+    flex-basis: auto;
+    width: 100%;
+  }
+}
+
+:root.high-contrast .fa .fa-record,
+:root.high-contrast .fa .fa-totals > span,
+:root.high-contrast .fa .fa-card,
+:root.high-contrast .fa .fa-section-body,
+:root.high-contrast .fa .fa-chart,
+:root.high-contrast .fa .fa-week {
+  box-shadow: inset 0 0 0 2px var(--f-ink);
+}
+
+:root.high-contrast .fa .fa-note,
+:root.high-contrast .fa .fa-unit,
+:root.high-contrast .fa .fa-chart-best,
+:root.high-contrast .fa .fa-cap-sub,
+:root.high-contrast .fa .fa-half-sub,
+:root.high-contrast .fa .fa-rank-label,
+:root.high-contrast .fa .fa-rank-foot {
+  color: inherit;
+}

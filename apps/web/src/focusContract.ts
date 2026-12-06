@@ -19,23 +19,23 @@ export interface FocusGoalDefinition {
 export const FOCUS_GOALS: readonly FocusGoalDefinition[] = [
   {
     id: "perfect-streak",
-    label: "精度",
-    title: "PERFECTを3連続",
-    description: "ミスなしで3つの単語を続けて打ち切る",
+    label: "正確さ",
+    title: "ノーミスを3連続",
+    description: "ミスなしで3つの言葉を続けて打ち切る",
     target: 3,
   },
   {
     id: "chain-4",
-    label: "連鎖",
-    title: "4 CHAINを1回",
-    description: "4段以上の連鎖を一度つなげる",
+    label: "れんさ",
+    title: "4れんさを1回",
+    description: "4段以上のれんさを一度つなげる",
     target: 4,
   },
   {
     id: "power-burst",
-    label: "バースト",
-    title: "POWER以上を1回発動",
-    description: "POWERまたはMAX BURSTを一度発動する",
+    label: "TYPE BURST",
+    title: "4段以上のTYPE BURST",
+    description: "ゲージを125以上ためてから発動する",
     target: 1,
   },
 ] as const;
@@ -70,13 +70,13 @@ export function focusChallenge(progress: FocusProgress, result = false) {
   const target = stages[Math.min(level, 2)]!;
   const current = result || progress.goal !== "perfect-streak"
     ? best : progress.challengeStreak ?? progress.perfectStreak;
-  const unit = progress.goal === "perfect-streak" ? "連続PERFECT" : progress.goal === "chain-4" ? "CHAIN" : "回発動";
+  const unit = progress.goal === "perfect-streak" ? "連続ノーミス" : progress.goal === "chain-4" ? "れんさ" : "回発動";
   return {
     level, best, current, target,
     ratio: level === 3 ? 1 : Math.min(1, current / target),
-    medal: ["挑戦中", "BRONZE", "SILVER", "GOLD"][level]!,
+    medal: ["挑戦中", "ブロンズ", "シルバー", "ゴールド"][level]!,
     text: level === 3 ? "3段階すべて達成！" : `${current} / ${target} ${unit}`,
-    next: level === 3 ? "GOLD COMPLETE" : `次は${["ブロンズ", "シルバー", "ゴールド"][level]}`,
+    next: level === 3 ? "ゴールド達成" : `次は${["ブロンズ", "シルバー", "ゴールド"][level]}`,
   };
 }
 

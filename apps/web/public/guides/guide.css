@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Murecho:wght@500;700;900&display=swap");
+
 :root {
   color-scheme: light;
   --bg: #f6f4ef;
@@ -977,4 +979,447 @@ td {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* =====================================================================
+ * 新デザイン(F案「中継番組の画面」D-120)。アプリ(src/f-base.css)と同じ色・書体・部品にそろえる。
+ * 地 #ECEEF1 / 板 白 / 墨 #0B0D12 / コバルト #1238E8(リンク・選択・見出しの帯)/
+ * ライム #C6F432(1ページに1つの主な行動だけ)/ 赤 #E0321E(誤り)。角は丸めず、影とグラデーションを使わない。
+ * ===================================================================== */
+
+:root {
+  --bg: #eceef1;
+  --panel: #ffffff;
+  --panel-2: #f4f5f7;
+  --paper: #ffffff;
+  --line: rgba(11, 13, 18, 0.12);
+  --text: #0b0d12;
+  --ink: #0b0d12;
+  --muted: #5b616e;
+  --blue: #1238e8;
+  --blue-deep: #0b2bb8;
+  --coral: #1238e8;
+  --yellow: #8a5a00;
+  --green: #08875c;
+  --f-ink: #0b0d12;
+  --f-text: #2a2e36;
+  --f-label: #5b616e;
+  --f-cobalt: #1238e8;
+  --f-lime: #c6f432;
+  --f-red: #e0321e;
+  --f-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  --f-jp: "Murecho", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
+  --f-slant: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+}
+
+body {
+  background: var(--bg);
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--f-cobalt);
+  outline-offset: 2px;
+}
+
+/* ---------- 上の帯 ---------- */
+
+.site-header {
+  border-bottom: 0;
+  background: var(--bg);
+  backdrop-filter: none;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+
+.wordmark {
+  color: var(--f-ink);
+  font-family: var(--f-num);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 28px;
+  letter-spacing: 0.01em;
+}
+
+.wordmark span {
+  color: var(--f-ink);
+}
+
+.header-nav {
+  color: var(--f-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.header-nav a:hover {
+  color: var(--f-cobalt);
+}
+
+.header-play {
+  border: 1.5px solid var(--f-ink) !important;
+  padding: 7px 14px;
+  background: #fff !important;
+  color: var(--f-ink) !important;
+}
+
+.header-play:hover {
+  background: var(--f-ink) !important;
+  color: #fff !important;
+}
+
+.breadcrumb a {
+  color: var(--f-cobalt);
+}
+
+/* ---------- 見出し ---------- */
+
+.eyebrow {
+  color: var(--f-cobalt);
+  font-family: var(--f-jp);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+h1 {
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.hero-lead {
+  color: var(--f-text);
+}
+
+/* ---------- 白い板 ---------- */
+
+table {
+  background: #fff;
+}
+
+th {
+  background: var(--f-ink) !important;
+  color: #fff;
+}
+
+/* ---------- 主ボタン(ライム)と副ボタン ---------- */
+
+.cta-button,
+.primary-button {
+  border: 0 !important;
+  background: var(--f-lime) !important;
+  box-shadow: none !important;
+  color: var(--f-ink) !important;
+  font-weight: 900;
+  clip-path: var(--f-slant);
+  padding-left: 28px !important;
+  padding-right: 28px !important;
+}
+
+.cta-button:hover,
+.primary-button:hover {
+  filter: brightness(0.95);
+  transform: none !important;
+}
+
+.primary-button:disabled {
+  filter: grayscale(0.6);
+  opacity: 0.6;
+}
+
+.secondary-button {
+  border: 1.5px solid var(--f-ink) !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: var(--f-ink) !important;
+}
+
+.secondary-button:hover {
+  background: var(--f-ink) !important;
+  color: #fff !important;
+}
+
+/* ---------- 足もと ---------- */
+
+.site-footer {
+  border-top: 0;
+  background: var(--f-ink);
+}
+
+.site-footer-inner {
+  color: #b9bec8;
+}
+
+.footer-links a {
+  color: #d9dce2;
+  font-weight: 700;
+}
+
+.footer-links a:hover {
+  color: var(--f-lime);
+}
+
+.site-footer a {
+  color: #d9dce2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta-button,
+  .primary-button {
+    transition: none;
+  }
+}
+
+/* ---------- 練習ガイドの部品 ---------- */
+
+body {
+  background: var(--bg);
+}
+
+.guide-hero,
+.article-hero {
+  background: transparent;
+}
+
+.guide-hero::after,
+.article-hero::after {
+  display: none;
+}
+
+.hero-meta {
+  color: var(--f-label);
+}
+
+.accent {
+  color: var(--f-cobalt);
+}
+
+.article-toc,
+.topic-shortcuts,
+.quick-start,
+.guide-card,
+.author-box,
+.check-grid li,
+.mini-card,
+.related a,
+.cta-route {
+  border: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+
+.article-toc {
+  box-shadow: inset 0 4px 0 var(--f-cobalt) !important;
+}
+
+.article-toc p,
+.cta-route span {
+  color: var(--f-cobalt);
+  font-family: var(--f-num);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.topic-links a,
+.practice-words span,
+.key-map div {
+  border: 1.5px solid var(--f-ink) !important;
+  background: #fff !important;
+  color: var(--f-ink) !important;
+  font-weight: 700;
+}
+
+.topic-links a:hover {
+  background: var(--f-ink) !important;
+  color: #fff !important;
+}
+
+.guide-card-number {
+  color: var(--f-cobalt);
+  font-family: var(--f-num);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.guide-card:hover,
+.related a:hover {
+  box-shadow: inset 0 0 0 2px var(--f-cobalt) !important;
+}
+
+.article-body h2 {
+  padding-left: 14px;
+  box-shadow: inset 5px 0 0 var(--f-cobalt);
+  font-weight: 900;
+}
+
+.article-body h3 {
+  color: var(--f-ink);
+  font-weight: 900;
+}
+
+.article-body li,
+.article-body p,
+td {
+  color: var(--f-text);
+}
+
+.article-body a,
+.article-toc a {
+  color: var(--f-cobalt);
+}
+
+.article-body code {
+  border: 0;
+  background: var(--bg);
+  color: var(--f-ink);
+}
+
+.article-figure img {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.source-note,
+.lead-box,
+.tip,
+.warning {
+  border: 0 !important;
+  background: #fff !important;
+  box-shadow: inset 4px 0 0 var(--f-cobalt);
+}
+
+.tip {
+  box-shadow: inset 4px 0 0 var(--green);
+}
+
+.warning {
+  box-shadow: inset 4px 0 0 #ffb020;
+}
+
+.source-note {
+  box-shadow: inset 4px 0 0 var(--f-label);
+}
+
+.author-mark {
+  background: var(--f-cobalt) !important;
+  color: #fff;
+  font-family: var(--f-num);
+}
+
+.formula {
+  border: 0 !important;
+  background: var(--f-ink) !important;
+  color: #fff !important;
+}
+
+.check-grid li::before {
+  color: var(--green);
+}
+
+.practice-plan li::before {
+  background: var(--f-cobalt) !important;
+  color: #fff !important;
+  font-family: var(--f-num);
+}
+
+.worksheet {
+  border: 0 !important;
+  background: #fff !important;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.worksheet-label {
+  color: var(--f-label);
+}
+
+.faq details {
+  border-color: var(--line);
+  background: #fff;
+}
+
+.faq summary {
+  font-weight: 900;
+}
+
+/* 記事末の誘導: 墨の帯に白い文字、主ボタンはライム */
+.article-cta {
+  border: 0 !important;
+  background: var(--f-ink) !important;
+  color: #fff;
+}
+
+.article-cta h2,
+.article-cta h3,
+.article-cta p,
+.article-cta strong {
+  color: #fff;
+}
+
+.article-cta p {
+  color: #d9dce2;
+}
+
+.article-cta .cta-route {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #d9dce2;
+}
+
+.article-cta .cta-route span {
+  color: var(--f-lime);
+}
+
+.article-cta a:not(.cta-button) {
+  color: #fff;
+}
+
+.related small {
+  color: var(--f-label);
+}
+
+.site-footer-inner a {
+  color: #d9dce2;
+}
+
+.cta-route span {
+  font-family: var(--f-jp);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.article-cta h2 {
+  padding-left: 0;
+  box-shadow: none;
+}
+
+/* ゲームへの誘導があるページでは、ツールへの誘導を白い板にしてライムを「ゲームで試す」1つにする */
+body:has(.cta-button[href*="#play"]) .article-cta:has(.cta-button[href^="/tools"]) {
+  background: #fff !important;
+  box-shadow: inset 0 4px 0 var(--f-cobalt);
+  color: var(--f-ink);
+}
+
+body:has(.cta-button[href*="#play"]) .article-cta:has(.cta-button[href^="/tools"]) h2 {
+  color: var(--f-ink);
+}
+
+body:has(.cta-button[href*="#play"]) .article-cta:has(.cta-button[href^="/tools"]) p {
+  color: var(--f-text);
+}
+
+body:has(.cta-button[href*="#play"]) .article-cta .cta-button[href^="/tools"] {
+  background: var(--f-ink) !important;
+  color: #fff !important;
+  clip-path: none;
 }

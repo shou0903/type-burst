@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { SurvivalDifficulty } from "@type-burst/game-core";
 import type { LifetimeProgress } from "@type-burst/progression";
-import { fetchTopScores, type RankingEntry } from "../ranking";
+import { fetchRanking, type RankingResponse } from "../ranking";
 import type { StoredResult } from "../storage";
 
 /**
- * ホーム画面の副次導線タイル(D-086)。
+ * ホーム画面の副次導線タイル(D-086、D-120で新デザインへ)。
  *
  * 以前はアイコンと見出しだけで枠に対して中身が乏しく、間延びして見えていた。
  * 既に手元にある/取得できるデータ(世界ランキングの上位・生涯累計・直近の
@@ -18,108 +18,6 @@ const DIFFICULTY_LABELS: Record<SurvivalDifficulty, string> = {
   hard: "上級",
   god: "神級",
 };
-
-/** 上位3件を実データで見せる。押すと世界ランキング画面へ */
-export function RankingDeck({
-  difficulty,
-  onOpen,
-}: {
-  difficulty: SurvivalDifficulty;
-  onOpen: () => void;
-}): JSX.Element {
-  const [state, setState] = useState<
-    { s: "loading" } | { s: "error" } | { s: "ok"; entries: RankingEntry[] }
-  >({ s: "loading" });
-  const [retryNonce, setRetryNonce] = useState(0);
-  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
-  const lastRequestAtRef = useRef(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    lastRequestAtRef.current = Date.now();
-    setState({ s: "loading" });
-    fetchTopScores(difficulty, 3)
-      .then((entries) => {
-        if (!cancelled) {
-          setState({ s: "ok", entries });
-          setLastUpdated(Date.now());
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setState({ s: "error" });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [difficulty, retryNonce]);
-
-  useEffect(() => {
-    const refreshIfStale = (): void => {
-      if (document.visibilityState !== "visible") return;
-      if (Date.now() - lastRequestAtRef.current < 15_000) return;
-      setRetryNonce((value) => value + 1);
-    };
-    window.addEventListener("focus", refreshIfStale);
-    document.addEventListener("visibilitychange", refreshIfStale);
-    const timer = window.setInterval(refreshIfStale, 30_000);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refreshIfStale);
-      document.removeEventListener("visibilitychange", refreshIfStale);
-    };
-  }, []);
-
-  return (
-    <button
-      className="lp-deck lp-deck-rich lp-deck-ranking"
-      type="button"
-      aria-label="世界ランキングを開く"
-      onClick={onOpen}
-    >
-      <span className="lp-deck-top">
-        <span className="lp-deck-glyph lp-glyph-light" aria-hidden="true">
-          ★
-        </span>
-        <span className="lp-deck-title">世界ランキング</span>
-        <span className="lp-deck-tag">{DIFFICULTY_LABELS[difficulty]}</span>
-      </span>
-
-      {state.s === "loading" && (
-        <span className="lp-deck-empty" role="status" aria-live="polite">
-          ランキングを読み込み中…
-        </span>
-      )}
-      {state.s === "error" && (
-        <span className="lp-deck-empty lp-deck-error" role="alert" aria-live="polite">
-          <span>いまはランキングを取得できません</span>
-          <span className="lp-deck-retry">ランキング画面で再読み込み →</span>
-        </span>
-      )}
-      {state.s === "ok" && state.entries.length === 0 && (
-        <span className="lp-deck-empty">まだ記録なし。最初のランカーへ</span>
-      )}
-      {state.s === "ok" && state.entries.length > 0 && (
-        <span className="lp-podium">
-          {state.entries.map((e, i) => (
-            <span className="lp-podium-row" key={e.id}>
-              <span className={`lp-medal lp-medal-${e.rank ?? i + 1}`}>{e.rank ?? i + 1}</span>
-              <span className="lp-podium-name">{e.nickname}</span>
-              <span className="lp-podium-score">{e.score.toLocaleString()}</span>
-            </span>
-          ))}
-        </span>
-      )}
-
-      <span className="lp-deck-foot">
-        {state.s === "error"
-          ? "世界ランキングを開く →"
-          : lastUpdated === null
-            ? "上位100件を見る →"
-            : `上位100件を見る → ・${new Intl.DateTimeFormat("ja-JP", { hour: "2-digit", minute: "2-digit" }).format(lastUpdated)}`}
-      </span>
-    </button>
-  );
-}
 
 /** 直近スコアの推移と自己記録。押すと成長記録へ */
 export function GrowthDeck({
@@ -149,41 +47,40 @@ export function GrowthDeck({
   const hasComparableHistory = comparableGames >= 2;
 
   return (
-    <button className="lp-deck lp-deck-rich" onClick={onOpen}>
-      <span className="lp-deck-top">
-        <span className="lp-deck-glyph lp-glyph-wind" aria-hidden="true">
-          ◆
+    <button type="button" className="fl-mode fl-mode-growth" onClick={onOpen}>
+      <span className="fl-mode-head">
+        <b className="fl-mode-title">成長記録</b>
+        <span className="f-lab">
+          {DIFFICULTY_LABELS[difficulty]}
+          {progress.totalGames > 0 && `・累計${progress.totalGames}戦`}
         </span>
-        <span className="lp-deck-title">成長記録</span>
-        <span className="lp-deck-tag">{DIFFICULTY_LABELS[difficulty]}</span>
-        {progress.totalGames > 0 && <span className="lp-deck-tag">累計{progress.totalGames}戦</span>}
       </span>
 
       {hasComparableHistory ? (
         <>
-          <span className="lp-spark-wrap">
+          <span className="fl-spark-wrap">
             <Sparkline values={points} />
           </span>
-          <span className="lp-microstats">
+          <span className="fl-micro">
             <span>
-              <b>{Math.round(progress.bestKpm)}</b>
-              <i>ベストKPM</i>
+              <b className="f-num">{Math.round(progress.bestKpm)}</b>
+              <i>最高の打つ速さ</i>
             </span>
             <span>
-              <b>{progress.maxChainEver}</b>
-              <i>最大連鎖</i>
+              <b className="f-num">{progress.maxChainEver}</b>
+              <i>最大れんさ</i>
             </span>
           </span>
         </>
       ) : (
-        <span className="lp-deck-empty">
+        <span className="fl-mode-empty">
           {progress.totalGames > 0
             ? `${DIFFICULTY_LABELS[difficulty]}の比較記録は${comparableGames}件。あと${Math.max(1, 2 - comparableGames)}回で推移が表示されます`
-            : "プレイすると、KPM・正確率の伸びがここに記録されます"}
+            : "プレイすると、打つ速さと正確さの伸びがここに記録されます"}
         </span>
       )}
 
-      <span className="lp-deck-foot">推移をくわしく →</span>
+      <span className="fl-mode-foot">推移をくわしく見る</span>
     </button>
   );
 }
@@ -191,31 +88,28 @@ export function GrowthDeck({
 /** 何を学べるかを先に見せる。押すとチュートリアルへ */
 export function TutorialDeck({ onOpen }: { onOpen: () => void }): JSX.Element {
   return (
-    <button className="lp-deck lp-deck-rich" onClick={onOpen}>
-      <span className="lp-deck-top">
-        <span className="lp-deck-glyph lp-glyph-water" aria-hidden="true">
-          ●
-        </span>
-        <span className="lp-deck-title">チュートリアル</span>
-        <span className="lp-deck-tag">7ステップ</span>
+    <button type="button" className="fl-mode fl-mode-tutorial" onClick={onOpen}>
+      <span className="fl-mode-head">
+        <b className="fl-mode-title">チュートリアル</b>
+        <span className="f-lab">7ステップ</span>
       </span>
 
-      <span className="lp-learn">
-        <span className="lp-learn-item">
-          <i className="lp-glyph-fire">▲</i>打って爆破
+      <span className="fl-learn">
+        <span>
+          <i className="fl-glyph fl-glyph-fire" aria-hidden="true">▲</i>打って消す
         </span>
-        <span className="lp-learn-item">
-          <i className="lp-glyph-water">●</i>3個で消去
+        <span>
+          <i className="fl-glyph fl-glyph-water" aria-hidden="true">●</i>3個で消える
         </span>
-        <span className="lp-learn-item">
-          <i className="lp-glyph-wind">◆</i>落下で連鎖
+        <span>
+          <i className="fl-glyph fl-glyph-wind" aria-hidden="true">◆</i>落ちてれんさ
         </span>
-        <span className="lp-learn-item">
-          <i className="lp-glyph-light">★</i>TYPE BURST
+        <span>
+          <i className="fl-glyph fl-glyph-light" aria-hidden="true">★</i>TYPE BURST
         </span>
       </span>
 
-      <span className="lp-deck-foot">遊びながら覚える →</span>
+      <span className="fl-mode-foot">遊びながら覚える</span>
     </button>
   );
 }
@@ -226,7 +120,7 @@ const SPARK_H = 44;
 /** 外部ライブラリを使わない素のSVG折れ線(既存のGrowthChartと同じ方針) */
 function Sparkline({ values }: { values: number[] }): JSX.Element {
   if (values.length < 2) {
-    return <span className="lp-spark-thin">記録が増えると推移が出ます</span>;
+    return <span className="fl-mode-empty">記録が増えると推移が出ます</span>;
   }
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -242,15 +136,134 @@ function Sparkline({ values }: { values: number[] }): JSX.Element {
 
   return (
     <svg
-      className="lp-spark"
+      className="fl-spark"
       viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
       preserveAspectRatio="none"
       role="img"
       aria-label={`直近${values.length}戦のスコア推移`}
     >
-      <polygon points={area} className="lp-spark-area" />
-      <polyline points={line} className="lp-spark-line" />
-      <circle cx={last.x} cy={last.y} r="3" className="lp-spark-dot" />
+      <polygon points={area} className="fl-spark-area" />
+      <polyline points={line} className="fl-spark-line" />
+      <circle cx={last.x} cy={last.y} r="3" className="fl-spark-dot" />
     </svg>
+  );
+}
+
+/**
+ * ホーム右列のランキング(D-120)。上位8件と、記録があれば本人の順位を実データで出す。
+ * 順位・名前・スコアはAPIの値だけを表示し、見本の値は使わない。playerIdは表示しない。
+ */
+export function RankingTower({
+  difficulty,
+  onChangeDifficulty,
+  onOpen,
+}: {
+  difficulty: SurvivalDifficulty;
+  onChangeDifficulty: (difficulty: SurvivalDifficulty) => void;
+  onOpen: () => void;
+}): JSX.Element {
+  const [state, setState] = useState<
+    { s: "loading" } | { s: "error" } | { s: "ok"; data: RankingResponse }
+  >({ s: "loading" });
+  const [retryNonce, setRetryNonce] = useState(0);
+  const lastRequestAtRef = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    lastRequestAtRef.current = Date.now();
+    setState({ s: "loading" });
+    fetchRanking(difficulty, 8)
+      .then((data) => {
+        if (!cancelled) setState({ s: "ok", data });
+      })
+      .catch(() => {
+        if (!cancelled) setState({ s: "error" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [difficulty, retryNonce]);
+
+  useEffect(() => {
+    const refreshIfStale = (): void => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastRequestAtRef.current < 15_000) return;
+      setRetryNonce((value) => value + 1);
+    };
+    window.addEventListener("focus", refreshIfStale);
+    document.addEventListener("visibilitychange", refreshIfStale);
+    const timer = window.setInterval(refreshIfStale, 30_000);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshIfStale);
+      document.removeEventListener("visibilitychange", refreshIfStale);
+    };
+  }, []);
+
+  const entries = state.s === "ok" ? state.data.entries.slice(0, 8) : [];
+  const viewer = state.s === "ok" ? state.data.viewer : null;
+  const top = entries[0]?.score ?? null;
+  const viewerListed = viewer !== null && viewer.rank <= entries.length;
+
+  return (
+    <aside className="fl-tower" aria-label="ランキング">
+      <div className="f-band">
+        <span>ランキング</span>
+        <span className="fl-tower-sub">首位との差</span>
+      </div>
+      <div className="f-seg fl-tower-tabs" role="group" aria-label="ランキングの難易度">
+        {(Object.keys(DIFFICULTY_LABELS) as SurvivalDifficulty[]).map((d) => (
+          <button key={d} type="button" aria-pressed={d === difficulty} onClick={() => onChangeDifficulty(d)}>
+            {DIFFICULTY_LABELS[d]}
+          </button>
+        ))}
+      </div>
+
+      {state.s === "loading" && (
+        <p className="fl-tower-empty" role="status" aria-live="polite">
+          ランキングを読み込み中…
+        </p>
+      )}
+      {state.s === "error" && (
+        <div className="fl-tower-empty" role="alert">
+          <p>いまはランキングを取得できません。</p>
+          <button type="button" className="f-btn" onClick={() => setRetryNonce((value) => value + 1)}>
+            再読み込み
+          </button>
+        </div>
+      )}
+      {state.s === "ok" && entries.length === 0 && (
+        <p className="fl-tower-empty">{DIFFICULTY_LABELS[difficulty]}の記録はまだありません。最初のランカーになろう。</p>
+      )}
+      {entries.length > 0 && (
+        <ol className="fl-tower-list">
+          {entries.map((entry, i) => {
+            const rank = entry.rank ?? i + 1;
+            const mine = viewer !== null && viewer.rank === rank && viewer.score === entry.score;
+            return (
+              <li key={entry.id} className={`fl-row${mine ? " fl-row-mine" : ""}`}>
+                <span className={`fl-rank f-num${rank === 1 ? " fl-rank-top" : ""}`}>{rank}</span>
+                <span className="fl-name">{entry.nickname}</span>
+                <span className="fl-score f-num">{entry.score.toLocaleString("en-US")}</span>
+                <span className="fl-gap f-num">
+                  {top === null || rank === 1 ? "首位" : `−${(top - entry.score).toLocaleString("en-US")}`}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {viewer && !viewerListed && (
+        <div className="fl-row fl-row-mine fl-row-viewer">
+          <span className="fl-rank f-num fl-rank-me">{viewer.rank}</span>
+          <span className="fl-name">あなた</span>
+          <span className="fl-score f-num">{viewer.score.toLocaleString("en-US")}</span>
+          <span className="fl-gap f-num">{top === null ? "" : `−${(top - viewer.score).toLocaleString("en-US")}`}</span>
+        </div>
+      )}
+      <button type="button" className="f-link fl-tower-more" onClick={onOpen}>
+        すべての順位を見る
+      </button>
+    </aside>
   );
 }

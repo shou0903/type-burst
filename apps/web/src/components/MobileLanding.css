@@ -1,0 +1,281 @@
+/*
+ * スマホ向けの案内ページ(D-057、D-120で新デザインへ)。PCのホームと同じ明るい地・墨・コバルト・ライム。
+ * スマホでは遊べないため、主ボタン(ライム)は「PCで開くために自分へ送る」だけ。
+ */
+
+.fm {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  min-height: 100%;
+  padding: 18px 18px 0;
+  background: var(--f-stage);
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+}
+
+.fm-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fm-head img {
+  display: block;
+  border-radius: 7px;
+}
+
+.fm-wordmark {
+  font-family: var(--f-num);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 26px;
+}
+
+.fm-hero .f-lab {
+  margin: 0;
+}
+
+.fm-h1 {
+  margin: 8px 0 0;
+}
+
+.fm-h1-brand {
+  display: block;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--f-cobalt);
+}
+
+.fm-h1-copy {
+  display: block;
+  margin-top: 4px;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.fm-hook {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--f-text);
+}
+
+.fm-hook strong {
+  color: var(--f-ink);
+  font-weight: 900;
+}
+
+.fm-nav {
+  display: flex;
+  gap: 18px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.fm-nav a {
+  color: var(--f-ink);
+}
+
+.fm-feed-band {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  background: var(--f-cobalt);
+  color: #fff;
+  font-size: 14px;
+}
+
+.fm-feed-chip {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin-right: 12px;
+  padding: 0 12px;
+  background: var(--f-ink);
+  font-weight: 900;
+}
+
+.fm-feed-frame {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+  padding: 10px 0;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--f-line);
+}
+
+.fm-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fm-facts li {
+  padding: 4px 10px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fm-handoff {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  background: #fff;
+  box-shadow: inset 0 4px 0 var(--f-cobalt);
+}
+
+.fm-handoff-kicker {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.fm-handoff-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.fm-handoff-reason {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--f-text);
+}
+
+.fm-handoff-reason strong {
+  display: block;
+  color: var(--f-ink);
+}
+
+.fm-cta {
+  justify-content: center;
+  width: 100%;
+  margin-top: 6px;
+  font-size: 18px;
+}
+
+.fm-copy-link {
+  justify-self: center;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-family: var(--f-jp);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.fm-copy-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--f-label);
+  text-align: center;
+}
+
+.fm-ranking {
+  display: flex;
+  flex-direction: column;
+}
+
+.fm-ranking-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #b9bec8;
+}
+
+.fm-ranking-status {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 14px 16px;
+  background: #fff;
+  font-size: 14px;
+}
+
+.fm-ranking-status p {
+  margin: 0;
+}
+
+.fm-ranking-list {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fm-ranking-list li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding-right: 12px;
+  background: #fff;
+}
+
+.fm-rank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  background: var(--f-cobalt);
+  color: #fff;
+  font-size: 17px;
+  clip-path: var(--f-slant-s);
+}
+
+.fm-rank-top {
+  background: var(--f-lime);
+  color: var(--f-ink);
+}
+
+.fm-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fm-score {
+  font-size: 18px;
+}
+
+.fm-ranking-toggle {
+  margin-top: -8px;
+}
+
+.fm-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin: 12px -18px 0;
+  padding: 24px 18px 32px;
+  background: var(--f-ink);
+}
+
+.fm-footer a {
+  color: #d9dce2;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* BoardRendererが実寸(304px)を指定するため、狭い画面では枠に収める */
+.fm-feed-frame .attract-board-canvas {
+  width: 304px !important;
+  max-width: calc(100% - 20px);
+  height: auto !important;
+}

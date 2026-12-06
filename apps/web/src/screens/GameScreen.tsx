@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { GameEvent } from "@type-burst/game-core";
+import type { Attribute, BlockKind, GameEvent } from "@type-burst/game-core";
 import { GameController, type AnySnapshot, type GameMode, type GameResult } from "../game/GameController";
 import { SoundEngine } from "../audio/SoundEngine";
 import { useFitToViewport } from "../hooks/useFitToViewport";
@@ -10,7 +10,7 @@ import {
 } from "../focusContract";
 import { bandDuration, trackBehaviorEvent } from "../behaviorTelemetry";
 import type { GameFeature, TelemetryPropertiesMap } from "../telemetryContract";
-import { readingOf } from "../render/BoardRenderer";
+import { prismTargetOf, readingOf } from "../render/BoardRenderer";
 import { fingerForKey, keyCapLabel } from "../game/fingerGuide";
 import "./GameScreen.css";
 
@@ -69,11 +69,11 @@ function gameEventCue(event: GameEvent): string | null {
     case "dangerChanged":
       return event.danger ? "危険! 次の段が落ちる前に盤面を減らそう" : "危険から脱出";
     case "garbageSent":
-      return `妨害ブロックを${event.count}個送った`;
+      return `じゃまブロックを${event.count}個送った`;
     case "garbageCancelled":
-      return `妨害を${event.count}個打ち消した`;
+      return `じゃまブロックを${event.count}個打ち消した`;
     case "garbageLanded":
-      return `妨害ブロックが${event.count}個落ちてきた`;
+      return `じゃまブロックが${event.count}個落ちてきた`;
     case "selectionCancelled":
       return "選び直し";
     case "allClear":
@@ -379,6 +379,9 @@ export function GameScreen({
     mode.type === "daily" && snapshot?.mode === "survival" && snapshot.timeLimitMs
       ? Math.max(0, snapshot.timeLimitMs - snapshot.elapsedMs)
       : snapshot?.elapsedMs ?? 0;
+  // 盤面にある特殊ブロックだけを、左の列で説明する(D-119)
+  const specialKinds = SPECIAL_ORDER.filter((kind) => player?.blocks.some((b) => b.kind === kind));
+  const prismTarget = specialKinds.includes("prism") && player ? prismTargetOf(player.blocks) : null;
   const levelText = snapshot?.mode === "survival" && mode.type !== "daily" ? String(snapshot.level) : "―";
 
   return (
@@ -528,6 +531,33 @@ export function GameScreen({
             <span className="gf-num">{player?.perfectStreak ?? 0}</span>
           </div>
 
+          {specialKinds.length > 0 && (
+            <section className="gf-specials" aria-label="盤面にある特殊ブロック">
+              <span className="gf-lab">盤面の特殊ブロック</span>
+              <ul>
+                {specialKinds.map((kind) => (
+                  <li key={kind}>
+                    <span className={`gf-sb gf-sb-${kind}`} aria-hidden="true" />
+                    <span className="gf-sb-text">
+                      <b>{SPECIAL_INFO[kind].name}</b>
+                      <span>
+                        {kind === "prism" && prismTarget ? (
+                          <>
+                            打つと
+                            <span className={`gf-sb-color gf-attr-${prismTarget}`}>{ATTRIBUTE_NAME[prismTarget]}</span>
+                            を全部消す
+                          </>
+                        ) : (
+                          SPECIAL_INFO[kind].effect
+                        )}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {focusProgress && challenge && (
             <section
               className={`gf-goal${focusProgress.achieved ? " gf-goal-achieved" : ""}`}
@@ -654,7 +684,7 @@ export function GameScreen({
               <div className="gf-card-head">
                 <span className="gf-card-title">今日のチャレンジのきまり</span>
               </div>
-              <p className="gf-card-note">全部消すと、すぐに次の盤面が出る。爆弾・虹・TYPE BURSTも使える。</p>
+              <p className="gf-card-note">全部消すと、すぐに次の盤面が出る。ボム・プリズム・TYPE BURSTも使える。</p>
             </div>
           ) : mode.type !== "tutorial" && (
             <div className={`gf-card${player?.riseWarningActive ? " gf-rise-warning" : ""}`}>
@@ -703,7 +733,7 @@ export function GameScreen({
                     snapshot?.mode === "duel" && snapshot.cpu.incomingGarbage > 0 ? "" : " badge-hidden"
                   }`}
                 >
-                  妨害 ▼{snapshot?.mode === "duel" ? snapshot.cpu.incomingGarbage : 0}
+                  じゃま ▼{snapshot?.mode === "duel" ? snapshot.cpu.incomingGarbage : 0}
                 </span>
                 <span className="gf-num gf-num-small">
                   {snapshot?.mode === "duel" ? snapshot.cpu.score.toLocaleString("en-US") : 0}
@@ -718,7 +748,7 @@ export function GameScreen({
                 snapshot?.mode === "duel" && player && player.incomingGarbage > 0 ? "" : " badge-hidden"
               }`}
             >
-              妨害が来る ▼{snapshot?.mode === "duel" && player ? player.incomingGarbage : 0}
+              じゃまブロックが来る ▼{snapshot?.mode === "duel" && player ? player.incomingGarbage : 0}
             </div>
           )}
 
@@ -798,6 +828,15 @@ export function GameScreen({
 
 const SURVIVAL_LABELS: Record<string, string> = { easy: "初級", normal: "中級", hard: "上級", god: "神級" };
 const CPU_LABELS: Record<string, string> = { easy: "CPU 弱い", normal: "CPU ふつう", hard: "CPU 強い" };
+
+type SpecialKind = Exclude<BlockKind, "normal">;
+const SPECIAL_ORDER: readonly SpecialKind[] = ["bomb", "prism", "garbage"];
+const SPECIAL_INFO: Record<SpecialKind, { name: string; effect: string }> = {
+  bomb: { name: "ボム", effect: "打つと、まわり9マスをまとめて消す" },
+  prism: { name: "プリズム", effect: "打つと、いちばん多い色を全部消す" },
+  garbage: { name: "じゃま", effect: "となりで消すと一緒にくずれる。打っても消せる" },
+};
+const ATTRIBUTE_NAME: Record<Attribute, string> = { fire: "赤", water: "青", wind: "緑", light: "黄" };
 
 function difficultyLabel(mode: GameMode): string {
   switch (mode.type) {

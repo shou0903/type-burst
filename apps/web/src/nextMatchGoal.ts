@@ -50,7 +50,7 @@ export function deriveMatchGoal(source: GoalSource): MatchGoal {
       kind: "accuracy",
       target,
       currentValue: accuracy,
-      targetText: `正確率 ${(target * 100).toFixed(1)}% 以上`,
+      targetText: `正確さ ${(target * 100).toFixed(1)}% 以上`,
       reason: "速さを伸ばす前に、まず一文字ずつの正確さを1.0ポイント上げて土台を安定させます。",
     };
   }
@@ -64,10 +64,10 @@ export function deriveMatchGoal(source: GoalSource): MatchGoal {
       kind: "chain",
       target,
       currentValue: maxChain,
-      targetText: `最大連鎖 ${target} 以上`,
+      targetText: `最大れんさ ${target} 以上`,
       reason: enoughAccuracyData
-        ? "正確率が安定しているので、次は盤面の消す順番を意識して連鎖を1つ伸ばします。"
-        : "今回はミスが少なかったので、もう少し打鍵を重ねながら盤面の消す順番を意識して連鎖を伸ばします。",
+        ? "正確さが安定しているので、次は盤面の消す順番を意識して、れんさを1つ伸ばします。"
+        : "今回はミスが少なかったので、もう少し打ち続けながら盤面の消す順番を意識して、れんさを伸ばします。",
     };
   }
 
@@ -80,8 +80,8 @@ export function deriveMatchGoal(source: GoalSource): MatchGoal {
     targetText: `スコア ${target.toLocaleString()}点以上`,
     reason:
       (source.phraseCount ?? 0) >= 3 || (source.correctKeyCount ?? 0) >= 80
-        ? "正確率と連鎖が安定しているので、次は全体のスコアを少なくとも5%伸ばします。"
-        : "今回は正確に打てたので、まずは打鍵を重ねてから全体のスコアを5%伸ばします。",
+        ? "正確さとれんさが安定しているので、次は全体のスコアを少なくとも5%伸ばします。"
+        : "今回は正確に打てたので、まずは打ち続けてから全体のスコアを5%伸ばします。",
   };
 }
 

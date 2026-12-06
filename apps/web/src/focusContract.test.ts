@@ -126,10 +126,10 @@ describe("FOCUS progress", () => {
     let progress = createFocusProgress("perfect-streak");
     for (let i = 1; i <= 10; i++) {
       progress = advanceFocusProgress(progress, { type: "phraseCompleted", blockId: i, perfect: true });
-      if (i === 3) expect(focusChallenge(progress)).toMatchObject({ level: 1, target: 6, medal: "BRONZE" });
-      if (i === 6) expect(focusChallenge(progress)).toMatchObject({ level: 2, target: 10, medal: "SILVER" });
+      if (i === 3) expect(focusChallenge(progress)).toMatchObject({ level: 1, target: 6, medal: "ブロンズ" });
+      if (i === 6) expect(focusChallenge(progress)).toMatchObject({ level: 2, target: 10, medal: "シルバー" });
     }
-    expect(focusChallenge(progress)).toMatchObject({ level: 3, ratio: 1, medal: "GOLD" });
+    expect(focusChallenge(progress)).toMatchObject({ level: 3, ratio: 1, medal: "ゴールド" });
     expect(progress).toMatchObject({ current: 3, target: 3, achieved: true });
     const missed = advanceFocusProgress(progress, { type: "phraseCompleted", blockId: 11, perfect: false });
     expect(focusChallenge(missed)).toMatchObject({ level: 3, best: 10, current: 0, ratio: 1 });

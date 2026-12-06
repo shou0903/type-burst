@@ -3,6 +3,7 @@ import { AttractBoard } from "./AttractBoard";
 import { MobileRankingPreview } from "./MobileRankingPreview";
 import { currentAttribution, trackBehaviorEvent, trackBehaviorEventOnce } from "../behaviorTelemetry";
 import { captureContentAttribution } from "../seoAttribution";
+import "./MobileLanding.css";
 
 type CopyState = "idle" | "copied" | "error";
 
@@ -153,65 +154,67 @@ export function MobileLanding(): JSX.Element {
   const primaryAction = shareSupported ? handleShare : handleCopy;
 
   return (
-    <div className="mobile-landing">
-      <div className="mobile-landing-hero">
-        <h1 className="mobile-landing-logo">
-          TYPE <span className="mobile-landing-burst">BURST</span>
-          <span className="mobile-landing-logo-ja">タイプバースト</span>
+    <div className="fm">
+      <header className="fm-head">
+        <img src="/icon-512.png" alt="" width={32} height={32} />
+        <span className="fm-wordmark">TYPE BURST</span>
+      </header>
+
+      <div className="fm-hero">
+        <p className="f-lab">日本語タイピング × 連鎖パズル</p>
+        <h1 className="fm-h1">
+          <span className="fm-h1-brand">TYPE BURST（タイプバースト）</span>
+          <span className="fm-h1-copy">
+            打って消す。
+            <br />
+            つなげて競う。
+          </span>
         </h1>
-        <p className="mobile-landing-hook">
-          速さだけじゃなく<strong>「どこを消すか」</strong>で勝負。
-          <br />
-          タイピング×連鎖パズル
+        <p className="fm-hook">
+          速さだけでなく<strong>「どこを消すか」</strong>で勝負するタイピングゲーム。
         </p>
       </div>
 
-      <nav className="mobile-landing-nav" aria-label="サイト内メニュー">
+      <nav className="fm-nav" aria-label="サイト内メニュー">
         <a href="/about.html" onClick={() => trackBehaviorEvent("mobile_handoff", { action: "nav", availability: handoffAvailability, status: "success" })}>ゲーム紹介</a>
         <a href="/guides" onClick={() => trackBehaviorEvent("mobile_handoff", { action: "nav", availability: handoffAvailability, status: "success" })}>練習ガイド</a>
         <a href="/tools" onClick={() => trackBehaviorEvent("mobile_handoff", { action: "nav", availability: handoffAvailability, status: "success" })}>無料ツール</a>
       </nav>
 
-      <div className="mobile-landing-demo-wrap">
-        <AttractBoard reducedMotion={reducedMotion} />
-        <p className="mobile-landing-demo-caption">
-          <span aria-hidden="true" />
-          実際のゲーム画面（自動プレイ中）
-        </p>
+      <div className="fm-feed">
+        <div className="fm-feed-band">
+          <span className="fm-feed-chip">自動プレイ</span>
+          <b>実際のゲーム画面</b>
+        </div>
+        <div className="fm-feed-frame f-corners">
+          <AttractBoard reducedMotion={reducedMotion} />
+        </div>
       </div>
 
-      <div className="mobile-landing-badges">
-        <span className="mobile-landing-badge">完全無料</span>
-        <span className="mobile-landing-badge">登録不要</span>
-        <span className="mobile-landing-badge">ブラウザですぐ遊べる</span>
-      </div>
+      <ul className="fm-facts">
+        <li>完全無料</li>
+        <li>登録不要</li>
+        <li>ブラウザですぐ遊べる</li>
+      </ul>
 
-      <section className="mobile-landing-handoff" aria-labelledby="mobile-handoff-title">
-        <p className="mobile-landing-handoff-kicker">スマホでは“観るだけ”。本番はPCで。</p>
-        <h2 id="mobile-handoff-title" className="mobile-landing-handoff-title">
+      <section className="fm-handoff" aria-labelledby="mobile-handoff-title">
+        <p className="fm-handoff-kicker">スマホでは観るだけ。遊ぶのはPCで。</p>
+        <h2 id="mobile-handoff-title" className="fm-handoff-title">
           この続きはPCで遊ぼう
         </h2>
-        <p className="mobile-landing-handoff-reason">
+        <p className="fm-handoff-reason">
           PCで開くだけ。無料・登録不要ですぐ遊べます。
           <strong>忘れないよう、今のうちに自分へ送っておこう。</strong>
         </p>
-        <div className="mobile-landing-cta">
-          <button
-            className="mobile-landing-btn mobile-landing-btn-primary"
-            onClick={primaryAction}
-          >
-            <span className="mobile-landing-btn-icon" aria-hidden="true">
-              {shareSupported ? "↗" : "⧉"}
-            </span>
-            {primaryActionLabel}
+        <button type="button" className="f-btn-primary fm-cta" onClick={primaryAction}>
+          {primaryActionLabel}
+        </button>
+        {shareSupported && (
+          <button type="button" className="f-link fm-copy-link" onClick={handleCopy}>
+            {copyLabel}
           </button>
-          {shareSupported && (
-            <button className="mobile-landing-copy-link" onClick={handleCopy}>
-              {copyLabel}
-            </button>
-          )}
-        </div>
-        <p className="mobile-landing-copy-status" aria-live="polite">
+        )}
+        <p className="fm-copy-status" aria-live="polite">
           {copyState === "copied"
             ? "URLをコピーしました。PCへ送れば準備完了です。"
             : copyState === "error"
@@ -222,7 +225,8 @@ export function MobileLanding(): JSX.Element {
 
       <MobileRankingPreview expanded={rankingOpen} />
       <button
-        className="mobile-landing-ranking-toggle"
+        type="button"
+        className="f-btn fm-ranking-toggle"
         onClick={() => {
           const nextOpen = !rankingOpen;
           trackBehaviorEvent("mobile_handoff", {
@@ -234,30 +238,23 @@ export function MobileLanding(): JSX.Element {
         }}
         aria-expanded={rankingOpen}
       >
-        {rankingOpen ? "上位3件だけ表示する ▲" : "世界ランキングをTOP10まで見る ▼"}
+        {rankingOpen ? "上位3件だけ表示する" : "ランキングを上位10件まで見る"}
       </button>
 
-      <div className="mobile-landing-footer">
+      <footer className="fm-footer">
         <a href="/about.html">TYPE BURST（タイプバースト）とは</a>
-        <span aria-hidden="true">・</span>
         <a href="/guides">練習ガイド</a>
-        <span aria-hidden="true">・</span>
         <a href="/tools">無料タイピング測定</a>
-        <span aria-hidden="true">・</span>
         <a href="/guides/editorial-policy.html">記事制作方針</a>
-        <span aria-hidden="true">・</span>
         <a href="/contact.html">お問い合わせ</a>
-        <span aria-hidden="true">・</span>
         <a href="/press.html">報道関係者向け</a>
-        <span aria-hidden="true">・</span>
         <a href="/terms.html" target="_blank" rel="noreferrer">
           利用規約
         </a>
-        <span aria-hidden="true">・</span>
         <a href="/privacy.html" target="_blank" rel="noreferrer">
           プライバシーポリシー
         </a>
-      </div>
+      </footer>
     </div>
   );
 }

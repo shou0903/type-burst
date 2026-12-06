@@ -115,7 +115,7 @@ function buildSteps(phrases: readonly JapanesePhrase[]): StepDef[] {
     },
     {
       title: "4. 特殊ブロック(ボム)",
-      instruction: "💣ボムブロックを消すと周囲8マスも巻き込んで爆発するよ。中央のボムを入力してみよう。",
+      instruction: "黒地に黄色のしまがボム。打つと、まわり9マスをまとめて消すよ。狙うと消える範囲が点線で出る。中央のボムを入力してみよう。",
       requiresInteraction: true,
       build: () => {
         const ps = pickPhrases(phrases, 9);
@@ -140,7 +140,7 @@ function buildSteps(phrases: readonly JapanesePhrase[]): StepDef[] {
     {
       title: "5. 特殊ブロック(プリズム)",
       instruction:
-        "🌈プリズムブロックを消すと、盤面にある同じ色を全部まとめて消せるよ。プリズムを入力してみよう。",
+        "白地に4色の枠がプリズム。打つと、右上の札の色(盤面でいちばん多い色)を全部まとめて消せるよ。プリズムを入力してみよう。",
       requiresInteraction: true,
       build: () => {
         const ps = pickPhrases(phrases, 5);

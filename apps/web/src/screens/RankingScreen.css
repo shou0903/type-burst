@@ -1,0 +1,401 @@
+/*
+ * ランキング画面(D-120)。F案「順位の塔」。共通の色と部品は f-base.css。
+ * 1位=ライムの札 / それ以外=コバルトの札 / 自分の行=コバルトの枠と墨の札
+ */
+
+.screen.fk {
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  background: var(--f-stage);
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+}
+
+.fk .fk-frame {
+  width: min(1344px, calc(100% - 48px));
+  padding: 24px 0 40px;
+}
+
+.fk kbd {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1.5px solid currentColor;
+  font-family: var(--f-num);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ---------- 上の帯 ---------- */
+
+.fk .fk-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+}
+
+.fk .fk-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fk .fk-brand img {
+  display: block;
+  border-radius: 8px;
+}
+
+.fk .fk-wordmark {
+  font-family: var(--f-num);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 30px;
+  letter-spacing: 0.01em;
+}
+
+.fk .fk-spacer {
+  flex: 1;
+}
+
+/* ---------- 2列 ---------- */
+
+.fk .fk-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 40px;
+  align-items: start;
+  margin-top: 32px;
+}
+
+.fk .fk-title {
+  margin: 0;
+  font-size: 44px;
+  line-height: 1.2;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.fk .fk-lede {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--f-text);
+}
+
+.fk .fk-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.fk .fk-tabs {
+  width: 440px;
+}
+
+.fk .fk-tabs > button {
+  height: 48px;
+  font-size: 15px;
+}
+
+.fk .fk-views {
+  display: flex;
+  gap: 2px;
+}
+
+.fk .fk-views > button {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--f-label);
+  font-family: var(--f-jp);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fk .fk-views > button:hover {
+  color: var(--f-ink);
+}
+
+.fk .fk-views > button[aria-pressed="true"] {
+  background: var(--f-ink);
+  color: #fff;
+}
+
+.fk .fk-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.fk .fk-refresh {
+  min-height: 34px;
+  font-size: 13px;
+}
+
+/* ---------- 順位の行 ---------- */
+
+.fk .fk-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 130px 96px 120px 110px;
+  align-items: center;
+  gap: 0 14px;
+  min-height: 42px;
+  padding-right: 20px;
+  background: var(--f-paper);
+}
+
+.fk .fk-row-head {
+  min-height: 34px;
+  margin-top: 12px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.fk .fk-row-head > span:first-child {
+  text-align: center;
+}
+
+.fk .fk-r {
+  text-align: right;
+}
+
+.fk .fk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fk .fk-rank {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  background: var(--f-cobalt);
+  color: #fff;
+  font-size: 19px;
+  clip-path: var(--f-slant);
+}
+
+.fk .fk-row-leader .fk-rank {
+  background: var(--f-lime);
+  color: var(--f-ink);
+}
+
+.fk .fk-row-mine {
+  box-shadow: inset 0 0 0 2px var(--f-cobalt);
+}
+
+.fk .fk-row-mine .fk-rank {
+  background: var(--f-ink);
+  color: #fff;
+}
+
+.fk .fk-row-leader.fk-row-mine .fk-rank {
+  background: var(--f-lime);
+  color: var(--f-ink);
+}
+
+.fk .fk-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fk .fk-you {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  background: var(--f-cobalt);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.fk .fk-score {
+  font-size: 23px;
+}
+
+.fk .fk-sub {
+  font-size: 18px;
+}
+
+.fk .fk-gap {
+  font-size: 16px;
+  color: var(--f-label);
+}
+
+.fk .fk-row-leader .fk-gap {
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+/* 読み込み中・失敗・空 */
+.fk .fk-status {
+  margin: 0;
+  padding: 28px 24px;
+  background: var(--f-paper);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--f-text);
+}
+
+.fk .fk-status-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: inset 4px 0 0 var(--f-red);
+}
+
+.fk .fk-status-error p {
+  margin: 0;
+}
+
+/* ---------- 右の列 ---------- */
+
+.fk .fk-side {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  position: sticky;
+  top: 24px;
+  margin-top: 6px;
+}
+
+.fk .fk-mine {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px 20px;
+  background: var(--f-cobalt);
+  color: #fff;
+}
+
+.fk .fk-mine-label,
+.fk .fk-mine-sub,
+.fk .fk-mine-next {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--f-cobalt-soft);
+}
+
+.fk .fk-mine-main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.fk .fk-mine-score {
+  font-size: 56px;
+}
+
+.fk .fk-mine-rank {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.fk .fk-mine-rank .f-num {
+  margin-right: 4px;
+  font-size: 40px;
+}
+
+.fk .fk-mine-sub {
+  margin-top: 10px;
+}
+
+.fk .fk-mine-next {
+  margin-top: 2px;
+  color: #fff;
+}
+
+.fk .fk-mine-empty {
+  margin: 10px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.fk .fk-rules {
+  padding-top: 14px;
+  border-top: 2px solid var(--f-ink);
+}
+
+.fk .fk-rules h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.fk .fk-rules ul {
+  margin: 10px 0 0;
+  padding: 0 0 0 18px;
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--f-text);
+}
+
+/* ---------- 狭い画面・設定 ---------- */
+
+@media (max-width: 1180px) {
+  .fk .fk-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fk .fk-side {
+    position: static;
+  }
+}
+
+@media (max-width: 820px) {
+  .fk .fk-row {
+    grid-template-columns: 48px minmax(0, 1fr) 100px 90px;
+  }
+
+  .fk .fk-row > :nth-child(4),
+  .fk .fk-row > :nth-child(5) {
+    display: none;
+  }
+
+  .fk .fk-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fk .fk-tabs {
+    width: auto;
+  }
+}
+
+:root.high-contrast .fk .fk-row:not(.fk-row-head),
+:root.high-contrast .fk .fk-status {
+  box-shadow: inset 0 0 0 1px var(--f-ink);
+}
+
+:root.high-contrast .fk .fk-row-mine {
+  box-shadow: inset 0 0 0 3px var(--f-cobalt);
+}
+
+:root.high-contrast .fk .fk-gap,
+:root.high-contrast .fk .fk-mine-label,
+:root.high-contrast .fk .fk-mine-sub {
+  color: inherit;
+}

@@ -56,21 +56,22 @@ export function MobileRankingPreview({ expanded }: Props): JSX.Element {
   }, []);
 
   return (
-    <section className="mobile-landing-ranking" aria-label="世界ランキングプレビュー">
-      <div className="mobile-landing-ranking-head">
-        <p className="mobile-landing-ranking-caption">🏆 みんなのベスト</p>
-        <span>世界ランキング・中級 TOP{visibleLimit}</span>
+    <section className="fm-ranking" aria-label="ランキングの上位">
+      <div className="f-band">
+        <span>みんなのベスト</span>
+        <span className="fm-ranking-sub">中級 上位{visibleLimit}件</span>
       </div>
       {state.status === "loading" && (
-        <p className="mobile-landing-ranking-status" role="status" aria-live="polite">
+        <p className="fm-ranking-status" role="status" aria-live="polite">
           読み込み中…
         </p>
       )}
       {state.status === "error" && (
-        <div className="mobile-landing-ranking-status" role="alert" aria-live="polite">
+        <div className="fm-ranking-status" role="alert" aria-live="polite">
           <p>取得できませんでした。</p>
           <button
             type="button"
+            className="f-btn"
             onClick={() => {
               setState({ status: "loading" });
               setRetryNonce((value) => value + 1);
@@ -81,15 +82,15 @@ export function MobileRankingPreview({ expanded }: Props): JSX.Element {
         </div>
       )}
       {state.status === "loaded" && state.entries.length === 0 && (
-        <p className="mobile-landing-ranking-status">まだ記録がありません。</p>
+        <p className="fm-ranking-status">まだ記録がありません。</p>
       )}
       {state.status === "loaded" && state.entries.length > 0 && (
-        <ol className="mobile-landing-ranking-list">
+        <ol className="fm-ranking-list">
           {state.entries.slice(0, visibleLimit).map((entry, i) => (
             <li key={entry.id}>
-              <span className="mobile-landing-ranking-rank">{i + 1}</span>
-              <span className="mobile-landing-ranking-name">{entry.nickname}</span>
-              <span className="mobile-landing-ranking-score">{entry.score.toLocaleString()}</span>
+              <span className={`fm-rank f-num${i === 0 ? " fm-rank-top" : ""}`}>{i + 1}</span>
+              <span className="fm-name">{entry.nickname}</span>
+              <span className="fm-score f-num">{entry.score.toLocaleString("en-US")}</span>
             </li>
           ))}
         </ol>

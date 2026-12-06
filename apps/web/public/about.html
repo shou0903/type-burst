@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-adsense-account" content="ca-pub-5471900652537950" />
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5471900652537950" crossorigin="anonymous"></script>
-    <meta name="theme-color" content="#070914" />
+    <meta name="theme-color" content="#eceef1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Murecho:wght@500;700;900&display=swap" />
     <title>TYPE BURST（タイプバースト）｜無料タイピング×連鎖パズルの遊び方</title>
     <meta
       name="description"
@@ -1456,6 +1459,390 @@
         .ghost-cta {
           transition: none;
         }
+      }
+
+      /* ===== 新デザイン(F案 D-120): アプリと同じ明るい地・墨・コバルト・ライム。角は丸めず、影・光・グラデーションを使わない ===== */
+      :root {
+        color-scheme: light;
+        --ink: #0b0d12;
+        --muted: #5b616e;
+        --line: rgba(11, 13, 18, 0.12);
+        --panel: #ffffff;
+        --cyan: #1238e8;
+        --orange: #1238e8;
+        --lime: #c6f432;
+        --violet: #6b4fd8;
+        --pink: #e0321e;
+        --f-text: #2a2e36;
+        --f-label: #5b616e;
+        --f-cobalt: #1238e8;
+        --f-cobalt-soft: #c9d3fb;
+        --f-lime: #c6f432;
+        --f-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+        --f-slant: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+        font-family: "Murecho", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
+        background: #eceef1;
+        color: var(--ink);
+      }
+
+      *,
+      *::before,
+      *::after {
+        border-radius: 0 !important;
+        text-shadow: none !important;
+      }
+
+      body {
+        background: #eceef1;
+        color: var(--ink);
+      }
+
+      a:focus-visible,
+      summary:focus-visible {
+        outline-color: var(--f-cobalt);
+      }
+
+      .site-header {
+        border-bottom: 1px solid var(--line);
+        background: #eceef1;
+        backdrop-filter: none;
+      }
+
+      .wordmark {
+        font-family: var(--f-num);
+        font-size: 28px;
+        font-style: italic;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+      }
+
+      .wordmark-mark {
+        display: none;
+      }
+
+      .wordmark em {
+        color: var(--ink);
+        font-style: italic;
+      }
+
+      .nav-links a {
+        color: var(--ink);
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .nav-links a:hover {
+        color: var(--f-cobalt);
+      }
+
+      .nav-play {
+        border: 1.5px solid var(--ink);
+        background: #fff;
+        color: var(--ink) !important;
+      }
+
+      .nav-play:hover {
+        background: var(--ink);
+        color: #fff !important;
+      }
+
+      .kicker,
+      .chapter-no,
+      .mode-tag,
+      .manifesto-label,
+      .closing-kicker,
+      .showcase-caption span,
+      .stat small,
+      .flow-no {
+        color: var(--f-cobalt);
+        font-family: var(--f-num);
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+
+      .kicker::before {
+        height: 3px;
+      }
+
+      h1,
+      .chapter-title,
+      .closing h2,
+      .faq-sticky h2 {
+        font-weight: 900;
+        letter-spacing: -0.03em;
+      }
+
+      h1 .impact {
+        color: var(--f-cobalt);
+      }
+
+      h1 .impact::after {
+        height: 0.1em;
+        background: var(--f-lime);
+        transform: none;
+      }
+
+      .hero-lead,
+      .hero-lead strong,
+      .chapter-intro,
+      .manifesto p,
+      .difference-item p,
+      .flow-step p,
+      .analysis-copy p,
+      .mode p,
+      .faq-list details p,
+      .closing p {
+        color: var(--f-text);
+      }
+
+      .hero-lead strong,
+      .difference-item strong {
+        color: var(--ink);
+      }
+
+      .play-cta {
+        min-height: 56px;
+        padding: 12px 34px;
+        background: var(--f-lime);
+        box-shadow: none !important;
+        color: var(--ink);
+        clip-path: var(--f-slant);
+      }
+
+      .play-cta:hover {
+        filter: brightness(0.95);
+        transform: none;
+      }
+
+      .play-cta:focus-visible {
+        outline: 0;
+        box-shadow: inset 0 0 0 3px var(--ink) !important;
+      }
+
+      .ghost-cta {
+        border: 1.5px solid var(--ink);
+        background: #fff;
+        color: var(--ink);
+      }
+
+      .ghost-cta:hover {
+        border-color: var(--ink);
+        background: var(--ink);
+        color: #fff;
+        transform: none;
+      }
+
+      .proof {
+        color: var(--f-label);
+      }
+
+      .proof span::before {
+        color: var(--f-cobalt);
+      }
+
+      /* 実プレイ映像: 白い枠に四隅のコバルトのかぎ括弧 */
+      .game-stage {
+        border: 0;
+        background: #fff;
+        box-shadow: inset 0 0 0 1px var(--line);
+        transform: none;
+      }
+
+      .game-stage::before {
+        display: none;
+      }
+
+      .game-stage::after {
+        position: absolute;
+        inset: -8px;
+        pointer-events: none;
+        background:
+          linear-gradient(var(--f-cobalt), var(--f-cobalt)) top left / 18px 3px no-repeat,
+          linear-gradient(var(--f-cobalt), var(--f-cobalt)) top left / 3px 18px no-repeat,
+          linear-gradient(var(--f-cobalt), var(--f-cobalt)) top right / 18px 3px no-repeat,
+          linear-gradient(var(--f-cobalt), var(--f-cobalt)) top right / 3px 18px no-repeat,
+          linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom left / 18px 3px no-repeat,
+          linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom left / 3px 18px no-repeat,
+          linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom right / 18px 3px no-repeat,
+          linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom right / 3px 18px no-repeat;
+        content: "";
+      }
+
+      .game-stage .showcase-caption,
+      .stat-dashboard .showcase-caption {
+        color: var(--ink);
+      }
+
+      .stage-top,
+      .stage-top strong {
+        color: var(--ink);
+      }
+
+      .board {
+        border-color: var(--line);
+        background: #f4f5f7;
+      }
+
+      .scroll-cue {
+        color: var(--f-label);
+      }
+
+      .chapter {
+        border-top-color: var(--line);
+      }
+
+      .chapter-title span,
+      .manifesto-quote em,
+      .closing h2 span {
+        color: var(--f-cobalt);
+      }
+
+      /* 白い板 */
+      .manifesto,
+      .difference-item,
+      .flow,
+      .analysis-copy,
+      .stat-dashboard,
+      .mode,
+      .mode:first-child,
+      .difficulty {
+        border: 0;
+        background: #fff;
+        box-shadow: none;
+      }
+
+      .manifesto {
+        box-shadow: inset 0 4px 0 var(--f-cobalt);
+      }
+
+      .difference-item b {
+        background: var(--f-cobalt);
+        color: #fff;
+        font-family: var(--f-num);
+        font-weight: 700;
+      }
+
+      .flow {
+        padding-left: 0;
+        list-style: none;
+      }
+
+      .flow-step::after {
+        border: 0;
+        background: var(--f-cobalt);
+        color: #fff;
+      }
+
+      .flow-icon {
+        background: #eceef1;
+        color: var(--f-cobalt);
+      }
+
+      .flow-step:nth-child(3) .flow-icon,
+      .flow-step:nth-child(4) .flow-icon {
+        color: var(--f-cobalt);
+      }
+
+      .analysis-note {
+        color: var(--f-label) !important;
+      }
+
+      .stat-dashboard .showcase-image,
+      .game-stage .showcase-video,
+      .game-stage .showcase-image {
+        border: 0;
+        background: #eceef1;
+      }
+
+      .stat {
+        border: 0;
+        background: #eceef1;
+      }
+
+      .stat strong {
+        color: var(--ink);
+        font-family: var(--f-num);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stat strong span {
+        color: var(--f-label);
+      }
+
+      .key-strip i {
+        background: var(--ink);
+        color: #fff;
+        font-family: var(--f-num);
+        font-style: normal;
+      }
+
+      .mode-time {
+        color: rgba(11, 13, 18, 0.08);
+        font-family: var(--f-num);
+      }
+
+      .difficulty-head p,
+      .level span,
+      .faq-sticky p {
+        color: var(--f-label);
+      }
+
+      .level:nth-child(1) { border-color: #08875c; }
+      .level:nth-child(2) { border-color: var(--f-cobalt); }
+      .level:nth-child(3) { border-color: #8a5a00; }
+      .level:nth-child(4) { border-color: #e0321e; }
+
+      .faq-list summary::after {
+        border: 0;
+        background: var(--f-cobalt);
+        color: #fff;
+      }
+
+      .faq-list details {
+        background: transparent;
+      }
+
+      /* 締めの帯: コバルトの面に白い文字、主ボタンはライム */
+      .closing {
+        border: 0;
+        background: var(--f-cobalt);
+        color: #fff;
+      }
+
+      .closing-kicker {
+        color: var(--f-cobalt-soft);
+      }
+
+      .closing h2,
+      .closing h2 span {
+        color: #fff;
+      }
+
+      .closing p {
+        color: #dce3fd;
+      }
+
+      .closing p a {
+        color: #fff;
+      }
+
+      /* 足もと: 墨の帯 */
+      footer {
+        margin-top: 64px;
+        background: var(--ink);
+        box-shadow: 0 0 0 100vmax var(--ink);
+        clip-path: inset(0 -100vmax);
+        color: #b9bec8;
+      }
+
+      .footer-links a {
+        color: #d9dce2;
+        font-weight: 700;
+      }
+
+      .footer-links a:hover {
+        color: var(--f-lime);
       }
     </style>
   </head>

@@ -8,6 +8,8 @@ import {
   type WeeklyGrowthSummary,
 } from "../weeklyGrowth";
 import { trackBehaviorEvent } from "../behaviorTelemetry";
+import { fingerForKey } from "../game/fingerGuide";
+import "./AnalysisScreen.css";
 
 interface Props {
   /**
@@ -36,36 +38,6 @@ const KEYBOARD_ROWS: readonly (readonly string[])[] = [
   ["z", "x", "c", "v", "b", "n", "m"],
 ];
 
-/** タッチタイピングの標準的な運指(表示用。集計は game-core 側で行う) */
-const FINGER_LABEL_OF_KEY: Record<string, string> = {
-  q: "左手小指",
-  a: "左手小指",
-  z: "左手小指",
-  w: "左手薬指",
-  s: "左手薬指",
-  x: "左手薬指",
-  e: "左手中指",
-  d: "左手中指",
-  c: "左手中指",
-  r: "左手人差し指",
-  f: "左手人差し指",
-  v: "左手人差し指",
-  t: "左手人差し指",
-  g: "左手人差し指",
-  b: "左手人差し指",
-  y: "右手人差し指",
-  h: "右手人差し指",
-  n: "右手人差し指",
-  u: "右手人差し指",
-  j: "右手人差し指",
-  m: "右手人差し指",
-  i: "右手中指",
-  k: "右手中指",
-  o: "右手薬指",
-  l: "右手薬指",
-  p: "右手小指",
-  "-": "右手小指",
-};
 
 const MIN_FINGER_ATTEMPTS = 3;
 const MIN_SEGMENT_KEYSTROKES = 10;
@@ -160,292 +132,300 @@ export function AnalysisScreen({
     onStart?.();
   };
 
+  const scopeLabel = `${historyScope}${analysis === null ? `・${SURVIVAL_DIFFICULTY_LABELS[growthDifficulty]}` : ""}`;
+
   return (
-    <div className={`screen analysis an${hasPlayData ? " an-with-detail" : ""}`}>
-      <header className="an-head">
-        <div>
-          <span className="an-kicker">{analysis ? "TYPING ANALYSIS" : "GROWTH RECORD"}</span>
-          <h1 className="an-title">{analysis ? "タイピング分析" : "成長記録"}</h1>
-        </div>
-        <button className="an-back" onClick={handleBack}>
-          戻る <span className="an-key">Esc</span>
-        </button>
-      </header>
-
-      {/* ── 称号: この画面の見出しとして最初に置く ───────────────── */}
-      <section className="an-rank" aria-label="称号">
-        <div className="an-rank-top">
-          <span className="an-rank-label">現在の称号</span>
-          <strong className="an-rank-name">{titleProgress.current.label}</strong>
-        </div>
-        <div className="an-rank-track">
-          <div
-            className="an-rank-fill"
-            style={{ width: `${Math.round(titleProgress.progressRatio * 100)}%` }}
-          />
-        </div>
-        <div className="an-rank-foot">
-          <span>累計 {progress.totalScore.toLocaleString()}</span>
-          <span>
-            {titleProgress.next
-              ? `あと ${titleProgress.remainingToNext.toLocaleString()} で『${titleProgress.next.label}』`
-              : "最高位に到達しました"}
+    <div className={`screen fa${hasPlayData ? " fa-with-detail" : ""}`}>
+      <div className="fa-frame">
+        <header className="fa-head">
+          <span className="fa-brand">
+            <img src="/icon-512.png" alt="" width={36} height={36} />
+            <span className="fa-wordmark">TYPE BURST</span>
           </span>
+          <span className="fa-spacer" />
+          <button className="f-btn fa-back" onClick={handleBack}>
+            戻る <kbd>Esc</kbd>
+          </button>
+        </header>
+
+        <div className="fa-titlebar">
+          <h1 className="fa-title">{analysis ? "タイピング分析" : "成長記録"}</h1>
+          <p className="fa-lede">
+            {analysis
+              ? "今回のプレイの打ち方と、これまでの記録の伸びをまとめています。"
+              : "この端末に保存された記録から、これまでの伸びをまとめています。"}
+          </p>
         </div>
-      </section>
 
-      {/* ── 自己ベスト: 盤面の属性色を使った「記録」として見せる ──── */}
-      <section className="an-records" aria-label="自己ベスト">
-        <Record tone="light" label="ベストスコア" value={progress.bestScore.toLocaleString()} />
-        <Record tone="water" label="ベストKPM" value={String(Math.round(progress.bestKpm))} />
-        <Record
-          tone="wind"
-          label="ベスト正確率"
-          value={`${(progress.bestAccuracy * 100).toFixed(1)}%`}
-        />
-        <Record tone="fire" label="最大連鎖" value={String(progress.maxChainEver)} />
-      </section>
-
-      <section className="an-totals" aria-label="累計">
-        <span>
-          <b>{progress.totalGames}</b>
-          <i>プレイ回数</i>
-        </span>
-        <span>
-          <b>{progress.totalPhrases.toLocaleString()}</b>
-          <i>打った文章</i>
-        </span>
-        <span>
-          <b>{formatDuration(progress.totalPlaytimeMs)}</b>
-          <i>総プレイ時間</i>
-        </span>
-        <span>
-          <b>{progress.totalScore.toLocaleString()}</b>
-          <i>累計スコア</i>
-        </span>
-      </section>
-
-      {weeklyGrowth && <WeeklyGrowthSection summary={weeklyGrowth} />}
-
-      {/* ── 成長グラフ: 「伸び」を数字で言い切る ──────────────── */}
-      <section className="an-growth" aria-label="成長の推移">
-        <div className="an-section-head">
-          <h2>成長の推移</h2>
-          {scopedHistory.length >= 2 && (
-            <span className="an-section-note">
-              {historyScope}{analysis === null ? `・${SURVIVAL_DIFFICULTY_LABELS[growthDifficulty]}` : ""}・直近{Math.min(scopedHistory.length, MAX_GROWTH_POINTS)}戦・古い→新しい
+        {/* ── 称号と自己ベスト ─────────────────────────────── */}
+        <div className="fa-top">
+          <section className="fa-rank" aria-label="称号">
+            <span className="fa-rank-label">いまの称号</span>
+            <strong className="fa-rank-name">{titleProgress.current.label}</strong>
+            <span className="fa-rank-track" aria-hidden="true">
+              <span style={{ width: `${Math.round(titleProgress.progressRatio * 100)}%` }} />
             </span>
-          )}
-        </div>
-        {analysis === null && availableDifficulties.length > 1 && (
-          <div className="an-difficulty-filter" role="group" aria-label="成長グラフの難易度">
-            <span>比較する難易度</span>
-            {availableDifficulties.map((difficulty) => (
-              <button
-                type="button"
-                key={difficulty}
-                aria-pressed={difficulty === growthDifficulty}
-                onClick={() => setGrowthDifficulty(difficulty)}
-              >
-                {SURVIVAL_DIFFICULTY_LABELS[difficulty]}
-              </button>
-            ))}
-          </div>
-        )}
-        <p className="an-data-note">
-          {historyScope}{analysis === null ? `・${SURVIVAL_DIFFICULTY_LABELS[growthDifficulty]}` : ""}の記録だけを集計しています。難易度やデイリーとサバイバルの条件を混ぜずに比較します。
-        </p>
+            <span className="fa-rank-foot">
+              {titleProgress.next ? (
+                <>
+                  次の称号「{titleProgress.next.label}」まで あと
+                  <b className="f-num">{titleProgress.remainingToNext.toLocaleString("en-US")}</b>
+                </>
+              ) : (
+                "いちばん上の称号です"
+              )}
+            </span>
+          </section>
 
-        {scopedHistory.length >= 2 ? (
-          <>
-            <div className="an-charts">
-              <GrowthChart
-                label="スコア"
-                values={chronological(scopedHistory, (r) => r.score)}
-                tone="light"
-                format={(v) => Math.round(v).toLocaleString()}
-              />
-              <GrowthChart
-                label="KPM"
-                values={chronological(scopedHistory, (r) => r.kpm)}
-                tone="water"
-                format={(v) => String(Math.round(v))}
-              />
-              <GrowthChart
-                label="正確率"
-                values={chronological(scopedHistory, (r) => r.accuracy * 100)}
-                tone="wind"
-                format={(v) => `${v.toFixed(1)}%`}
-                pointDelta
-              />
+          <section className="fa-records" aria-label="自己ベスト">
+            <Record label="自己ベスト スコア" value={progress.bestScore.toLocaleString("en-US")} />
+            <Record label="打つ速さ" value={String(Math.round(progress.bestKpm))} unit="打/分" />
+            <Record label="正確さ" value={(progress.bestAccuracy * 100).toFixed(1)} unit="%" />
+            <Record label="最大れんさ" value={String(progress.maxChainEver)} />
+          </section>
+        </div>
+
+        <section className="fa-totals" aria-label="これまでの合計">
+          <span>
+            <i>遊んだ回数</i>
+            <b className="f-num">{progress.totalGames.toLocaleString("en-US")}</b>
+          </span>
+          <span>
+            <i>打った言葉</i>
+            <b className="f-num">{progress.totalPhrases.toLocaleString("en-US")}</b>
+          </span>
+          <span>
+            <i>遊んだ時間</i>
+            <b>{formatDuration(progress.totalPlaytimeMs)}</b>
+          </span>
+          <span>
+            <i>累計スコア</i>
+            <b className="f-num">{progress.totalScore.toLocaleString("en-US")}</b>
+          </span>
+        </section>
+
+        {weeklyGrowth && <WeeklyGrowthSection summary={weeklyGrowth} />}
+
+        {/* ── 成長の推移 ─────────────────────────────────── */}
+        <section className="fa-section" aria-labelledby="fa-growth-title">
+          <div className="f-band fa-band">
+            <h2 id="fa-growth-title">成長の推移</h2>
+            {scopedHistory.length >= 2 && (
+              <span className="fa-band-note">
+                {scopeLabel}・直近{Math.min(scopedHistory.length, MAX_GROWTH_POINTS)}回・左が古い
+              </span>
+            )}
+          </div>
+          <div className="fa-section-body">
+            <div className="fa-growth-meta">
+              {analysis === null && availableDifficulties.length > 1 && (
+                <div className="f-seg fa-difficulty" role="group" aria-label="成長グラフの難易度">
+                  {availableDifficulties.map((difficulty) => (
+                    <button
+                      type="button"
+                      key={difficulty}
+                      aria-pressed={difficulty === growthDifficulty}
+                      onClick={() => setGrowthDifficulty(difficulty)}
+                    >
+                      {SURVIVAL_DIFFICULTY_LABELS[difficulty]}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="fa-note">
+                {scopeLabel}の記録だけを集計しています。難易度や、今日のチャレンジとサバイバルの条件を混ぜずに比べます。
+              </p>
             </div>
-            {trendInsight && <p className="an-insight">{trendInsight}</p>}
-          </>
-        ) : (
-          <div className="an-empty">
-            <p>
-              {played && recentHistory.length === 0
-                ? `累計${progress.totalGames}戦の記録がありますが、現在のルール世代で比較できる記録はまだありません。`
-                : played
-                  ? `この難易度の記録は${scopedHistory.length}件です。あと${Math.max(0, 2 - scopedHistory.length)}回で推移が表示されます。`
-                  : "プレイすると、ここに上達の記録が積み上がっていきます。"}
-            </p>
-            {scopedHistory.length < 2 && (
-              <div className="an-empty-actions">
-                {onStart ? (
-                  <button type="button" className="btn-secondary" onClick={handleStart}>
-                    {played
-                      ? `${SURVIVAL_DIFFICULTY_LABELS[growthDifficulty]}でもう1回プレイする`
-                      : `${SURVIVAL_DIFFICULTY_LABELS[growthDifficulty]}を始める`}
-                  </button>
-                ) : (
-                  <a className="btn-secondary" href="/">
-                    タイトルへ戻る
-                  </a>
-                )}
+
+            {scopedHistory.length >= 2 ? (
+              <>
+                <div className="fa-charts">
+                  <GrowthChart
+                    label="スコア"
+                    values={chronological(scopedHistory, (r) => r.score)}
+                    format={(v) => Math.round(v).toLocaleString("en-US")}
+                  />
+                  <GrowthChart
+                    label="打つ速さ"
+                    unit="打/分"
+                    values={chronological(scopedHistory, (r) => r.kpm)}
+                    format={(v) => String(Math.round(v))}
+                  />
+                  <GrowthChart
+                    label="正確さ"
+                    unit="%"
+                    values={chronological(scopedHistory, (r) => r.accuracy * 100)}
+                    format={(v) => v.toFixed(1)}
+                    pointDelta
+                  />
+                </div>
+                {trendInsight && <p className="fa-insight">{trendInsight}</p>}
+              </>
+            ) : (
+              <div className="fa-empty">
+                <p>
+                  {played && recentHistory.length === 0
+                    ? `累計${progress.totalGames}回の記録がありますが、いまのルールで比べられる記録はまだありません。`
+                    : played
+                      ? `この難易度の記録は${scopedHistory.length}件です。あと${Math.max(0, 2 - scopedHistory.length)}回遊ぶと推移が出ます。`
+                      : "遊ぶと、ここに上達の記録が積み上がっていきます。"}
+                </p>
+                {scopedHistory.length < 2 &&
+                  (onStart ? (
+                    <button type="button" className="f-btn-primary fa-start" onClick={handleStart}>
+                      {played
+                        ? `${SURVIVAL_DIFFICULTY_LABELS[growthDifficulty]}でもう1回遊ぶ`
+                        : `${SURVIVAL_DIFFICULTY_LABELS[growthDifficulty]}を始める`}
+                    </button>
+                  ) : (
+                    <a className="f-btn" href="/">
+                      タイトルへ戻る
+                    </a>
+                  ))}
               </div>
             )}
           </div>
+        </section>
+
+        {/* ── 今回のプレイの詳しい分析 ─────────────────────── */}
+        {!hasPlayData && (
+          <p className="fa-empty-note">
+            遊んだあとにこの画面を開くと、キーボードの苦手マップや前半・後半のペースなど、
+            その回だけの詳しい分析も出ます。
+          </p>
         )}
-      </section>
 
-      {/* ── 今回のプレイの詳細分析 ────────────────────────── */}
-      {!hasPlayData && (
-        <p className="an-empty an-empty-note">
-          プレイ後にこの画面を開くと、キーボードのヒートマップや前半・後半のペース比較など、
-          その回だけの詳しい分析も表示されます。
-        </p>
-      )}
+        {hasPlayData && analysis && (
+          <>
+            {focus && (
+              <section className="fa-focus" aria-label="次に意識すること">
+                <span className="fa-focus-badge">次に意識すること</span>
+                <p>{focus}</p>
+                {analysis.weakKeys[0] && (
+                  <a className="f-btn fa-focus-link" href="/tools/weak-key-practice.html">
+                    苦手キーを練習する
+                  </a>
+                )}
+              </section>
+            )}
 
-      {hasPlayData && analysis && (
-        <>
-          {focus && (
-            <section className="an-focus">
-              <span className="an-focus-badge">次に意識すること</span>
-              <p>{focus}</p>
-              {analysis.weakKeys[0] && (
-                <a className="an-focus-link" href="/tools/weak-key-practice.html">
-                  苦手キーを練習する
-                </a>
-              )}
-            </section>
-          )}
-
-          <section className="an-detail" aria-label="今回のタイピング分析">
-            <div className="an-section-head">
-              <h2>今回のプレイ</h2>
-              <span className="an-section-note">
-                {analysis.totalKeystrokes}打鍵 ・ ミス{analysis.incorrectKeystrokes} ・ 平均
-                {Math.round(analysis.averageIntervalMs)}ms
-              </span>
-            </div>
-
-            <div className="an-grid">
-              {/* キーボードのヒートマップ */}
-              <div className="an-card an-card-wide">
-                <div className="an-card-title">キー別の苦手度</div>
-                <div className="an-keyboard">
-                  {KEYBOARD_ROWS.map((row, i) => (
-                    <div key={i} className="an-key-row" style={{ marginLeft: `${i * 17}px` }}>
-                      {row.map((k) => (
-                        <KeyTile
-                          key={k}
-                          keyChar={k}
-                          stat={statsByKey.get(k)}
-                          referenceMs={analysis.averageIntervalMs}
-                        />
-                      ))}
-                    </div>
-                  ))}
-                  <div className="an-key-row">
-                    <KeyTile
-                      keyChar="-"
-                      label="ー"
-                      stat={statsByKey.get("-")}
-                      referenceMs={analysis.averageIntervalMs}
-                    />
-                  </div>
-                </div>
-                <div className="an-legend">
-                  <span>
-                    <i style={{ background: heatColor(0) }} />
-                    得意
-                  </span>
-                  <span>
-                    <i style={{ background: heatColor(0.5) }} />
-                    普通
-                  </span>
-                  <span>
-                    <i style={{ background: heatColor(1) }} />
-                    苦手
-                  </span>
-                  <span>
-                    <i className="an-legend-none" />
-                    未使用
-                  </span>
-                </div>
+            <section className="fa-section" aria-labelledby="fa-detail-title">
+              <div className="f-band fa-band">
+                <h2 id="fa-detail-title">今回のプレイ</h2>
+                <span className="fa-band-note">
+                  {analysis.totalKeystrokes}打 ・ ミス{analysis.incorrectKeystrokes} ・ 1打あたり平均
+                  {Math.round(analysis.averageIntervalMs)}ms
+                </span>
               </div>
 
-              {/* 苦手キーを実際のキーキャップとして見せる */}
-              {analysis.weakKeys.length > 0 && (
-                <div className="an-card">
-                  <div className="an-card-title">苦手なキー</div>
-                  <div className="an-caps">
-                    {analysis.weakKeys.slice(0, 6).map((k) => (
-                      <div className="an-cap" key={k.key}>
-                        <span className="an-cap-key" style={{ background: heatColor(k.missRate) }}>
-                          {k.key === "-" ? "ー" : k.key.toUpperCase()}
-                        </span>
-                        <span className="an-cap-rate">{Math.round(k.missRate * 100)}%</span>
-                        <span className="an-cap-sub">{k.correct + k.incorrect}打鍵</span>
-                        <span className="an-cap-finger">{FINGER_LABEL_OF_KEY[k.key] ?? ""}</span>
+              <div className="fa-grid">
+                {/* キーボードの苦手マップ */}
+                <div className="fa-card fa-card-wide">
+                  <h3 className="fa-card-title">キーごとの苦手さ</h3>
+                  <div className="fa-keyboard">
+                    {KEYBOARD_ROWS.map((row, i) => (
+                      <div key={i} className="fa-key-row" style={{ marginLeft: `${i * 20}px` }}>
+                        {row.map((k) => (
+                          <KeyTile
+                            key={k}
+                            keyChar={k}
+                            stat={statsByKey.get(k)}
+                            referenceMs={analysis.averageIntervalMs}
+                          />
+                        ))}
                       </div>
                     ))}
+                    <div className="fa-key-row">
+                      <KeyTile
+                        keyChar="-"
+                        label="ー"
+                        stat={statsByKey.get("-")}
+                        referenceMs={analysis.averageIntervalMs}
+                      />
+                    </div>
+                  </div>
+                  <div className="fa-legend">
+                    <span>
+                      <i style={{ background: heatColor(0) }} />
+                      得意
+                    </span>
+                    <span>
+                      <i style={{ background: heatColor(0.5) }} />
+                      ふつう
+                    </span>
+                    <span>
+                      <i style={{ background: heatColor(1) }} />
+                      苦手
+                    </span>
+                    <span>
+                      <i className="fa-legend-none" />
+                      使わなかった
+                    </span>
                   </div>
                 </div>
-              )}
 
-              {/* 前半 / 後半 */}
-              <div className="an-card">
-                <div className="an-card-title">前半 / 後半のペース</div>
-                <div className="an-halves">
-                  <PaceHalf label="前半" segment={analysis.firstHalf} />
-                  <span className="an-halves-arrow" aria-hidden="true">
-                    →
-                  </span>
-                  <PaceHalf label="後半" segment={analysis.secondHalf} />
-                </div>
-                {paceInsight && <p className="an-note">{paceInsight}</p>}
-              </div>
-
-              {/* 手・指 */}
-              <div className="an-card an-card-wide">
-                <div className="an-card-title">手・指ごとのミス率</div>
-                <div className="an-hands">
-                  <MissBar label="左手" missRate={leftHand?.missRate ?? 0} strong />
-                  <MissBar label="右手" missRate={rightHand?.missRate ?? 0} strong />
-                </div>
-                {usedFingers.length > 0 && (
-                  <div className="an-fingers">
-                    {usedFingers
-                      .slice()
-                      .sort((a, b) => b.missRate - a.missRate)
-                      .map((f) => (
-                        <MissBar key={f.finger} label={f.label} missRate={f.missRate} />
+                {/* 苦手キーをキーキャップとして見せる */}
+                {analysis.weakKeys.length > 0 && (
+                  <div className="fa-card">
+                    <h3 className="fa-card-title">苦手キー</h3>
+                    <div className="fa-caps">
+                      {analysis.weakKeys.slice(0, 6).map((k) => (
+                        <div className="fa-cap" key={k.key}>
+                          <span className="fa-cap-key" style={{ background: heatColor(k.missRate) }}>
+                            {k.key === "-" ? "ー" : k.key.toUpperCase()}
+                          </span>
+                          <span className="fa-cap-rate">
+                            <b className="f-num">{Math.round(k.missRate * 100)}</b>% ミス
+                          </span>
+                          <span className="fa-cap-sub">{k.correct + k.incorrect}打</span>
+                          <span className="fa-cap-sub">{fingerForKey(k.key) ?? ""}</span>
+                        </div>
                       ))}
+                    </div>
                   </div>
                 )}
-                {weakestFinger && (
-                  <p className="an-note">
-                    特に{weakestFinger.label}のミスが多め(
-                    {Math.round(weakestFinger.missRate * 100)}%)です。
-                  </p>
-                )}
+
+                {/* 前半 / 後半 */}
+                <div className="fa-card">
+                  <h3 className="fa-card-title">前半と後半の正確さ</h3>
+                  <div className="fa-halves">
+                    <PaceHalf label="前半" segment={analysis.firstHalf} />
+                    <span className="fa-halves-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <PaceHalf label="後半" segment={analysis.secondHalf} />
+                  </div>
+                  {paceInsight && <p className="fa-note">{paceInsight}</p>}
+                </div>
+
+                {/* 手・指 */}
+                <div className="fa-card fa-card-wide">
+                  <h3 className="fa-card-title">手・指ごとのミスの割合</h3>
+                  <div className="fa-hands">
+                    <MissBar label="左手" missRate={leftHand?.missRate ?? 0} strong />
+                    <MissBar label="右手" missRate={rightHand?.missRate ?? 0} strong />
+                  </div>
+                  {usedFingers.length > 0 && (
+                    <div className="fa-fingers">
+                      {usedFingers
+                        .slice()
+                        .sort((a, b) => b.missRate - a.missRate)
+                        .map((f) => (
+                          <MissBar key={f.finger} label={f.label} missRate={f.missRate} />
+                        ))}
+                    </div>
+                  )}
+                  {weakestFinger && (
+                    <p className="fa-note">
+                      特に{weakestFinger.label}のミスが多め({Math.round(weakestFinger.missRate * 100)}%)です。
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-          </section>
-        </>
-      )}
+            </section>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -463,44 +443,46 @@ function WeeklyGrowthSection({ summary }: { summary: WeeklyGrowthSummary }): JSX
     : "サバイバル";
 
   return (
-    <section className="an-weekly" aria-labelledby="an-weekly-title">
-      <div className="an-section-head an-weekly-head">
-        <h2 id="an-weekly-title">今週の成長</h2>
-        <span className="an-weekly-scope">{scope}</span>
+    <section className="fa-section" aria-labelledby="fa-weekly-title">
+      <div className="f-band fa-band">
+        <h2 id="fa-weekly-title">今週の成長</h2>
+        <span className="fa-band-note">{scope}</span>
       </div>
-      <p className="an-weekly-source">
-        この端末に保存されたサバイバル記録を、JSTのカレンダー週（月曜〜日曜）で集計しています。
-      </p>
-
-      {summary.status === "empty" ? (
-        <p className="an-weekly-empty">
-          サバイバルの記録がまだありません。プレイすると、今週の積み上げがここに表示されます。
+      <div className="fa-section-body">
+        <p className="fa-note">
+          この端末に保存されたサバイバルの記録を、日本時間の月曜〜日曜で区切って集計しています。
         </p>
-      ) : (
-        <>
-          <div className="an-weekly-cards">
+
+        {summary.status === "empty" ? (
+          <p className="fa-weekly-empty">
+            サバイバルの記録がまだありません。遊ぶと、今週の積み上げがここに出ます。
+          </p>
+        ) : (
+          <div className="fa-weekly">
             <WeeklyWeekCard label="今週" aggregate={summary.currentWeek} />
             <WeeklyWeekCard label="前週" aggregate={summary.previousWeek} />
-          </div>
 
-          {summary.status === "comparison" && summary.bestScoreDelta !== null ? (
-            <div
-              className={`an-weekly-delta an-weekly-delta-${summary.bestScoreTrend}`}
-              aria-label={`ベストスコア前週比 ${weeklyDeltaText(summary.bestScoreDelta)}`}
-            >
-              <span>ベストスコア・前週比</span>
-              <strong>{weeklyDeltaSymbol(summary.bestScoreDelta)} {weeklyDeltaText(summary.bestScoreDelta)}</strong>
-              <span>{weeklyDeltaWord(summary.bestScoreDelta)}</span>
-            </div>
-          ) : (
-            <p className="an-weekly-state">
-              {summary.status === "current-only"
-                ? "前週の同じ難易度の記録がないため、伸びはまだ比較できません。"
-                : "今週の同じ難易度の記録がまだないため、伸びはまだ比較できません。"}
-            </p>
-          )}
-        </>
-      )}
+            {summary.status === "comparison" && summary.bestScoreDelta !== null ? (
+              <div
+                className={`fa-weekly-delta fa-weekly-delta-${summary.bestScoreTrend}`}
+                aria-label={`自己ベストの前週比 ${weeklyDeltaText(summary.bestScoreDelta)}`}
+              >
+                <span>自己ベストの前週比</span>
+                <strong>
+                  {weeklyDeltaSymbol(summary.bestScoreDelta)} {weeklyDeltaText(summary.bestScoreDelta)}
+                </strong>
+                <span>{weeklyDeltaWord(summary.bestScoreDelta)}</span>
+              </div>
+            ) : (
+              <p className="fa-weekly-state">
+                {summary.status === "current-only"
+                  ? "前週の同じ難易度の記録がないため、伸びはまだ比べられません。"
+                  : "今週の同じ難易度の記録がまだないため、伸びはまだ比べられません。"}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -508,20 +490,20 @@ function WeeklyGrowthSection({ summary }: { summary: WeeklyGrowthSummary }): JSX
 function WeeklyWeekCard({ label, aggregate }: { label: string; aggregate: WeeklyAggregate }): JSX.Element {
   const hasData = aggregate.playCount > 0;
   return (
-    <section className={`an-weekly-card${hasData ? "" : " an-weekly-card-empty"}`} aria-label={`${label}のサバイバル集計`}>
-      <div className="an-weekly-card-head">
+    <section className={`fa-week${hasData ? "" : " fa-week-empty"}`} aria-label={`${label}のサバイバル集計`}>
+      <div className="fa-week-head">
         <h3>{label}</h3>
         <span>{formatWeeklyRange(aggregate)}</span>
       </div>
       {hasData ? (
-        <dl className="an-weekly-stats">
-          <div><dt>プレイ回数</dt><dd>{aggregate.playCount}</dd></div>
-          <div><dt>ベストスコア</dt><dd>{aggregate.bestScore.toLocaleString()}</dd></div>
-          <div><dt>平均正確率</dt><dd>{formatWeeklyAccuracy(aggregate.averageAccuracy)}</dd></div>
-          <div><dt>最大連鎖</dt><dd>{aggregate.maxChain}</dd></div>
+        <dl className="fa-week-stats">
+          <div><dt>遊んだ回数</dt><dd className="f-num">{aggregate.playCount}</dd></div>
+          <div><dt>自己ベスト</dt><dd className="f-num">{aggregate.bestScore.toLocaleString("en-US")}</dd></div>
+          <div><dt>正確さの平均</dt><dd className="f-num">{formatWeeklyAccuracy(aggregate.averageAccuracy)}</dd></div>
+          <div><dt>最大れんさ</dt><dd className="f-num">{aggregate.maxChain}</dd></div>
         </dl>
       ) : (
-        <p className="an-weekly-no-data">この週の同じ難易度の記録はありません。</p>
+        <p className="fa-week-none">この週の同じ難易度の記録はありません。</p>
       )}
     </section>
   );
@@ -558,20 +540,15 @@ function weeklyDeltaWord(delta: number): string {
   return "変化なし";
 }
 
-/** 自己ベスト1件。色は盤面の属性色に揃える(ホーム画面と同じ語彙) */
-function Record({
-  tone,
-  label,
-  value,
-}: {
-  tone: "fire" | "water" | "wind" | "light";
-  label: string;
-  value: string;
-}): JSX.Element {
+/** 自己ベスト1件 */
+function Record({ label, value, unit }: { label: string; value: string; unit?: string }): JSX.Element {
   return (
-    <div className={`an-record an-tone-${tone}`}>
-      <span className="an-record-label">{label}</span>
-      <strong className="an-record-value">{value}</strong>
+    <div className="fa-record">
+      <span className="fa-record-label">{label}</span>
+      <span className="fa-record-value">
+        <strong className="f-num">{value}</strong>
+        {unit && <span className="fa-unit">{unit}</span>}
+      </span>
     </div>
   );
 }
@@ -580,7 +557,7 @@ function Record({
 function buildNextFocus(analysis: TypingAnalysis, weakestFinger: FingerStat | null): string | null {
   const topWeak = analysis.weakKeys[0];
   if (topWeak) {
-    const finger = FINGER_LABEL_OF_KEY[topWeak.key];
+    const finger = fingerForKey(topWeak.key);
     const keyLabel = topWeak.key === "-" ? "ー(長音)" : topWeak.key.toUpperCase();
     return `「${keyLabel}」のミスが目立ちます${finger ? `(${finger})` : ""}。この文字を含む単語を意識して練習してみましょう。`;
   }
@@ -606,10 +583,10 @@ function buildPaceInsight(analysis: TypingAnalysis): string | null {
   }
   const accDiff = secondHalf.accuracy - firstHalf.accuracy;
   if (accDiff <= -0.1) {
-    return "後半に正確率が落ちています。疲れや焦りが出ているかもしれません。";
+    return "後半に正確さが落ちています。疲れや焦りが出ているかもしれません。";
   }
   if (accDiff >= 0.1) {
-    return "後半の方が正確率が高くなっています。調子が上がってきているタイプのようです。";
+    return "後半のほうが正確さが高くなっています。調子が上がってくるタイプのようです。";
   }
   if (secondHalf.avgIntervalMs > 0 && firstHalf.avgIntervalMs > 0) {
     const paceDiff = secondHalf.avgIntervalMs - firstHalf.avgIntervalMs;
@@ -625,9 +602,9 @@ function buildTrendInsight(recentHistory: StoredResult[]): string | null {
   const latest = recent[0]!.accuracy;
   const oldest = recent[recent.length - 1]!.accuracy;
   const diff = latest - oldest;
-  if (diff >= 0.05) return "直近の記録と比べて正確率が上がってきています。";
-  if (diff <= -0.05) return "直近の記録と比べて正確率がやや下がっています。";
-  return "直近の記録と比べて正確率は安定しています。";
+  if (diff >= 0.05) return "最近の記録と比べて、正確さが上がってきています。";
+  if (diff <= -0.05) return "最近の記録と比べて、正確さがやや下がっています。";
+  return "最近の記録と比べて、正確さは安定しています。";
 }
 
 function normalizeDifficulty(value: SurvivalDifficulty | undefined): SurvivalDifficulty {
@@ -660,22 +637,21 @@ const CHART_H = 84;
 const CHART_PAD = 8;
 
 /**
- * 成長グラフ(D-090で強化)。折れ線だけだった従来版に対し、
- * 面の塗り・最高記録の基準線・最新点の強調・そして「最初と比べてどれだけ
- * 伸びたか」のバッジを加えた。上達を数字で言い切ることがこの画面の主目的。
+ * 成長グラフ(D-090、D-120で明るい地に変更)。面の塗り・最高記録の基準線・
+ * 最新点の強調と、「最初と比べてどれだけ伸びたか」の札を付ける。
  */
 function GrowthChart({
   label,
+  unit,
   values,
-  tone,
   format,
   pointDelta = false,
 }: {
   label: string;
+  unit?: string;
   values: number[];
-  tone: "fire" | "water" | "wind" | "light";
   format: (v: number) => string;
-  /** true なら伸びを「ポイント差」で示す(正確率のように単位が%のもの) */
+  /** true なら伸びを「ポイント差」で示す(正確さのように単位が%のもの) */
   pointDelta?: boolean;
 }): JSX.Element | null {
   if (values.length < 2) return null;
@@ -697,46 +673,47 @@ function GrowthChart({
   const current = values[values.length - 1]!;
   const delta = current - first;
   const deltaText = pointDelta
-    ? `${delta >= 0 ? "+" : ""}${delta.toFixed(1)}pt`
+    ? `${delta >= 0 ? "+" : ""}${delta.toFixed(1)}ポイント`
     : first > 0
       ? `${delta >= 0 ? "+" : ""}${Math.round((delta / first) * 100)}%`
       : null;
   const deltaDir = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+  const unitText = unit ?? "";
 
   return (
-    <figure className={`an-chart an-tone-${tone}`}>
-      <figcaption className="an-chart-head">
-        <span className="an-chart-label">{label}</span>
+    <figure className="fa-chart">
+      <figcaption className="fa-chart-head">
+        <span className="fa-chart-label">{label}</span>
         {deltaText && (
-          <span className={`an-delta an-delta-${deltaDir}`}>
-            {deltaDir === "up" ? "▲" : deltaDir === "down" ? "▼" : "－"} {deltaText}
+          <span className={`fa-delta fa-delta-${deltaDir}`}>
+            {deltaDir === "up" ? "▲" : deltaDir === "down" ? "▼" : "－"} 最初から {deltaText}
           </span>
         )}
       </figcaption>
 
-      <div className="an-chart-now">
-        <strong>{format(current)}</strong>
-        <span>最高 {format(max)}</span>
+      <div className="fa-chart-now">
+        <span>
+          <strong className="f-num">{format(current)}</strong>
+          {unit && <span className="fa-unit">{unit}</span>}
+        </span>
+        <span className="fa-chart-best">
+          最高 {format(max)}
+          {unitText}
+        </span>
       </div>
 
       <svg
-        className="an-chart-svg"
+        className="fa-chart-svg"
         viewBox={`0 0 ${CHART_W} ${CHART_H}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`${label}の推移。開始${format(first)}、直近${format(current)}、最高${format(max)}`}
+        aria-label={`${label}の推移。最初${format(first)}${unitText}、最新${format(current)}${unitText}、最高${format(max)}${unitText}`}
       >
         {/* 最高記録の基準線 */}
-        <line
-          className="an-chart-best"
-          x1={CHART_PAD}
-          y1={CHART_PAD}
-          x2={CHART_W - CHART_PAD}
-          y2={CHART_PAD}
-        />
-        <polygon className="an-chart-area" points={area} />
-        <polyline className="an-chart-line" points={line} />
-        <circle className="an-chart-dot" cx={last.x} cy={last.y} r={3.5} />
+        <line className="fa-chart-bestline" x1={CHART_PAD} y1={CHART_PAD} x2={CHART_W - CHART_PAD} y2={CHART_PAD} />
+        <polygon className="fa-chart-area" points={area} />
+        <polyline className="fa-chart-line" points={line} />
+        <circle className="fa-chart-dot" cx={last.x} cy={last.y} r={4} />
       </svg>
     </figure>
   );
@@ -750,11 +727,14 @@ function PaceHalf({
   segment: TypingAnalysis["firstHalf"];
 }): JSX.Element {
   return (
-    <div className="an-half">
-      <span className="an-half-label">{label}</span>
-      <strong className="an-half-value">{(segment.accuracy * 100).toFixed(0)}%</strong>
-      <span className="an-half-sub">
-        {segment.keystrokes}打鍵 ・ {Math.round(segment.avgIntervalMs)}ms
+    <div className="fa-half">
+      <span className="fa-half-label">{label}</span>
+      <span>
+        <strong className="f-num fa-half-value">{(segment.accuracy * 100).toFixed(0)}</strong>
+        <span className="fa-unit">%</span>
+      </span>
+      <span className="fa-half-sub">
+        {segment.keystrokes}打 ・ 平均{Math.round(segment.avgIntervalMs)}ms
       </span>
     </div>
   );
@@ -771,15 +751,15 @@ function MissBar({
   strong?: boolean;
 }): JSX.Element {
   return (
-    <div className={strong ? "an-bar an-bar-strong" : "an-bar"}>
-      <span className="an-bar-label">{label}</span>
-      <span className="an-bar-track">
+    <div className={strong ? "fa-bar fa-bar-strong" : "fa-bar"}>
+      <span className="fa-bar-label">{label}</span>
+      <span className="fa-bar-track">
         <span
-          className="an-bar-fill"
+          className="fa-bar-fill"
           style={{ width: `${Math.round(missRate * 100)}%`, background: heatColor(missRate) }}
         />
       </span>
-      <span className="an-bar-rate">{Math.round(missRate * 100)}%</span>
+      <span className="fa-bar-rate f-num">{Math.round(missRate * 100)}%</span>
     </div>
   );
 }
@@ -799,10 +779,10 @@ function KeyTile({
   if (attempts === 0) {
     return (
       <div
-        className="an-key an-key-none"
-        title="未使用"
+        className="fa-key fa-key-none"
+        title="使わなかった"
         role="img"
-        aria-label={`${label ?? keyChar.toUpperCase()}、未使用`}
+        aria-label={`${label ?? keyChar.toUpperCase()}、使わなかった`}
       >
         {label ?? keyChar.toUpperCase()}
       </div>
@@ -811,8 +791,8 @@ function KeyTile({
   const heat = troubleScore(stat!, referenceMs);
   return (
     <div
-      className="an-key"
-      style={{ background: heatColor(heat), color: "#10131f" }}
+      className="fa-key"
+      style={{ background: heatColor(heat) }}
       title={`${attempts}回・ミス率${Math.round(stat!.missRate * 100)}%・平均${Math.round(stat!.avgIntervalMs)}ms`}
       role="img"
       aria-label={`${label ?? keyChar.toUpperCase()}、${attempts}回、ミス率${Math.round(stat!.missRate * 100)}%、平均${Math.round(stat!.avgIntervalMs)}ミリ秒`}
@@ -828,12 +808,15 @@ function troubleScore(stat: KeyStat, referenceMs: number): number {
   return Math.max(0, Math.min(1, stat.missRate * 0.7 + slowness * 0.3));
 }
 
-/** 0(得意・緑)→0.5(普通・黄)→1(苦手・赤) */
+/**
+ * 0(得意)→0.5(ふつう)→1(苦手)。明るい地で読めるよう、得意=薄い灰色、
+ * ふつう=琥珀、苦手=赤。どの色の上でも墨の文字が読める明るさにしている。
+ */
 function heatColor(heat: number): string {
   const h = Math.max(0, Math.min(1, heat));
-  const good: [number, number, number] = [142, 245, 201];
-  const mid: [number, number, number] = [255, 215, 94];
-  const bad: [number, number, number] = [255, 107, 107];
+  const good: [number, number, number] = [226, 230, 238];
+  const mid: [number, number, number] = [255, 196, 84];
+  const bad: [number, number, number] = [246, 104, 86];
   const [a, b, t] = h < 0.5 ? [good, mid, h / 0.5] : [mid, bad, (h - 0.5) / 0.5];
   const r = Math.round(a[0] + (b[0] - a[0]) * t);
   const g = Math.round(a[1] + (b[1] - a[1]) * t);

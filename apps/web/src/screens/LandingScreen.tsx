@@ -12,6 +12,8 @@ import {
   type StoredResult,
 } from "../storage";
 import {
+  DAILY_RANKED_ATTEMPTS,
+  dailyAttempts,
   dailyChallengeId,
   isDailyRankedAttempt,
   type DailyProgress,
@@ -21,9 +23,9 @@ import { DataTransferSection } from "../components/DataTransferSection";
 import { AdSlots } from "../components/AdSlots";
 import { AttractBoard } from "../components/AttractBoard";
 import { RomajiTicker } from "../components/RomajiTicker";
-import { GrowthDeck, RankingDeck, TutorialDeck } from "../components/HomeDecks";
+import { GrowthDeck, RankingTower, TutorialDeck } from "../components/HomeDecks";
 import { RankingRecoveryNotice } from "../components/RankingRecoveryNotice";
-import { HERO_RENDERER_OPTIONS } from "../render/BoardRenderer";
+import { FEED_RENDERER_OPTIONS } from "../render/BoardRenderer";
 import {
   parseDailyEntryIntent,
   regularModeUrl,
@@ -34,6 +36,7 @@ import {
   FOCUS_GOALS,
   type FocusGoalId,
 } from "../focusContract";
+import "./LandingScreen.css";
 
 const FONT_SCALE_LABELS: Array<{ value: FontScale; label: string }> = [
   { value: 1, label: "標準" },
@@ -58,27 +61,20 @@ interface Props {
 
 const DIFFICULTY_LABELS: Record<CpuDifficulty, string> = {
   easy: "弱い",
-  normal: "普通",
+  normal: "ふつう",
   hard: "強い",
 };
 
-/**
- * サバイバル難易度の表示定義。
- *
- * 形と色は盤面の4属性(BoardRenderer の ATTRIBUTE_STYLES)からそのまま借りている。
- * 風◆(緑) → 水●(青) → 光★(金) → 火▲(赤) の順で、段が上がるほど色が熱くなる。
- * 新しい色や記号を発明せず、ゲーム本体の語彙だけでUIを組むための選択。
- */
+/** サバイバル難易度の表示名と一言の説明 */
 const SURVIVAL_TIERS: Array<{
   id: SurvivalDifficulty;
   label: string;
-  glyph: string;
   hint: string;
 }> = [
-  { id: "easy", label: "初級", glyph: "◆", hint: "単語だけ。はじめての人へ" },
-  { id: "normal", label: "中級", glyph: "●", hint: "短文中心。標準の手応え" },
-  { id: "hard", label: "上級", glyph: "★", hint: "標準文中心。慣れた人へ" },
-  { id: "god", label: "神級", glyph: "▲", hint: "長文のみ。容赦なし" },
+  { id: "easy", label: "初級", hint: "単語だけ。はじめての人へ" },
+  { id: "normal", label: "中級", hint: "短文中心。標準の手応え" },
+  { id: "hard", label: "上級", hint: "標準文中心。慣れた人へ" },
+  { id: "god", label: "神級", hint: "長文のみ。容赦なし" },
 ];
 
 const CPU_ORDER: CpuDifficulty[] = ["easy", "normal", "hard"];
@@ -135,6 +131,12 @@ export function LandingScreen({
   const record = loadDuelRecord();
   const titleProgress = useMemo(() => titleProgressForScore(progress.totalScore), [progress.totalScore]);
   const activeTier = SURVIVAL_TIERS.find((t) => t.id === survivalDifficulty) ?? SURVIVAL_TIERS[1]!;
+  // 右列のランキングは自分でも切り替えられる。左で難易度を選び直したら、それに合わせる
+  const [rankDifficulty, setRankDifficulty] = useState<SurvivalDifficulty>(survivalDifficulty);
+  useEffect(() => setRankDifficulty(survivalDifficulty), [survivalDifficulty]);
+  const todayId = dailyChallengeId();
+  const dailyRanked = isDailyRankedAttempt(dailyProgress, todayId);
+  const dailyRemaining = Math.max(0, DAILY_RANKED_ATTEMPTS - dailyAttempts(dailyProgress, todayId));
 
   const dismissDailyEntry = (): void => {
     setDailyEntry(null);
@@ -213,51 +215,55 @@ export function LandingScreen({
   }, [dailyEntry, guideDifficulty]);
 
   return (
-    <div className="screen landing lp">
+    <div className="screen landing fl">
       <AdSlots />
-      {/* ── 上部レール ──────────────────────────────────────── */}
-      <header className="lp-rail">
-        <div className="lp-mark">
-          TYPE<span>BURST</span>
-        </div>
-
-        <button className="lp-rank" onClick={() => onShowGrowth(survivalDifficulty)} title="成長記録を見る">
-          <span className="lp-rank-label">称号</span>
-          <span className="lp-rank-name">{titleProgress.current.label}</span>
-          <span className="lp-rank-track">
-            <span
-              className="lp-rank-fill"
-              style={{ width: `${Math.round(titleProgress.progressRatio * 100)}%` }}
-            />
+      {/* ── 上の帯 ─────────────────────────────────────────── */}
+      <header className="fl-head">
+        <a href="/" className="fl-brand" aria-label="TYPE BURST トップ">
+          <img src="/icon-512.png" alt="" width={36} height={36} />
+          <span className="fl-wordmark">TYPE BURST</span>
+        </a>
+        <nav className="fl-nav" aria-label="サイト内メニュー">
+          <a href="/" aria-current="page">ゲーム</a>
+          <a href="/about.html">遊び方・特徴</a>
+          <a href="/guides">練習ガイド</a>
+          <a href="/tools">速度測定</a>
+        </nav>
+        <span className="fl-spacer" />
+        <button
+          type="button"
+          className="fl-title"
+          onClick={() => onShowGrowth(survivalDifficulty)}
+          title="成長記録を見る"
+          aria-label={`称号 ${titleProgress.current.label}。成長記録を見る`}
+        >
+          <span className="f-lab">称号</span>
+          <b>{titleProgress.current.label}</b>
+          <span className="fl-title-track" aria-hidden="true">
+            <span style={{ width: `${Math.round(titleProgress.progressRatio * 100)}%` }} />
           </span>
-          <span className="lp-rank-next">
+          <span className="fl-title-next">
             {titleProgress.next
-              ? `NEXT ${titleProgress.remainingToNext.toLocaleString()}`
-              : "MAX"}
+              ? `次まで ${titleProgress.remainingToNext.toLocaleString("en-US")}`
+              : "最高の称号"}
           </span>
         </button>
-
         <button
-          className={settingsOpen ? "lp-gear lp-gear-on" : "lp-gear"}
+          type="button"
+          className={`f-btn fl-gear${settingsOpen ? " fl-gear-on" : ""}`}
           onClick={() => setSettingsOpen((open) => !open)}
           aria-expanded={settingsOpen}
           aria-label="設定（効果音・演出・文字サイズ）"
         >
-          ⚙
+          設定
         </button>
       </header>
 
-      <nav className="lp-primary-nav" aria-label="サイト内メニュー">
-        <a href="/" aria-current="page">ゲーム</a>
-        <a href="/about.html">遊び方・特徴</a>
-        <a href="/guides">タイピング練習ガイド</a>
-        <a href="/tools">無料測定ツール</a>
-      </nav>
-
       {settingsOpen && (
-        <section className="lp-settings" aria-label="設定">
-          <div className="lp-settings-group">
-            <label className="lp-check">
+        <section className="fl-settings f-card" aria-label="設定">
+          <div className="fl-settings-group">
+            <span className="f-lab">音と表示</span>
+            <label className="fl-check">
               <input
                 type="checkbox"
                 checked={settings.soundOn}
@@ -265,7 +271,7 @@ export function LandingScreen({
               />
               効果音
             </label>
-            <label className="lp-check">
+            <label className="fl-check">
               <input
                 type="checkbox"
                 checked={settings.reducedMotion}
@@ -273,15 +279,15 @@ export function LandingScreen({
               />
               演出を控えめにする
             </label>
-            <label className="lp-check">
+            <label className="fl-check">
               <input
                 type="checkbox"
                 checked={settings.highContrast}
                 onChange={(e) => onUpdateSettings({ highContrast: e.target.checked })}
               />
-              High Contrast
+              くっきり表示(ハイコントラスト)
             </label>
-            <label className="lp-check">
+            <label className="fl-check">
               <input
                 type="checkbox"
                 checked={settings.showFurigana}
@@ -290,9 +296,9 @@ export function LandingScreen({
               漢字に読みがなを表示
             </label>
           </div>
-          <div className="lp-settings-group">
-            <span className="lp-settings-label">文字サイズ</span>
-            <div className="lp-pills" role="group" aria-label="文字サイズ">
+          <div className="fl-settings-group">
+            <span className="f-lab">文字サイズ</span>
+            <div className="f-seg fl-font-seg" role="group" aria-label="文字サイズ">
               {FONT_SCALE_LABELS.map(({ value, label }) => (
                 <button
                   key={value}
@@ -309,39 +315,32 @@ export function LandingScreen({
         </section>
       )}
 
-      {/* ── ヒーロー ────────────────────────────────────────── */}
-      <section className="lp-hero">
-        {/* 環境演出: 盤面の爆発パーティクルと同じ属性色の残り火が立ち上る。
-            装飾のみ・CSSアニメーションのみで、reduced-motion時は消える(D-085) */}
-        <div className="lp-embers" aria-hidden="true">
-          <span /><span /><span /><span /><span /><span /><span />
-        </div>
-
-        <div className="lp-hero-copy">
-          <h1 className="lp-logo">
-            <span className="lp-logo-type">TYPE</span>
-            <span className="lp-logo-burst">BURST</span>
-            <span className="lp-logo-ja">タイプバースト</span>
+      {/* ── ファーストビュー: 左=参加 / 中央=実際のゲーム / 右=ランキング ── */}
+      <section className="fl-hero">
+        <div className="fl-pitch">
+          <p className="f-lab">日本語タイピング × 連鎖パズル</p>
+          <h1 className="fl-h1">
+            <span className="fl-h1-brand">TYPE BURST（タイプバースト）</span>
+            <span className="fl-h1-copy">
+              打って消す。
+              <br />
+              つなげて競う。
+            </span>
           </h1>
-
-          <p className="lp-hook">打つ。<span>つながる。</span><strong>爆発する。</strong></p>
-          <p className="lp-lede">
-            TYPE BURST（タイプバースト）は、日本語を打ってブロックを爆破する無料タイピングゲーム。
-            <strong>速さだけでなく「どこを消すか」</strong>で盤面が変わる、連鎖パズルです。
+          <p className="fl-lede">
+            日本語をローマ字で打ってブロックを消す、無料のタイピングゲーム。同じ色が3つつながればまとめて消えて連鎖。
+            <strong>速さだけでなく「どこを消すか」</strong>で盤面が変わります。
           </p>
-
-          <ul className="lp-facts">
+          <ul className="fl-facts">
             <li>完全無料</li>
             <li>登録不要</li>
             <li>ブラウザですぐ</li>
           </ul>
 
-          {/* 主行動: 盤面のブロックと同じ質感で描き、押すと沈んで「爆破」する */}
           <button
             id="play"
-            className={`lp-play${onboardingActive ? " lp-play-onboarding" : ""}${
-              dailyEntry !== null ? " lp-play-daily" : ""
-            }`}
+            type="button"
+            className={`f-btn-primary fl-play${onboardingActive ? " fl-play-onboarding" : ""}`}
             disabled={dailyEntry !== null && dailyStarting}
             onClick={() => {
               if (dailyEntry !== null) {
@@ -355,108 +354,37 @@ export function LandingScreen({
               startSelectedSurvival();
             }}
           >
-            <span className="lp-play-face">
-              <span className="lp-play-glyph" aria-hidden="true">
-                {dailyEntry !== null ? "★" : "▲"}
-              </span>
-              <span className="lp-play-label">
-                {dailyEntry !== null
-                  ? dailyStarting
-                    ? "チャレンジを準備中…"
-                    : "今日の2分勝負に挑戦"
-                  : onboardingActive
-                    ? "チュートリアルから始める"
-                    : "サバイバルを始める"}
-              </span>
-              <span className="lp-play-key">ENTER</span>
+            <span>
+              {dailyEntry !== null
+                ? dailyStarting
+                  ? "チャレンジを準備中…"
+                  : "今日の2分勝負に挑戦"
+                : onboardingActive
+                  ? "30秒の練習から始める"
+                  : `${activeTier.label}で始める`}
             </span>
+            <span className="f-key">ENTER</span>
           </button>
 
           {dailyEntry !== null ? (
             <section
-              className="lp-daily-invite"
+              className="fl-note-card"
               aria-label={dailyEntry === "share" ? "共有されたデイリーチャレンジ" : "デイリーチャレンジ"}
             >
-              <div>
-                <span className="lp-daily-invite-kicker">TODAY&apos;S CHALLENGE</span>
-                <strong>
-                  {dailyEntry === "share" ? "友だちの記録に、今日の共通盤面で挑戦" : "全員共通の盤面で2分勝負"}
-                </strong>
-                <p>登録不要。ランキング挑戦は1日3回、練習は何度でもできます。</p>
-              </div>
-              <button type="button" onClick={dismissDailyEntry}>
+              <b>
+                {dailyEntry === "share" ? "友だちの記録に、今日の共通盤面で挑戦" : "全員共通の盤面で2分勝負"}
+              </b>
+              <p>登録不要。ランキング挑戦は1日3回、練習は何度でもできます。</p>
+              <button type="button" className="f-link" onClick={dismissDailyEntry}>
                 通常モードを見る
               </button>
             </section>
-          ) : (
-            <>
-              {!onboardingActive && <div className="lp-tiers" role="group" aria-label="サバイバルの難易度">
-                {SURVIVAL_TIERS.map((tier, i) => (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    className="lp-tier"
-                    data-lv={i + 1}
-                    aria-pressed={tier.id === survivalDifficulty}
-                    onClick={() => setSurvivalDifficulty(tier.id)}
-                  >
-                    <span className="lp-tier-glyph" aria-hidden="true">
-                      {tier.glyph}
-                    </span>
-                    <span className="lp-tier-label">{tier.label}</span>
-                  </button>
-                ))}
-              </div>}
-
-              {!onboardingActive && <p className="lp-tier-hint" data-lv={SURVIVAL_TIERS.indexOf(activeTier) + 1}>
-                {activeTier.hint}
-                {best > 0 && (
-                  <>
-                    <span className="lp-sep" aria-hidden="true">・</span>
-                    自己ベスト <strong>{best.toLocaleString()}</strong>
-                  </>
-                )}
-              </p>}
-
-              {!onboardingActive && (
-              <section className="lp-focus" aria-labelledby="lp-focus-title">
-                <div className="lp-focus-head">
-                  <div>
-                    <span className="lp-focus-kicker">FOCUS / 今回の目標</span>
-                    <h2 id="lp-focus-title">一つだけ目標を選んで挑戦</h2>
-                  </div>
-                  <span className="lp-focus-note">3段階達成でGOLD・罰則なし</span>
-                </div>
-                <div className="lp-focus-options" role="group" aria-label="今回の目標">
-                  {FOCUS_GOALS.map((goal) => (
-                    <button
-                      key={goal.id}
-                      type="button"
-                      className={`lp-focus-option${focusGoal === goal.id ? " is-selected" : ""}`}
-                      aria-pressed={focusGoal === goal.id}
-                      onClick={() => setFocusGoal(goal.id)}
-                    >
-                      <span className="lp-focus-option-label">{goal.label}</span>
-                      <strong>{goal.title}</strong>
-                      <small>{goal.description}</small>
-                      <span className="lp-challenge-stages">{goal.id === "perfect-streak" ? "3 → 6 → 10連続" : goal.id === "chain-4" ? "4 → 6 → 8 CHAIN" : "1 → 3 → 5回発動"}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-              )}
-            </>
-          )}
-
-          {onboardingActive && (
-            <section className="lp-first-play" aria-label="初回プレイ案内">
-              <div>
-                <span className="lp-first-play-kicker">FIRST RUN</span>
-                <strong>入力・連鎖・TYPE BURSTを7ステップで体験</strong>
-                <p>操作を覚えたら、そのまま初級サバイバルへ進めます。</p>
-              </div>
+          ) : onboardingActive ? (
+            <section className="fl-note-card" aria-label="初回プレイ案内">
+              <b>入力・連鎖・TYPE BURSTを7ステップで体験</b>
+              <p>操作を覚えたら、そのまま初級サバイバルへ進めます。</p>
               <button
-                className="lp-first-play-escape"
+                className="f-link"
                 type="button"
                 onClick={() => {
                   if (onStartWithFocus) {
@@ -469,52 +397,124 @@ export function LandingScreen({
                 説明を飛ばして初級へ
               </button>
             </section>
+          ) : (
+            <>
+              <div className="fl-tiers">
+                <div className="f-seg" role="group" aria-label="サバイバルの難易度">
+                  {SURVIVAL_TIERS.map((tier) => (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      aria-pressed={tier.id === survivalDifficulty}
+                      onClick={() => setSurvivalDifficulty(tier.id)}
+                    >
+                      {tier.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="fl-tier-hint">
+                  <span>{activeTier.hint}</span>
+                  {best > 0 && (
+                    <span>
+                      自己ベスト <b className="f-num">{best.toLocaleString("en-US")}</b>
+                    </span>
+                  )}
+                </p>
+              </div>
+
+              <section className="fl-focus" aria-labelledby="fl-focus-title">
+                <div className="fl-focus-head">
+                  <h2 id="fl-focus-title">今回のめあて</h2>
+                  <span className="f-lab">3段階でゴールド・失敗しても減点なし</span>
+                </div>
+                <div className="fl-focus-options" role="group" aria-label="今回のめあて">
+                  {FOCUS_GOALS.map((goal) => (
+                    <button
+                      key={goal.id}
+                      type="button"
+                      className="fl-focus-option"
+                      aria-pressed={focusGoal === goal.id}
+                      onClick={() => setFocusGoal(goal.id)}
+                    >
+                      <span className="fl-focus-label">{goal.label}</span>
+                      <b>{goal.title}</b>
+                      <small>{goal.description}</small>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </>
           )}
+          <button type="button" className="f-link fl-tutorial-link" onClick={() => onStart({ type: "tutorial" })}>
+            はじめてなら、30秒の練習から
+          </button>
         </div>
 
-        <div className="lp-hero-stage">
-          <div className="lp-stage-heading"><span>TYPE × CHAIN PUZZLE</span><strong>一文字から、盤面を変えろ。</strong></div>
-          <div className="lp-stage-frame">
+        <section className="fl-feed" aria-label="実際のゲーム画面">
+          <div className="fl-feed-band">
+            <span className="fl-feed-chip">自動プレイ</span>
+            <span className="fl-feed-title">
+              <b>実際のゲーム画面</b>
+              <span>本物のゲームを自動で動かしています</span>
+            </span>
+          </div>
+          <div className="fl-feed-frame f-corners">
             {/* 実エンジン(PlayerCore)の自動プレイ。動画やモックではなく本物(D-074) */}
-            <AttractBoard reducedMotion={settings.reducedMotion} options={HERO_RENDERER_OPTIONS} />
+            <AttractBoard reducedMotion={settings.reducedMotion} options={FEED_RENDERER_OPTIONS} />
           </div>
           {/* このゲームにしかない画: 打った所と残りのローマ字 */}
           <RomajiTicker reducedMotion={settings.reducedMotion} />
-          <p className="lp-stage-note">
-            <span className="lp-stage-live" aria-hidden="true" />
-            実際のゲーム画面（自動プレイ中）
-          </p>
-        </div>
+        </section>
+
+        <RankingTower
+          difficulty={rankDifficulty}
+          onChangeDifficulty={setRankDifficulty}
+          onOpen={() => onShowRanking(rankDifficulty)}
+        />
       </section>
 
-      {/* ── 副次導線 ────────────────────────────────────────── */}
-      <section className="lp-decks">
-        <div className="lp-deck lp-deck-duel">
-          <div className="lp-deck-head">
-            <span className="lp-deck-kicker">VS CPU</span>
-            <h2 className="lp-deck-title">CPUと対戦</h2>
-          </div>
-          <div className="lp-pills" role="group" aria-label="CPUの強さ">
+      {/* ── ほかの遊び方 ───────────────────────────────────── */}
+      <section className="fl-modes" aria-label="ほかの遊び方">
+        <button
+          type="button"
+          className="fl-mode fl-mode-daily"
+          disabled={dailyStarting}
+          onClick={() => void startDailyCard({ type: "daily", challengeId: todayId, ranked: dailyRanked })}
+        >
+          <span className="fl-mode-head">
+            <span className="fl-mode-kicker">今日のチャレンジ</span>
+            <span className="fl-mode-kicker">
+              {dailyRanked ? `ランキング挑戦 残り${dailyRemaining}回` : "今日は練習のみ"}
+            </span>
+          </span>
+          <span className="fl-mode-main">
+            <span>
+              <b>全員同じ盤面で2分勝負</b>
+              <span className="fl-mode-sub">毎日0時に新しい盤面</span>
+            </span>
+            <span className="f-num fl-mode-time">2:00</span>
+          </span>
+        </button>
+
+        <div className="fl-mode fl-mode-cpu">
+          <span className="fl-mode-head">
+            <b className="fl-mode-title">CPUと対戦</b>
+            <span className="f-lab">
+              {record[difficulty].wins}勝 {record[difficulty].losses}敗
+            </span>
+          </span>
+          <div className="f-seg" role="group" aria-label="CPUの強さ">
             {CPU_ORDER.map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={d === difficulty}
-                onClick={() => setDifficulty(d)}
-              >
+              <button key={d} type="button" aria-pressed={d === difficulty} onClick={() => setDifficulty(d)}>
                 {DIFFICULTY_LABELS[d]}
               </button>
             ))}
           </div>
-          <p className="lp-deck-meta">
-            {DIFFICULTY_LABELS[difficulty]} ・ {record[difficulty].wins}勝 {record[difficulty].losses}敗
-          </p>
-          <button className="lp-deck-go" onClick={() => onStart({ type: "duel", difficulty })}>
-            対戦する
+          <button type="button" className="f-btn fl-mode-go" onClick={() => onStart({ type: "duel", difficulty })}>
+            {DIFFICULTY_LABELS[difficulty]}CPUと対戦する
           </button>
         </div>
 
-        <RankingDeck difficulty={survivalDifficulty} onOpen={() => onShowRanking(survivalDifficulty)} />
         <GrowthDeck
           progress={progress}
           results={survivalResults}
@@ -526,101 +526,104 @@ export function LandingScreen({
 
       <RankingRecoveryNotice />
 
-      <DailyChallengeCard progress={dailyProgress} onStart={startDailyCard} starting={dailyStarting} />
+      <div id="daily" className="fl-daily">
+        <DailyChallengeCard progress={dailyProgress} onStart={startDailyCard} starting={dailyStarting} />
+      </div>
 
-      <section className="lp-content" aria-labelledby="lp-content-title">
-        <div className="lp-content-lead">
-          <p className="lp-content-kicker">PLAY, MEASURE, IMPROVE</p>
-          <h2 id="lp-content-title">遊んだ結果を、次の上達につなげる。</h2>
+      <section className="fl-content" aria-labelledby="fl-content-title">
+        <div className="fl-content-lead">
+          <p className="f-lab">遊ぶ・測る・伸ばす</p>
+          <h2 id="fl-content-title">遊んだ結果を、次の上達につなげる。</h2>
           <p>
             TYPE BURSTは、表示された日本語をローマ字で打つ速さだけを競うゲームではありません。
             どのブロックを先に消せば同じ色がつながるかを考え、タイピングと連鎖パズルを同時に楽しめます。
-            プレイ後はKPM、正確率、最大連鎖、苦手キーを確認できるため、感覚だけで終わらず次の練習を決められます。
+            プレイ後は打つ速さ(KPM)、正確さ、最大れんさ、苦手キーを確認できるため、感覚だけで終わらず次の練習を決められます。
           </p>
         </div>
 
-        <div className="lp-content-grid">
-          <article>
-            <span>01</span>
-            <h3>初めてなら正確率を優先</h3>
+        <div className="fl-content-grid">
+          <article className="f-card">
+            <span className="f-num">01</span>
+            <h3>初めてなら正確さを優先</h3>
             <p>
-              まずは初級で、速さより打ち間違いを減らします。正確率95％以上を安定させてから中級へ進むと、
+              まずは初級で、速さより打ち間違いを減らします。正確さ95％以上を安定させてから中級へ進むと、
               Backspaceによる手戻りが減り、結果として速度も上がりやすくなります。
             </p>
-            <a href="/guides/typing-beginner.html">初心者向け7ステップを見る</a>
+            <a className="f-link" href="/guides/typing-beginner.html">初心者向け7ステップを見る</a>
           </article>
-          <article>
-            <span>02</span>
+          <article className="f-card">
+            <span className="f-num">02</span>
             <h3>速度が伸びないなら原因を分ける</h3>
             <p>
-              KPMだけで判断せず、正確率と苦手キーを一緒に見ます。特定の文字で止まるならキーを限定して練習し、
+              KPMだけで判断せず、正確さと苦手キーを一緒に見ます。特定の文字で止まるならキーを限定して練習し、
               長い文章で落ちるなら短文から長文へ段階的に伸ばします。
             </p>
-            <a href="/guides/typing-mistakes.html">ミスの原因を切り分ける</a>
+            <a className="f-link" href="/guides/typing-mistakes.html">ミスの原因を切り分ける</a>
           </article>
-          <article>
-            <span>03</span>
+          <article className="f-card">
+            <span className="f-num">03</span>
             <h3>測定条件をそろえて比べる</h3>
             <p>
               文章の長さや測定時間が違えば速度の数字も変わります。同じツール・同じ時間で複数回測り、
-              最高値だけでなく正確率と中央値を見ると、本当の変化を判断しやすくなります。
+              最高値だけでなく正確さと中央値を見ると、本当の変化を判断しやすくなります。
             </p>
-            <a href="/tools/typing-speed-test.html">60秒で速度を測定する</a>
+            <a className="f-link" href="/tools/typing-speed-test.html">60秒で速度を測定する</a>
           </article>
         </div>
 
-        <div className="lp-practice-path" aria-labelledby="lp-practice-path-title">
-          <div>
-            <p className="lp-content-kicker">10 MINUTE ROUTINE</p>
-            <h3 id="lp-practice-path-title">迷った日の10分メニュー</h3>
+        <div className="fl-content-pair">
+          <div className="fl-routine f-card" aria-labelledby="fl-routine-title">
+            <h3 id="fl-routine-title">迷った日の10分メニュー</h3>
+            <ol>
+              <li><b className="f-num">2分</b><span>速度測定でKPMと正確さを確認</span></li>
+              <li><b className="f-num">3分</b><span>苦手キーまたはローマ字を限定して練習</span></li>
+              <li><b className="f-num">5分</b><span>正確さを保ったまま連鎖を狙う</span></li>
+            </ol>
           </div>
-          <ol>
-            <li><strong>2分</strong><span>速度測定でKPMと正確率を確認</span></li>
-            <li><strong>3分</strong><span>苦手キーまたはローマ字を限定して練習</span></li>
-            <li><strong>5分</strong><span>正確率を保ったまま連鎖を狙う</span></li>
-          </ol>
+          <div className="fl-metrics f-card" aria-labelledby="fl-metrics-title">
+            <h3 id="fl-metrics-title">結果画面で見る4つの指標</h3>
+            <dl>
+              <div><dt>打つ速さ(KPM)</dt><dd>1分あたりの打鍵数。測定時間と問題の難しさをそろえて比較します。</dd></div>
+              <div><dt>正確さ</dt><dd>速さの土台。低下した日は、速度を少し落としてミスの場所を確認します。</dd></div>
+              <div><dt>最大れんさ</dt><dd>盤面を見て消す順番を選べたかの目安。速度とは別のゲーム攻略指標です。</dd></div>
+              <div><dt>苦手キー</dt><dd>止まりやすい文字を特定し、全部を打ち直さず対象だけ短く反復します。</dd></div>
+            </dl>
+          </div>
         </div>
 
-        <div className="lp-metric-guide" aria-labelledby="lp-metric-guide-title">
-          <h3 id="lp-metric-guide-title">結果画面で見る4つの指標</h3>
-          <dl>
-            <div><dt>KPM</dt><dd>1分あたりの打鍵数。測定時間と問題の難しさをそろえて比較します。</dd></div>
-            <div><dt>正確率</dt><dd>速さの土台。低下した日は、速度を少し落としてミスの場所を確認します。</dd></div>
-            <div><dt>最大連鎖</dt><dd>盤面を見て消す順番を選べたかの目安。速度とは別のゲーム攻略指標です。</dd></div>
-            <div><dt>苦手キー</dt><dd>止まりやすい文字を特定し、全部を打ち直さず対象だけ短く反復します。</dd></div>
-          </dl>
-        </div>
-
-        <div className="lp-content-links" aria-label="目的別の案内">
+        <nav className="fl-content-links" aria-label="目的別の案内">
           <a href="/guides/how-to-type-faster.html">タイピングを速くする方法</a>
           <a href="/guides/typing-result-analysis.html">結果画面の数字の見方</a>
           <a href="/romaji">ローマ字入力を調べて試す</a>
           <a href="/about.html">ゲームのルールと全モード</a>
-        </div>
+        </nav>
       </section>
 
       {/* ── 遊び方 ──────────────────────────────────────────── */}
-      <button
-        className="lp-disclosure"
-        onClick={() => setHowtoOpen((open) => !open)}
-        aria-expanded={howtoOpen}
-      >
-        {howtoOpen ? "遊び方を閉じる ▲" : "遊び方を見る（はじめての方はこちら） ▼"}
-      </button>
+      <section className="fl-howto-wrap">
+        <button
+          type="button"
+          className="f-btn fl-disclosure"
+          onClick={() => setHowtoOpen((open) => !open)}
+          aria-expanded={howtoOpen}
+        >
+          {howtoOpen ? "遊び方を閉じる" : "遊び方を見る(はじめての方はこちら)"}
+        </button>
 
-      {howtoOpen && (
-        <ol className="lp-howto">
-          <li>消したいブロックの日本語をローマ字で入力。打ち切ると爆発します。</li>
-          <li>同じ色が3個つながると全部消え、落下後に4個つながると自動で連鎖します。</li>
-          <li>ゲージが満タンになったら Enter で TYPE BURST（下3行を吹き飛ばす）。</li>
-          <li>💣ボムは周囲を爆破、🌈プリズムは同色を全消し。全消しで ALL CLEAR ボーナス。</li>
-          <li>新しいブロックは上から降ってきます。選択のやり直しは Esc / Backspace。</li>
-        </ol>
-      )}
+        {howtoOpen && (
+          <ol className="fl-howto f-card">
+            <li>消したいブロックの日本語をローマ字で入力。打ち切ると消えます。</li>
+            <li>同じ色が3個つながると全部消え、落ちたあとに4個つながると自動でれんさします。</li>
+            <li>ゲージがたまったら Enter で TYPE BURST(下の段をまとめて吹き飛ばす)。</li>
+            <li>ボムはまわり9マス、プリズムは盤面でいちばん多い色を全部消します。全部消すと全消しボーナス。</li>
+            <li>新しいブロックは上から降ってきます。選び直しは Esc / Backspace。</li>
+          </ol>
+        )}
 
-      <p className="lp-note">※ 日本語IMEはOFF（半角英数）にしてプレイしてください。登録は不要です。</p>
+        <p className="fl-ime-note">※ 日本語入力はOFF(半角英数)にしてプレイしてください。登録は不要です。</p>
+      </section>
 
-      <footer className="lp-footer">
+      <footer className="fl-footer">
         <a href="/about.html">TYPE BURST（タイプバースト）とは</a>
         <a href="/guides">タイピング練習ガイド</a>
         <a href="/tools">無料タイピング測定</a>

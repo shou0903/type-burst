@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SurvivalSummary, TypingAnalysis } from "@type-burst/game-core";
 import { titleProgressForScore, type LifetimeProgress } from "@type-burst/progression";
 import type { GameMode, GameResult } from "../game/GameController";
@@ -48,6 +48,7 @@ import {
   focusChallenge,
   type FocusProgress,
 } from "../focusContract";
+import "./ResultScreen.css";
 
 interface Props {
   result: GameResult;
@@ -62,7 +63,7 @@ interface Props {
   onShowAnalysis: (analysis: TypingAnalysis, recentHistory: StoredResult[]) => void;
 }
 
-const DIFFICULTY_LABELS = { easy: "弱い", normal: "普通", hard: "強い" } as const;
+const DIFFICULTY_LABELS = { easy: "弱い", normal: "ふつう", hard: "強い" } as const;
 const SURVIVAL_DIFFICULTY_LABELS = {
   easy: "初級",
   normal: "中級",
@@ -167,6 +168,7 @@ export function ResultScreen({
         progress={dailyProgress}
         record={dailyRecord}
         retryMode={retryMode}
+        motionReduced={motionReduced}
         onRetry={handleRetry}
         onBackToTitle={handleBackToTitle}
         onShowAnalysis={handleShowAnalysis}
@@ -192,123 +194,108 @@ export function ResultScreen({
     const nextMatchGoal = buildNextMatchGoal(summary, sameDifficultyHistory.slice(1));
     const highlight = survivalRunHighlight(summary);
     // GameScreenが通常サバイバルの終了時だけ付ける任意のFOCUS結果。
-    // 古い結果や daily/duel には値がないため、従来レイアウトをそのまま保つ。
+    // 古い結果や daily/duel には値がないため、その欄だけを出さない。
     const focusProgress = focusProgressFromResult(result);
 
     const rank = rankOf(summary.score);
 
     return (
       <div
-        ref={ref}
-        style={style}
-        className={`screen result survival-result${isBest ? " survival-result-best" : ""}${
+        className={`screen result fr fr-survival${isBest ? " fr-is-best" : ""}${
           motionReduced ? " result-motion-reduced" : ""
         }`}
       >
-        {isBest && (
-          <div className="result-celebration" aria-hidden="true">
-            <div className="result-best-flash" />
-            <div className="result-confetti">
-              {Array.from({ length: 14 }, (_, index) => <i key={index} />)}
-            </div>
-          </div>
-        )}
+        {isBest && <Celebration />}
 
-        <header className="result-brand">
-          <div className="result-brand-name">
-            TYPE <span>BURST</span>
-          </div>
-          <div className="result-brand-caption">SURVIVAL RESULT</div>
-        </header>
-
-        <div className="result-mode-line" aria-label="プレイ条件">
-          <span className="result-mode-chip">SURVIVAL</span>
-          <span className="result-difficulty-chip">
-            {SURVIVAL_DIFFICULTY_LABELS[summary.difficulty]}
-          </span>
-        </div>
-
-        <section className="result-score-stage" aria-label="今回の結果">
-          <div
-            className={`rank-badge result-rank-badge rank-${rank.replace("+", "plus")}`}
-            aria-label={`ランク ${rank}`}
-          >
-            <span className="result-rank-label">RANK</span>
-            <strong>{rank}</strong>
-          </div>
-          <div className="result-score-panel">
-            <div className="result-score-label">FINAL SCORE</div>
-            <div
-              className="result-score"
-              aria-label={`スコア ${summary.score.toLocaleString()}`}
-              aria-live="off"
-            >
-              {displayScore.toLocaleString()}
-            </div>
-            <div className="result-score-meta">
-              {isBest && (
-                <div className="best-badge">
-                  <span>NEW</span> PERSONAL BEST
-                </div>
-              )}
-              {delta !== null && (
-                <div className={delta >= 0 ? "delta delta-up" : "delta delta-down"}>
-                  前回比 {delta >= 0 ? "+" : ""}
-                  {delta.toLocaleString()}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <div className="result-title-badge">
-          <span>現在の称号</span>
-          <strong>{titleLabel}</strong>
-        </div>
-
-        <div className="result-grid result-primary-stats">
-          <Item label="KPM" value={String(summary.kpm)} />
-          <Item label="正確率" value={`${(summary.accuracy * 100).toFixed(1)}%`} />
-          <Item label="最大連鎖" value={String(summary.maxChain)} />
-          <Item label="生存時間" value={formatTime(summary.survivedMs)} />
-        </div>
-
-        <div className="result-secondary-stats" aria-label="詳細記録">
-          <span>LEVEL <strong>{summary.level}</strong></span>
-          <span>文章完成 <strong>{summary.phraseCount}</strong></span>
-          <span>BURST <strong>{summary.burstCount}</strong></span>
-        </div>
-
-        <section className={`run-highlight run-highlight-${highlight.tone}`} aria-label="今回のハイライト">
-          <div className="run-highlight-kicker">RUN HIGHLIGHT</div>
-          <strong>{highlight.title}</strong>
-          <span>{highlight.detail}</span>
-        </section>
-
-        {focusProgress && <FocusResultCard progress={focusProgress} />}
-
-        <NextMatchGoalCard summary={nextMatchGoal} />
-
-        <RankingSubmitBox summary={summary} />
-
-        <div className="result-actions">
-          <button className="btn-primary" onClick={() => handleRetry(retryMode)} autoFocus>
-            もう一戦 <span className="btn-sub">Enter</span>
-          </button>
-          <ShareAction
-            score={summary.score}
-            mode="survival"
-            build={() => buildSurvivalShare(summary, rank, loadNickname())}
+        <div ref={ref} style={style} className="fr-frame">
+          <ResultHead
+            chip={SURVIVAL_DIFFICULTY_LABELS[summary.difficulty]}
+            title="サバイバル 終了"
+            retryLabel="もう一戦"
           />
-          <button
-            className="btn-secondary btn-analysis"
-            onClick={() => handleShowAnalysis(summary.analysis, sameDifficultyHistory)}
-          >
-            タイピング分析を見る
-          </button>
-          <button className="btn-secondary" onClick={handleBackToTitle}>
-            タイトルへ
-          </button>
+
+          <div className="fr-layout">
+            <section className="fr-main" aria-label="今回の結果">
+              <div className="fr-score-head">
+                <span className="f-lab">スコア</span>
+                {isBest && <span className="f-chip f-chip-lime fr-best">自己ベスト更新</span>}
+                <span className="f-chip fr-rank" aria-label={`ランク ${rank}`}>
+                  ランク<b className="f-num">{rank}</b>
+                </span>
+              </div>
+              <p
+                className="f-num fr-score"
+                aria-label={`スコア ${summary.score.toLocaleString()}`}
+                aria-live="off"
+              >
+                {displayScore.toLocaleString()}
+              </p>
+              <p className="fr-delta">
+                {delta !== null ? (
+                  <>
+                    前回から
+                    <span className={`f-num fr-delta-num ${delta >= 0 ? "fr-up" : "fr-down"}`}>
+                      {delta >= 0 ? "+" : "−"}
+                      {Math.abs(delta).toLocaleString()}
+                    </span>
+                  </>
+                ) : (
+                  "この難易度で はじめての記録"
+                )}
+                {previousBest > 0 && (
+                  <span className="fr-delta-best">
+                    {isBest ? "これまでのベスト" : "自己ベスト"}
+                    <span className="f-num">{previousBest.toLocaleString()}</span>
+                  </span>
+                )}
+              </p>
+
+              <dl className="fr-stats fr-stats-4">
+                <Stat label="最大れんさ" value={String(summary.maxChain)} />
+                <Stat label="打つ速さ" value={String(summary.kpm)} unit="打/分" />
+                <Stat label="正確さ" value={(summary.accuracy * 100).toFixed(1)} unit="%" />
+                <Stat label="遊んだ時間" value={formatTime(summary.survivedMs)} />
+              </dl>
+              <dl className="fr-stats fr-stats-3 fr-stats-sub" aria-label="詳細記録">
+                <Stat label="レベル" value={String(summary.level)} small />
+                <Stat label="打ち切った言葉" value={String(summary.phraseCount)} small />
+                <Stat label="TYPE BURST" value={String(summary.burstCount)} unit="回" small />
+              </dl>
+
+              <section className={`fr-highlight fr-highlight-${highlight.tone}`} aria-label="今回の見どころ">
+                <span className="f-lab">今回の見どころ</span>
+                <strong>{highlight.title}</strong>
+                <span>{highlight.detail}</span>
+              </section>
+
+              <div className="fr-actions">
+                <button className="f-btn-primary fr-again" onClick={() => handleRetry(retryMode)} autoFocus>
+                  もう一戦 <span className="f-key">ENTER</span>
+                </button>
+                <ShareAction
+                  score={summary.score}
+                  mode="survival"
+                  build={() => buildSurvivalShare(summary, rank, loadNickname())}
+                />
+                <button
+                  className="f-btn"
+                  onClick={() => handleShowAnalysis(summary.analysis, sameDifficultyHistory)}
+                >
+                  タイピング分析
+                </button>
+                <button className="f-btn" onClick={handleBackToTitle}>
+                  タイトルへ
+                </button>
+              </div>
+            </section>
+
+            <aside className="fr-side" aria-label="次の一戦へ">
+              <TitleCard label={titleLabel} />
+              {focusProgress && <FocusResultCard progress={focusProgress} />}
+              <NextMatchGoalCard summary={nextMatchGoal} />
+              <RankingSubmitBox summary={summary} />
+            </aside>
+          </div>
         </div>
       </div>
     );
@@ -316,56 +303,141 @@ export function ResultScreen({
 
   const summary = result.summary;
   const record = duelRecord?.[summary.difficulty];
+  const duelRows: Array<{ label: string; unit?: string; player: number; cpu: number; text: (v: number) => string }> = [
+    { label: "スコア", player: summary.player.score, cpu: summary.cpu.score, text: (v) => v.toLocaleString() },
+    { label: "最大れんさ", player: summary.player.maxChain, cpu: summary.cpu.maxChain, text: String },
+    { label: "じゃま送信", player: summary.player.garbageSent, cpu: summary.cpu.garbageSent, text: String },
+    { label: "打つ速さ", unit: "打/分", player: summary.player.kpm, cpu: summary.cpu.kpm, text: String },
+    {
+      label: "正確さ",
+      unit: "%",
+      player: summary.player.accuracy,
+      cpu: summary.cpu.accuracy,
+      text: (v) => (v * 100).toFixed(1),
+    },
+  ];
 
   return (
-    <div ref={ref} style={style} className="screen result">
-      <h2 className={summary.won ? "result-title win-title" : "result-title lose-title"}>
-        {summary.won ? "YOU WIN!" : "YOU LOSE…"}
-      </h2>
-      <div className="result-title-badge">称号: {titleLabel}</div>
-      <p className="duel-sub">
-        CPU({DIFFICULTY_LABELS[summary.difficulty]})/ {formatTime(summary.durationMs)}
-        {record && (
-          <>
-            {" "}
-            ・通算 {record.wins}勝{record.losses}敗
-          </>
-        )}
-      </p>
+    <div className={`screen result fr fr-duel${motionReduced ? " result-motion-reduced" : ""}`}>
+      <div ref={ref} style={style} className="fr-frame">
+        <ResultHead chip={`CPU ${DIFFICULTY_LABELS[summary.difficulty]}`} title="CPU対戦 終了" retryLabel="再戦" />
 
-      <div className="duel-table">
-        <div className="duel-col">
-          <div className="duel-col-title">あなた</div>
-          <Item label="スコア" value={summary.player.score.toLocaleString()} />
-          <Item label="最大連鎖" value={String(summary.player.maxChain)} />
-          <Item label="妨害送信" value={String(summary.player.garbageSent)} />
-          <Item label="KPM" value={String(summary.player.kpm)} />
-          <Item label="正確率" value={`${(summary.player.accuracy * 100).toFixed(1)}%`} />
-        </div>
-        <div className="duel-col duel-col-cpu">
-          <div className="duel-col-title">CPU</div>
-          <Item label="スコア" value={summary.cpu.score.toLocaleString()} />
-          <Item label="最大連鎖" value={String(summary.cpu.maxChain)} />
-          <Item label="妨害送信" value={String(summary.cpu.garbageSent)} />
-          <Item label="KPM" value={String(summary.cpu.kpm)} />
-          <Item label="正確率" value={`${(summary.cpu.accuracy * 100).toFixed(1)}%`} />
+        <div className="fr-layout">
+          <section className="fr-main" aria-label="対戦の結果">
+            <span className="f-lab">勝敗</span>
+            <h2 className={`fr-verdict ${summary.won ? "fr-win" : "fr-lose"}`}>
+              {summary.won ? "勝ち!" : "負け…"}
+            </h2>
+            <p className="fr-delta">
+              CPU（{DIFFICULTY_LABELS[summary.difficulty]}）
+              <span className="fr-sep" aria-hidden="true">／</span>
+              対戦時間 <span className="f-num fr-inline-num">{formatTime(summary.durationMs)}</span>
+              {record && (
+                <>
+                  <span className="fr-sep" aria-hidden="true">／</span>
+                  通算 <span className="f-num fr-inline-num">{record.wins}</span>勝
+                  <span className="f-num fr-inline-num">{record.losses}</span>敗
+                </>
+              )}
+            </p>
+
+            <TitleCard label={titleLabel} />
+
+            <div className="fr-actions">
+              <button className="f-btn-primary fr-again" onClick={() => handleRetry(retryMode)} autoFocus>
+                再戦 <span className="f-key">ENTER</span>
+              </button>
+              <ShareAction
+                score={summary.player.score}
+                mode="duel"
+                build={() => buildDuelShare(summary, loadNickname())}
+              />
+              <button className="f-btn" onClick={() => handleShowAnalysis(summary.player.analysis, [])}>
+                タイピング分析
+              </button>
+              <button className="f-btn" onClick={handleBackToTitle}>
+                タイトルへ
+              </button>
+            </div>
+          </section>
+
+          <aside className="fr-side fr-vs-wrap" aria-labelledby="fr-vs-title">
+            <div className="f-band" id="fr-vs-title">あなた と CPU のくらべ</div>
+            <table className="fr-vs">
+              <thead>
+                <tr>
+                  <th scope="col"><span className="fr-sr">項目</span></th>
+                  <th scope="col">あなた</th>
+                  <th scope="col">CPU</th>
+                </tr>
+              </thead>
+              <tbody>
+                {duelRows.map((row) => (
+                  <tr key={row.label}>
+                    <th scope="row" className="f-lab">{row.label}</th>
+                    {[row.player, row.cpu].map((value, index) => {
+                      const other = index === 0 ? row.cpu : row.player;
+                      return (
+                        <td key={index} className={value > other ? "fr-vs-lead" : undefined}>
+                          <span className="f-num">{row.text(value)}</span>
+                          {row.unit && <span className="f-lab fr-unit">{row.unit}</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </aside>
         </div>
       </div>
+    </div>
+  );
+}
 
-      <button className="btn-primary" onClick={() => handleRetry(retryMode)} autoFocus>
-        再戦 <span className="btn-sub">Enter</span>
-      </button>
-      <ShareAction
-        score={summary.player.score}
-        mode="duel"
-        build={() => buildDuelShare(summary, loadNickname())}
-      />
-      <button className="btn-secondary" onClick={() => handleShowAnalysis(summary.player.analysis, [])}>
-        タイピング分析を見る
-      </button>
-      <button className="btn-secondary" onClick={handleBackToTitle}>
-        タイトルへ
-      </button>
+/** 3つの結果画面で共通の上の帯。プレイ画面の帯と同じ並び */
+function ResultHead({
+  chip,
+  title,
+  retryLabel,
+}: {
+  chip: string;
+  title: string;
+  retryLabel: string;
+}): JSX.Element {
+  return (
+    <header className="fr-head">
+      <img src="/icon-512.png" alt="TYPE BURST" width={36} height={36} className="fr-logo" />
+      <span className="fr-diff">{chip}</span>
+      <span className="fr-mode">{title}</span>
+      <span className="fr-spacer" />
+      <span className="fr-keyhint" aria-hidden="true">
+        <span>{retryLabel}</span>
+        <kbd>Enter</kbd>
+        <span>タイトルへ</span>
+        <kbd>Esc</kbd>
+      </span>
+    </header>
+  );
+}
+
+function TitleCard({ label }: { label: string }): JSX.Element {
+  return (
+    <div className="f-card fr-title-card">
+      <span className="f-lab">いまの称号</span>
+      <strong>{label}</strong>
+    </div>
+  );
+}
+
+/** 自己ベスト更新の紙吹雪。動きを減らす設定では出さない(CSS側で非表示) */
+function Celebration(): JSX.Element {
+  return (
+    <div className="result-celebration fr-celebration" aria-hidden="true">
+      <div className="result-best-flash" />
+      <div className="result-confetti">
+        {Array.from({ length: 14 }, (_, index) => <i key={index} />)}
+      </div>
     </div>
   );
 }
@@ -375,6 +447,7 @@ function DailyResultScreen({
   progress,
   record,
   retryMode,
+  motionReduced,
   history,
   onRetry,
   onBackToTitle,
@@ -384,11 +457,13 @@ function DailyResultScreen({
   progress: DailyProgress;
   record: DailyRecordResult | null;
   retryMode: GameMode;
+  motionReduced: boolean;
   history: StoredResult[];
   onRetry: (mode: GameMode) => void;
   onBackToTitle: () => void;
   onShowAnalysis: (analysis: TypingAnalysis, recentHistory: StoredResult[]) => void;
 }): JSX.Element {
+  const { ref, style } = useFitToViewport<HTMLDivElement>();
   const summary = result.summary;
   const attempts = dailyAttempts(progress, result.challengeId);
   const remaining = Math.max(0, DAILY_RANKED_ATTEMPTS - attempts);
@@ -404,82 +479,103 @@ function DailyResultScreen({
   );
   // 共有カードに順位を載せたいので、ランキング欄が取得した自分の順位を受け取る(D-091)
   const [viewer, setViewer] = useState<DailyLeaderboardResponse["viewer"]>(null);
+  const rank = rankOf(summary.score);
+  const todayBest = summary.score >= best && summary.score > 0;
 
   return (
-    <div className="screen result daily-result">
-      <h2 className="result-title">TODAY&apos;S BURST</h2>
-      <p className="daily-result-date">{result.challengeId}・全員共通2分チャレンジ</p>
+    <div className={`screen result fr fr-daily${motionReduced ? " result-motion-reduced" : ""}`}>
+      <div ref={ref} style={style} className="fr-frame">
+        <ResultHead chip="今日" title="今日のチャレンジ 終了" retryLabel="もう一度" />
 
-      <div className="result-score-wrap">
-        <div className={`rank-badge rank-${rankOf(summary.score).replace("+", "plus")}`}>
-          {rankOf(summary.score)}
+        <div className="fr-layout">
+          <section className="fr-main" aria-label="今日のチャレンジの結果">
+            <div className="fr-score-head">
+              <span className="f-lab">スコア</span>
+              {todayBest && <span className="f-chip f-chip-lime fr-best">今日のベスト更新</span>}
+              <span className="f-chip fr-rank" aria-label={`ランク ${rank}`}>
+                ランク<b className="f-num">{rank}</b>
+              </span>
+            </div>
+            <p className="f-num fr-score">{summary.score.toLocaleString()}</p>
+            <p className="fr-delta">
+              <span className="f-num fr-inline-num">{result.challengeId}</span>
+              <span className="fr-sep" aria-hidden="true">／</span>
+              全員同じ盤面の2分チャレンジ
+            </p>
+
+            <dl className="fr-stats fr-stats-3">
+              <Stat label="プレイ時間" value={formatTime(summary.survivedMs)} />
+              <Stat label="打つ速さ" value={String(summary.kpm)} unit="打/分" />
+              <Stat label="正確さ" value={(summary.accuracy * 100).toFixed(1)} unit="%" />
+              <Stat label="打ち切った言葉" value={String(summary.phraseCount)} small />
+              <Stat label="最大れんさ" value={String(summary.maxChain)} small />
+              <Stat label="TYPE BURST" value={String(summary.burstCount)} unit="回" small />
+            </dl>
+
+            <div className="fr-streak">
+              <span className="f-chip fr-streak-chip">
+                <b className="f-num">{progress.currentStreak}</b>日連続
+              </span>
+              <span>
+                {record?.freezeUsed
+                  ? "連続記録キープが自動で使われ、昨日の空白を保護しました"
+                  : record?.freezeAwarded
+                    ? "7日達成！1日休んでも連続記録を保てる権利を獲得しました"
+                    : record?.firstPlayToday
+                      ? "今日の連続記録を達成しました"
+                      : "今日の記録は達成済みです"}
+              </span>
+            </div>
+
+            <p className="fr-attempt-note">
+              {challengeRolledOver
+                ? `日付が変わりました。${currentChallengeId}のチャレンジとして再挑戦できます（残り${retryRemaining}回）`
+                : remaining > 0
+                ? `今日の記録挑戦は残り${remaining}回です`
+                : "今日の記録挑戦3回は終了。以降はランキング対象外の練習です"}
+            </p>
+
+            <div className="fr-actions">
+              <button className="f-btn-primary fr-again fr-again-wide" onClick={() => onRetry(retryMode)} autoFocus>
+                {challengeRolledOver || retryRemaining > 0 ? "もう一度挑戦" : "同じ盤面で練習"}
+                <span className="f-key">ENTER</span>
+              </button>
+              <ShareAction
+                score={summary.score}
+                mode="daily"
+                build={() =>
+                  buildDailyShare({
+                    summary,
+                    challengeId: result.challengeId,
+                    nickname: loadNickname(),
+                    streak: progress.currentStreak,
+                    viewer,
+                  })
+                }
+              />
+              <button
+                className="f-btn"
+                onClick={() => onShowAnalysis(summary.analysis, sameDifficultyHistory)}
+              >
+                タイピング分析
+              </button>
+              <button className="f-btn" onClick={onBackToTitle}>タイトルへ</button>
+            </div>
+          </section>
+
+          <aside className="fr-side">
+            <DailyRankingBox
+              challengeId={result.challengeId}
+              summary={summary}
+              ranked={result.ranked}
+              submissionId={result.submissionId}
+              startedAt={result.startedAt}
+              attemptToken={result.attemptToken}
+              onViewer={setViewer}
+            />
+          </aside>
         </div>
-        <div className="result-score">{summary.score.toLocaleString()}</div>
-        {summary.score >= best && summary.score > 0 && <div className="best-badge">TODAY BEST!</div>}
       </div>
-
-      <div className="result-grid">
-        <Item label="プレイ時間" value={formatTime(summary.survivedMs)} />
-        <Item label="KPM" value={String(summary.kpm)} />
-        <Item label="正確率" value={`${(summary.accuracy * 100).toFixed(1)}%`} />
-        <Item label="文章完成" value={String(summary.phraseCount)} />
-        <Item label="最大連鎖" value={String(summary.maxChain)} />
-        <Item label="BURST" value={String(summary.burstCount)} />
-      </div>
-
-      <div className="daily-result-streak">
-        <strong>🔥 {progress.currentStreak}日連続</strong>
-        <span>
-          {record?.freezeUsed
-            ? "連続記録キープが自動で使われ、昨日の空白を保護しました"
-            : record?.freezeAwarded
-              ? "7日達成！1日休んでも連続記録を保てる権利を獲得しました"
-              : record?.firstPlayToday
-                ? "今日の連続記録を達成しました"
-                : "今日の記録は達成済みです"}
-        </span>
-      </div>
-
-      <DailyRankingBox
-        challengeId={result.challengeId}
-        summary={summary}
-        ranked={result.ranked}
-        submissionId={result.submissionId}
-        startedAt={result.startedAt}
-        attemptToken={result.attemptToken}
-        onViewer={setViewer}
-      />
-
-      <p className="daily-attempt-note">
-        {challengeRolledOver
-          ? `日付が変わりました。${currentChallengeId}のチャレンジとして再挑戦できます（残り${retryRemaining}回）`
-          : remaining > 0
-          ? `今日の記録挑戦は残り${remaining}回です`
-          : "今日の記録挑戦3回は終了。以降はランキング対象外の練習です"}
-      </p>
-      <button className="btn-daily" onClick={() => onRetry(retryMode)} autoFocus>
-        {challengeRolledOver || retryRemaining > 0 ? "今日のチャレンジに挑戦する" : "同じステージを練習する"}
-      </button>
-      <ShareAction
-        score={summary.score}
-        mode="daily"
-        build={() =>
-          buildDailyShare({
-            summary,
-            challengeId: result.challengeId,
-            nickname: loadNickname(),
-            streak: progress.currentStreak,
-            viewer,
-          })
-        }
-      />
-      <button
-        className="btn-secondary btn-analysis"
-        onClick={() => onShowAnalysis(summary.analysis, sameDifficultyHistory)}
-      >
-        タイピング分析を見る
-      </button>
-      <button className="btn-secondary" onClick={onBackToTitle}>タイトルへ</button>
     </div>
   );
 }
@@ -611,69 +707,81 @@ function DailyRankingBox({
   };
 
   return (
-    <section className="daily-ranking-box">
-      <div className="daily-ranking-title">本日のランキング</div>
-      {ranked && !savedNickname && (
-        <>
-          <p>ニックネームを登録すると、今回の記録が本日のランキングに反映されます。</p>
-          <div className="ranking-submit-row">
-            <input
-              className="nickname-input"
-              maxLength={12}
-              value={nickname}
-              placeholder="ニックネーム"
-              onChange={(event) => setNickname(event.target.value)}
-            />
+    <section className="fr-board" aria-label="本日のランキング">
+      <div className="f-band">
+        <span>本日のランキング</span>
+        {ranking?.viewer && (
+          <span className="fr-band-sub">{ranking.viewer.total.toLocaleString()}件の登録記録</span>
+        )}
+      </div>
+      <div className="fr-board-body">
+        {ranked && !savedNickname && (
+          <>
+            <p className="fr-board-note">ニックネームを登録すると、今回の記録が本日のランキングに反映されます。</p>
+            <div className="fr-name-row">
+              <input
+                className="fr-input"
+                maxLength={12}
+                value={nickname}
+                placeholder="ニックネーム"
+                aria-label="ニックネーム"
+                onChange={(event) => setNickname(event.target.value)}
+              />
+              <button className="f-btn fr-name-submit" disabled={!nickname.trim()} onClick={submit}>
+                登録
+              </button>
+            </div>
+          </>
+        )}
+        {status === "loading" && <p className="fr-board-status">ランキングへ反映中…</p>}
+        {status === "error" && (
+          <div className="fr-board-status fr-board-error" role="alert">
+            <p>{errorMessage ?? "ランキングを取得できませんでした。記録は端末に保存されています。"}</p>
             <button
-              className="btn-ranking-submit"
-              disabled={!nickname.trim()}
-              onClick={submit}
+              type="button"
+              className="f-btn"
+              onClick={() => {
+                setStatus("loading");
+                setErrorMessage(null);
+                pendingRankingActionRef.current = "retry";
+                setRetryNonce((value) => value + 1);
+              }}
             >
-              登録
+              もう一度読み込む
             </button>
           </div>
-        </>
-      )}
-      {status === "loading" && <p className="ranking-status">ランキングへ反映中…</p>}
-      {status === "error" && (
-        <div className="ranking-status ranking-error" role="alert">
-          <p>{errorMessage ?? "ランキングを取得できませんでした。記録は端末に保存されています。"}</p>
-          <button
-            type="button"
-            className="btn-ranking-submit"
-            onClick={() => {
-              setStatus("loading");
-              setErrorMessage(null);
-              pendingRankingActionRef.current = "retry";
-              setRetryNonce((value) => value + 1);
-            }}
-          >
-            もう一度読み込む
-          </button>
-        </div>
-      )}
-      {ranking?.viewer && (
-        <div className="daily-viewer-rank">
-          <strong>{ranking.viewer.rank}位</strong>
-          <span>
-            ／{ranking.viewer.total.toLocaleString()}件の登録記録・上位{ranking.viewer.percentile.toFixed(1)}%
-          </span>
-          {ranking.viewer.scoreToNext !== null && (
-            <small>ひとつ上まであと{ranking.viewer.scoreToNext.toLocaleString()}点</small>
-          )}
-        </div>
-      )}
-      {ranking && ranking.entries.length > 0 && (
-        <ol className="daily-ranking-mini">
-          {ranking.entries.slice(0, 5).map((entry) => (
-            <li key={`${entry.rank}-${entry.nickname}`}>
-              <span>{entry.rank}位 {entry.nickname}</span>
-              <strong>{entry.score.toLocaleString()}</strong>
-            </li>
-          ))}
-        </ol>
-      )}
-      {!ranked && <p className="ranking-status">今回の練習スコアはランキング対象外です。</p>}
+        )}
+        {ranking?.viewer && (
+          <div className="fr-viewer">
+            <span className="f-chip f-chip-lime fr-row-rank">
+              <span className="f-num">{ranking.viewer.rank}</span>位
+            </span>
+            <span className="fr-viewer-text">
+              <strong>あなた</strong>
+              <span>
+                上位<span className="f-num">{ranking.viewer.percentile.toFixed(1)}</span>%
+                {ranking.viewer.scoreToNext !== null && (
+                  <>・ひとつ上まで あと<span className="f-num">{ranking.viewer.scoreToNext.toLocaleString()}</span>点</>
+                )}
+              </span>
+            </span>
+          </div>
+        )}
+        {ranking && ranking.entries.length > 0 && (
+          <ol className="fr-rows">
+            {ranking.entries.slice(0, 5).map((entry) => (
+              <li key={`${entry.rank}-${entry.nickname}`}>
+                <span className={`f-chip ${entry.rank === 1 ? "f-chip-lime" : "f-chip-cobalt"} fr-row-rank`}>
+                  <span className="f-num">{entry.rank}</span>位
+                </span>
+                <span className="fr-row-name">{entry.nickname}</span>
+                <span className="f-num fr-row-score">{entry.score.toLocaleString()}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {!ranked && <p className="fr-board-status">今回の練習スコアはランキング対象外です。</p>}
+      </div>
     </section>
   );
 }
@@ -781,7 +889,11 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
   }, []);
 
   if (summary.score <= 0) {
-    return <p className="ranking-submit-unavailable">スコアを獲得するとランキングに登録できます。</p>;
+    return (
+      <RankingBoard>
+        <p className="fr-board-note">スコアを獲得するとランキングに登録できます。</p>
+      </RankingBoard>
+    );
   }
   if (skipped) return null;
 
@@ -796,20 +908,21 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
   if (savedNickname) {
     if (editing) {
       return (
-        <div className="ranking-submit-box">
-          <div className="ranking-submit-label">ニックネームを変更(次回以降の登録に反映されます)</div>
-          <div className="ranking-submit-row">
+        <RankingBoard>
+          <p className="fr-board-note">ニックネームを変更（次回以降の登録に反映されます）</p>
+          <div className="fr-name-row">
             <input
-              className="nickname-input"
+              className="fr-input"
               type="text"
               placeholder="ニックネーム"
+              aria-label="ニックネーム"
               maxLength={12}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
               autoFocus
             />
             <button
-              className="btn-ranking-submit"
+              className="f-btn fr-name-submit"
               onClick={handleRename}
               disabled={nickname.trim().length === 0}
             >
@@ -817,7 +930,7 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
             </button>
           </div>
           <button
-            className="btn-ranking-skip"
+            className="fr-text-btn"
             onClick={() => {
               setNickname(savedNickname);
               setEditing(false);
@@ -825,27 +938,25 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
           >
             キャンセル
           </button>
-        </div>
+        </RankingBoard>
       );
     }
     return (
-      <div className="ranking-submit-box">
-        {status === "submitting" && (
-          <span className="ranking-submit-status">ランキングに送信中…</span>
-        )}
+      <RankingBoard>
+        {status === "submitting" && <p className="fr-board-status">ランキングに送信中…</p>}
         {status === "done" && (
-          <span className="ranking-submit-status">
+          <p className="fr-board-status fr-board-done">
             {rankingUpdated === false
-              ? `🏆 ${savedNickname}の自己ベストは維持されています`
-              : `🏆 ${savedNickname}の自己ベストをランキングへ反映しました`}
-          </span>
+              ? `${savedNickname}の自己ベストは維持されています`
+              : `${savedNickname}の自己ベストをランキングへ反映しました`}
+          </p>
         )}
         {status === "error" && (
-          <span className="ranking-submit-status error" role="alert">
-            <span>ランキングへの送信に失敗しました(スコアは手元に保存済みです)</span>
+          <div className="fr-board-status fr-board-error" role="alert">
+            <p>ランキングへの送信に失敗しました（スコアは手元に保存済みです）</p>
             <button
               type="button"
-              className="btn-ranking-submit"
+              className="f-btn"
               onClick={() => {
                 trackBehaviorEvent("ranking_action", {
                   surface: "world",
@@ -858,12 +969,12 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
             >
               もう一度送信
             </button>
-          </span>
+          </div>
         )}
-        <button className="btn-nickname-edit" onClick={() => setEditing(true)}>
+        <button className="fr-text-btn" onClick={() => setEditing(true)}>
           ニックネームを変更
         </button>
-      </div>
+      </RankingBoard>
     );
   }
 
@@ -903,20 +1014,21 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
   };
 
   return (
-    <div className="ranking-submit-box">
-      <div className="ranking-submit-label">ニックネームで世界ランキングに登録（任意）</div>
-      <div className="ranking-submit-row">
+    <RankingBoard>
+      <p className="fr-board-note">ニックネームを入れると、今回の記録をランキングに登録できます（任意）。</p>
+      <div className="fr-name-row">
         <input
-          className="nickname-input"
+          className="fr-input"
           type="text"
           placeholder="ニックネーム"
+          aria-label="ニックネーム"
           maxLength={12}
           value={nickname}
           onChange={(e) => setNickname(e.target.value)}
           disabled={status === "submitting"}
         />
         <button
-          className="btn-ranking-submit"
+          className="f-btn fr-name-submit"
           onClick={handleSubmit}
           disabled={status === "submitting" || nickname.trim().length === 0}
         >
@@ -924,10 +1036,10 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
         </button>
       </div>
       {status === "error" && (
-        <span className="ranking-submit-status error">送信に失敗しました。もう一度お試しください</span>
+        <p className="fr-board-status fr-board-error" role="alert">送信に失敗しました。もう一度お試しください</p>
       )}
       <button
-        className="btn-ranking-skip"
+        className="fr-text-btn"
         onClick={() => {
           trackBehaviorEvent("ranking_action", {
             surface: "world",
@@ -940,7 +1052,20 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
       >
         今回はスキップ
       </button>
-    </div>
+    </RankingBoard>
+  );
+}
+
+/** 世界ランキング欄の枠。帯の見出しはプレイ画面・トップのランキングと同じ墨の帯 */
+function RankingBoard({ children }: { children: ReactNode }): JSX.Element {
+  return (
+    <section className="fr-board" aria-label="ランキング登録">
+      <div className="f-band">
+        <span>ランキング</span>
+        <span className="fr-band-sub">登録は任意・ニックネームだけ</span>
+      </div>
+      <div className="fr-board-body">{children}</div>
+    </section>
   );
 }
 
@@ -964,7 +1089,7 @@ function ShareAction({
   return (
     <>
       <button
-        className="btn-share"
+        className="f-btn fr-share"
         onClick={() => {
           trackFunnelEvent("Share Action", { action: "open", mode });
           trackBehaviorEvent("result_action", { mode, action: "share" });
@@ -972,19 +1097,31 @@ function ShareAction({
           setContent(build());
         }}
       >
-        <span className="btn-share-glyph" aria-hidden="true">💥</span>
-        結果を共有する
+        結果を共有
       </button>
       {content && <ShareSheet content={content} mode={mode} onClose={() => setContent(null)} />}
     </>
   );
 }
 
-function Item({ label, value }: { label: string; value: string }): JSX.Element {
+function Stat({
+  label,
+  value,
+  unit,
+  small = false,
+}: {
+  label: string;
+  value: string;
+  unit?: string;
+  small?: boolean;
+}): JSX.Element {
   return (
-    <div className="result-item">
-      <div className="result-label">{label}</div>
-      <div className="result-value">{value}</div>
+    <div className={`fr-stat${small ? " fr-stat-small" : ""}`}>
+      <dt className="f-lab">{label}</dt>
+      <dd>
+        <span className="f-num fr-stat-num">{value}</span>
+        {unit && <span className="f-lab fr-unit">{unit}</span>}
+      </dd>
     </div>
   );
 }
@@ -1042,42 +1179,42 @@ function survivalRunHighlight(summary: SurvivalSummary): SurvivalRunHighlight {
   if (clutchCount > 0) {
     return {
       tone: "clutch",
-      title: "CLUTCH CLEAR",
-      detail: `${clutchCount}回、危険状態から連鎖で脱出しました`,
+      title: "ギリギリ脱出",
+      detail: `${clutchCount}回、危険な状態かられんさで抜け出しました`,
     };
   }
   if (summary.maxBurstTier === "max") {
     return {
       tone: "burst",
-      title: "MAX BURST",
-      detail: "ゲージを限界まで溜め、MAXティアに到達しました",
+      title: "TYPE BURST 5段",
+      detail: "ゲージを150までため、下の5段をまとめて消せる段階に届きました",
     };
   }
   if (summary.maxBurstTier === "power") {
     return {
       tone: "burst",
-      title: "POWER BURST",
-      detail: "ゲージをPOWERティアまで溜めました",
+      title: "TYPE BURST 4段",
+      detail: "ゲージを125までため、下の4段をまとめて消せる段階に届きました",
     };
   }
   if (summary.maxChain >= 5) {
     return {
       tone: "chain",
-      title: `${summary.maxChain} CHAIN`,
-      detail: "盤面のつながりを読み切り、大連鎖を決めました",
+      title: `${summary.maxChain}れんさ`,
+      detail: "盤面のつながりを読み切り、大きなれんさを決めました",
     };
   }
   if (summary.perfectPhraseCount >= 5) {
     return {
       tone: "perfect",
-      title: "PERFECT RUN",
-      detail: `${summary.perfectPhraseCount}回のPERFECTで正確に打ち抜きました`,
+      title: "ノーミス連発",
+      detail: `${summary.perfectPhraseCount}回、ノーミスで言葉を打ち切りました`,
     };
   }
   return {
     tone: "steady",
-    title: "RUN COMPLETE",
-    detail: "次は連鎖候補をひとつ多くつないでみよう",
+    title: "完走",
+    detail: "次はれんさの候補をひとつ多くつないでみよう",
   };
 }
 
@@ -1086,27 +1223,26 @@ function FocusResultCard({ progress }: { progress: FocusProgress }): JSX.Element
   const challenge = focusChallenge(progress, true);
   return (
     <section
-      className={`result-focus${progress.achieved ? " result-focus-achieved" : ""}`}
-      aria-label="今回の目標"
+      className={`f-card fr-focus${progress.achieved ? " fr-focus-achieved" : ""}`}
+      aria-label="今回のめあて"
       data-medal={challenge.level}
     >
-      <div className="result-focus-head">
-        <div>
-          <span className="result-focus-kicker">CHALLENGE / この一戦の勲章</span>
-          <strong>{goal.label}チャレンジ</strong>
-        </div>
-        <span className="result-focus-status">
+      <div className="fr-card-head">
+        <span className="f-lab">今回のめあて（{goal.label}）</span>
+        <span className={`f-chip ${challenge.level >= 3 ? "f-chip-lime" : challenge.level > 0 ? "f-chip-cobalt" : ""}`}>
           {challenge.medal}
         </span>
       </div>
-      <div className="challenge-medals" aria-label={`${challenge.level}段階達成`}>
-        {["BRONZE", "SILVER", "GOLD"].map((medal, index) => (
+      <strong className="fr-card-title">{goal.title}</strong>
+      <div className="fr-medals" aria-label={`${challenge.level}段階達成`}>
+        {["ブロンズ", "シルバー", "ゴールド"].map((medal, index) => (
           <span key={medal} className={challenge.level > index ? "is-earned" : ""}>
-            <b aria-hidden="true">◆</b>{medal}{challenge.level > index ? " ✓" : ""}
+            {medal}
+            {challenge.level > index ? " ✓" : ""}
           </span>
         ))}
       </div>
-      <div className="result-focus-progress" aria-label={`進捗 ${challenge.text}`}>
+      <div className="fr-track" aria-label={`進捗 ${challenge.text}`}>
         <span aria-hidden="true">
           <span style={{ width: `${Math.round(challenge.ratio * 100)}%` }} />
         </span>
@@ -1119,28 +1255,19 @@ function FocusResultCard({ progress }: { progress: FocusProgress }): JSX.Element
 function NextMatchGoalCard({ summary }: { summary: NextMatchGoal }): JSX.Element {
   const previous = summary.previous;
   return (
-    <section className="result-goal" aria-labelledby="result-goal-title">
-      <div className="result-goal-head">
-        <div>
-          <span className="result-goal-kicker">NEXT MATCH GOAL</span>
-          <h2 id="result-goal-title">次の一戦の目標</h2>
-        </div>
-        <span className="result-goal-difficulty">
-          サバイバル・{SURVIVAL_DIFFICULTY_LABELS[summary.difficulty]}
-        </span>
+    <section className="f-card fr-next" aria-labelledby="result-goal-title">
+      <div className="fr-card-head">
+        <h2 id="result-goal-title" className="f-lab">次の一戦のめあて</h2>
+        <span className="f-lab">サバイバル・{SURVIVAL_DIFFICULTY_LABELS[summary.difficulty]}</span>
       </div>
-
-      <p className="result-goal-target">
-        次の一戦は<strong>{summary.goal.targetText}</strong>を目指す
-      </p>
-      <p className="result-goal-reason">理由：{summary.goal.reason}</p>
-
+      <p className="fr-card-title">{summary.goal.targetText}</p>
+      <p className="fr-next-reason">{summary.goal.reason}</p>
       {previous && (
-        <p className="result-goal-previous">
-          前回の目標「{previous.goal.targetText}」：
-          <strong>
-            {previous.achieved ? "✓ 達成" : "○ 未達成"}
-          </strong>
+        <p className="fr-next-prev">
+          前回のめあて「{previous.goal.targetText}」
+          <span className={`f-chip ${previous.achieved ? "f-chip-lime" : ""}`}>
+            {previous.achieved ? "達成" : "未達成"}
+          </span>
         </p>
       )}
     </section>

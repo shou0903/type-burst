@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
@@ -24,6 +25,8 @@ import { trackBehaviorEvent } from "../behaviorTelemetry";
  *   人は共有ボタンを押さない。アップロードの完了は待たせない。
  * - リンク生成に失敗しても、画像の保存とサイトURLの共有は必ずできる。
  *   共有導線が丸ごと死ぬ状態を作らない。
+ * - 結果画面は画面幅に合わせて transform で縮むため、その中に置くと position:fixed が
+ *   縮んだ枠に閉じ込められる。body 直下へ描き、見た目は新デザイン(D-120)の fsh-* で付ける。
  */
 
 interface Props {
@@ -147,10 +150,10 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
     window.setTimeout(() => setSaved(false), 2200);
   };
 
-  return (
-    <div className="sh-overlay" role="presentation" onMouseDown={onClose}>
+  return createPortal(
+    <div className="sh-overlay fsh-overlay" role="presentation" onMouseDown={onClose}>
       <div
-        className="sh-sheet"
+        className="sh-sheet fsh-sheet"
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -158,17 +161,15 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
         tabIndex={-1}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <header className="sh-head">
-          <div>
-            <p className="sh-eyebrow">SHARE YOUR RESULT</p>
-            <h2 className="sh-title" id="sh-title">この記録を共有する</h2>
-          </div>
-          <button className="sh-close" ref={closeRef} onClick={onClose} aria-label="共有を閉じる">
-            ✕
+        <header className="sh-head fsh-head">
+          <h2 className="sh-title fsh-title" id="sh-title">結果を共有</h2>
+          <span className="fsh-head-note">画像の保存とリンクの共有ができます</span>
+          <button className="sh-close fsh-close" ref={closeRef} onClick={onClose} aria-label="共有を閉じる">
+            閉じる
           </button>
         </header>
 
-        <div className="sh-preview">
+        <div className="sh-preview fsh-preview">
           <canvas
             ref={canvasRef}
             width={SHARE_CARD_WIDTH}
@@ -177,17 +178,17 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
             aria-label="共有カードのプレビュー"
             role="img"
           />
-          <div className={`sh-preview-state${preparing ? " is-visible" : ""}`} aria-hidden={!preparing}>
-            <span className="sh-spinner" />
+          <div className={`sh-preview-state fsh-preview-state${preparing ? " is-visible" : ""}`} aria-hidden={!preparing}>
+            <span className="sh-spinner fsh-spinner" />
             リンクを準備中…
           </div>
         </div>
 
-        <pre className="sh-text" aria-label="投稿される文面">{content.text}</pre>
+        <pre className="sh-text fsh-text" aria-label="投稿される文面">{content.text}</pre>
 
-        <div className="sh-actions">
+        <div className="sh-actions fsh-actions">
           <a
-            className={`sh-btn sh-btn-x${preparing ? " is-disabled" : ""}`}
+            className={`sh-btn sh-btn-x fsh-btn fsh-btn-x${preparing ? " is-disabled" : ""}`}
             href={xIntentUrl(content.text, shareUrl)}
             target="_blank"
             rel="noopener noreferrer"
@@ -201,11 +202,10 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
               trackBehaviorEvent("share_action", { mode, action: "x", status: "started" });
             }}
           >
-            <span className="sh-btn-glyph" aria-hidden="true">𝕏</span>
-            Xに投稿する
+            Xに投稿
           </a>
           <a
-            className={`sh-btn sh-btn-line${preparing ? " is-disabled" : ""}`}
+            className={`sh-btn sh-btn-line fsh-btn fsh-btn-line${preparing ? " is-disabled" : ""}`}
             href={lineShareUrl(content.text, shareUrl)}
             target="_blank"
             rel="noopener noreferrer"
@@ -222,29 +222,30 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
           </a>
         </div>
 
-        <div className="sh-subactions">
-          <button className="sh-sub" onClick={handleSave}>
+        <div className="sh-subactions fsh-subactions">
+          <button className="sh-sub fsh-sub" onClick={handleSave}>
             {saved ? "保存しました" : "画像を保存"}
           </button>
-          <button className="sh-sub" onClick={handleCopyLink} disabled={preparing}>
+          <button className="sh-sub fsh-sub" onClick={handleCopyLink} disabled={preparing}>
             {copied === "link" ? "コピーしました" : "リンクをコピー"}
           </button>
-          <button className="sh-sub" onClick={handleCopyText} disabled={preparing}>
+          <button className="sh-sub fsh-sub" onClick={handleCopyText} disabled={preparing}>
             {copied === "text" ? "コピーしました" : "文面ごとコピー"}
           </button>
         </div>
 
         {linkState.status === "failed" && (
-          <p className="sh-note sh-note-warn">
+          <p className="sh-note sh-note-warn fsh-note fsh-note-warn">
             記録カード付きリンクを作成できませんでした。ゲームへのリンクと画像は共有できます。
           </p>
         )}
         {linkState.status === "ready" && (
-          <p className="sh-note">
+          <p className="sh-note fsh-note">
             リンクを開いた人には、このカードがそのまま表示されます。
           </p>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

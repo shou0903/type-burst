@@ -279,6 +279,111 @@ body.stage-light {
   background: var(--gf-lime);
 }
 
+/* 左: 盤面にある特殊ブロックの説明(D-119)。見本は盤面のブロックと同じ見た目 */
+
+.gf .gf-specials {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px 20px 16px;
+  background: #fff;
+}
+
+.gf .gf-specials ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gf .gf-specials li {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.gf .gf-sb {
+  position: relative;
+  width: 46px;
+  height: 34px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.22);
+  overflow: hidden;
+}
+
+.gf .gf-sb::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 12px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+
+.gf .gf-sb-bomb {
+  background:
+    repeating-linear-gradient(-45deg, var(--gf-amber) 0 5px, var(--gf-ink) 5px 10px) bottom / 100% 7px no-repeat,
+    #16181f;
+}
+
+.gf .gf-sb-bomb::before {
+  background: var(--gf-amber);
+}
+
+.gf .gf-sb-prism {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #d8341c, #1e4bf0, #08875c, #f5c21a) border-box;
+  border: 4px solid transparent;
+}
+
+.gf .gf-sb-prism::before {
+  left: -4px;
+  top: -4px;
+  background: var(--gf-ink);
+}
+
+.gf .gf-sb-garbage {
+  background:
+    repeating-linear-gradient(-45deg, rgba(11, 13, 18, 0.13) 0 4px, transparent 4px 10px),
+    #c5cad3;
+}
+
+.gf .gf-sb-garbage::before {
+  background: #8a91a0;
+}
+
+.gf .gf-sb-text {
+  display: grid;
+  gap: 1px;
+  font-size: calc(13px * var(--font-scale));
+  line-height: 1.45;
+  color: var(--gf-text);
+}
+
+.gf .gf-sb-text b {
+  font-size: calc(15px * var(--font-scale));
+  font-weight: 900;
+  color: var(--gf-ink);
+}
+
+.gf .gf-sb-color {
+  display: inline-block;
+  margin: 0 3px;
+  padding: 0 6px;
+  font-weight: 900;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.3);
+}
+
+.gf .gf-attr-fire { background: #d8341c; }
+.gf .gf-attr-water { background: #1e4bf0; }
+.gf .gf-attr-wind { background: #08875c; }
+.gf .gf-attr-light { background: #f5c21a; color: var(--gf-ink); }
+
 /* 中央: 盤面 */
 
 .gf .gf-board {

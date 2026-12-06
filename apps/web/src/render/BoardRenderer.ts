@@ -1,3 +1,4 @@
+import { ATTRIBUTES } from "@type-burst/game-core";
 import type {
   Attribute,
   BlockView,
@@ -88,6 +89,20 @@ export const HERO_RENDERER_OPTIONS: RendererOptions = {
   demoCue: true,
 };
 
+/**
+ * PC版ホーム画面の中央「実際のゲーム画面」用(D-120)。ヒーローより大きく、
+ * 文字が実際のプレイに近い大きさで読める。
+ */
+export const FEED_RENDERER_OPTIONS: RendererOptions = {
+  cellW: 82,
+  cellH: 60,
+  pad: 12,
+  drawText: true,
+  overlays: false,
+  popupBounds: true,
+  demoCue: true,
+};
+
 export function canvasSize(opts: RendererOptions): { w: number; h: number } {
   return {
     w: BOARD_COLS * opts.cellW + opts.pad * 2,
@@ -146,10 +161,35 @@ const ATTRIBUTE_STYLES: Record<Attribute, AttributeStyle> = {
   light: { fill: "#F5C21A", bright: "#FFE27A", dark: "#C08E06", text: UI.ink, shape: "star" },
 };
 
-const GARBAGE_STYLE: BlockStyle = { fill: "#4A5165", bright: "#B4BCD0", dark: "#2E3342", text: UI.white };
-const BOMB_STYLE: BlockStyle = { fill: "#16181F", bright: "#FF8A2A", dark: "#0B0D12", text: UI.white };
-const PRISM_STYLE: BlockStyle = { fill: "#2A2550", bright: "#CBB8FF", dark: "#1A1736", text: UI.white };
+/*
+ * 特殊ブロック(D-119)。4色のブロックとも、お互いとも、明るさと模様で見分けられるようにする。
+ * ボム=黒地+下端の黄と黒の警告しま / プリズム=白地+4色の枠 / じゃま=明るい灰色+斜線
+ */
+const GARBAGE_STYLE: BlockStyle = { fill: "#C5CAD3", bright: "#E4E7EC", dark: "#8A91A0", text: UI.ink };
+const BOMB_STYLE: BlockStyle = { fill: "#16181F", bright: "#FFB020", dark: "#0B0D12", text: UI.white };
+const PRISM_STYLE: BlockStyle = { fill: "#FFFFFF", bright: "#FFFFFF", dark: "#E1E4EA", text: UI.ink };
 const PRISM_COLORS = ["#D8341C", "#1E4BF0", "#08875C", "#F5C21A"];
+
+/**
+ * プリズムが消す色。game-core と同じく、盤面でいちばん多い属性(同数なら ATTRIBUTES の順で先)。
+ * 見た目の予告だけに使い、消去の判定には使わない。
+ */
+export function prismTargetOf(blocks: readonly BlockView[]): Attribute | null {
+  const counts = new Map<Attribute, number>();
+  for (const block of blocks) {
+    if (block.attribute !== null) counts.set(block.attribute, (counts.get(block.attribute) ?? 0) + 1);
+  }
+  let best: Attribute | null = null;
+  let bestCount = 0;
+  for (const attr of ATTRIBUTES) {
+    const count = counts.get(attr) ?? 0;
+    if (count > bestCount) {
+      best = attr;
+      bestCount = count;
+    }
+  }
+  return best;
+}
 
 /**
  * 演出用の粒子(D-116)。
@@ -286,6 +326,8 @@ export class BoardRenderer {
   private flashAlpha = 0;
   private flashColor = "#ffffff";
   private pulseMs = 0;
+  /** 盤面にプリズムがあるとき、それが消す色(毎フレーム計算) */
+  private prismTarget: Attribute | null = null;
   private firstDraw = true;
   private textCache = new Map<string, TextLayout>();
   private rubyCache = new Map<string, { text: string; size: number } | null>();
@@ -490,7 +532,7 @@ export class BoardRenderer {
         break;
       case "garbageLanded":
         if (this.opts.drawText) {
-          this.chip(`妨害 +${event.count}`, this.h * 0.14, UI.red, UI.white, 800);
+          this.chip(`じゃま +${event.count}`, this.h * 0.14, UI.red, UI.white, 800);
         }
         break;
       case "garbageCancelled":
@@ -590,7 +632,7 @@ export class BoardRenderer {
     else if (attribute) {
       colors = [ATTRIBUTE_STYLES[attribute].fill, ATTRIBUTE_STYLES[attribute].dark, ATTRIBUTE_STYLES[attribute].fill];
       core = ATTRIBUTE_STYLES[attribute].fill;
-    } else colors = [GARBAGE_STYLE.fill, GARBAGE_STYLE.dark];
+    } else colors = [GARBAGE_STYLE.dark, "#5B616E"];
     const pick = (): string => colors[Math.floor(Math.random() * colors.length)]!;
 
     const scale = this.opts.drawText ? 1 : 0.45;
@@ -917,7 +959,7 @@ export class BoardRenderer {
     const small = !this.opts.drawText;
     const blink = this.reducedMotion ? 1 : 0.7 + 0.3 * Math.sin(this.pulseMs / 110);
     const size = small ? 10 : 15;
-    const label = `▼ 妨害 ${snapshot.incomingGarbage}`;
+    const label = `▼ じゃま ${snapshot.incomingGarbage}`;
     ctx.save();
     ctx.globalAlpha = blink;
     ctx.font = `900 ${size}px ${JP_FONT}`;
@@ -952,9 +994,58 @@ export class BoardRenderer {
     this.flashAlpha *= Math.exp(-dtMs / 110);
   }
 
+  /**
+   * ボム・プリズムを狙っている間だけ、消える範囲を盤面に示す(D-119)。
+   * ボム=まわり9マスを黄色の点線で囲む / プリズム=消える色のブロックすべてに点線の枠。
+   */
+  private drawSpecialPreview(snapshot: PlayerSnapshot): void {
+    if (!this.opts.drawText) return;
+    const locked = snapshot.blocks.find((b) => b.state === "locked");
+    if (!locked || (locked.kind !== "bomb" && locked.kind !== "prism")) return;
+    const ctx = this.ctx;
+    const { cellW, cellH } = this.opts;
+    ctx.save();
+    ctx.lineDashOffset = this.reducedMotion ? 0 : -this.pulseMs / 40;
+    if (locked.kind === "bomb") {
+      const c0 = Math.max(0, locked.col - 1);
+      const c1 = Math.min(BOARD_COLS - 1, locked.col + 1);
+      const r0 = Math.max(0, locked.row - 1);
+      const r1 = Math.min(BOARD_ROWS - 1, locked.row + 1);
+      const x = this.cellX(c0) + 1;
+      const y = this.cellY(r1) + 1;
+      const w = (c1 - c0 + 1) * cellW - 2;
+      const h = (r1 - r0 + 1) * cellH - 2;
+      ctx.fillStyle = "rgba(255,176,32,0.16)";
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = UI.ink;
+      ctx.lineWidth = 6;
+      ctx.setLineDash([14, 8]);
+      ctx.strokeRect(x, y, w, h);
+      ctx.strokeStyle = UI.amber;
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(x, y, w, h);
+    } else if (this.prismTarget) {
+      for (const block of snapshot.blocks) {
+        if (block.attribute !== this.prismTarget || block.state === "clearing") continue;
+        const x = this.cellX(block.col) + 1;
+        const y = this.cellY(block.row) + 1;
+        ctx.setLineDash([]);
+        ctx.strokeStyle = UI.white;
+        ctx.lineWidth = 5;
+        ctx.strokeRect(x, y, cellW - 2, cellH - 2);
+        ctx.setLineDash([9, 6]);
+        ctx.strokeStyle = UI.ink;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, y, cellW - 2, cellH - 2);
+      }
+    }
+    ctx.restore();
+  }
+
   private drawBlocks(snapshot: PlayerSnapshot, dtMs: number): void {
     const alive = new Set<number>();
     const smoothing = 1 - Math.exp(-dtMs / 55);
+    this.prismTarget = snapshot.blocks.some((b) => b.kind === "prism") ? prismTargetOf(snapshot.blocks) : null;
 
     for (const block of snapshot.blocks) {
       alive.add(block.id);
@@ -987,6 +1078,7 @@ export class BoardRenderer {
       }
       this.drawBlockWithFx(block, pos.x, pos.y, dtMs);
     }
+    this.drawSpecialPreview(snapshot);
 
     for (const id of this.displayPos.keys()) {
       if (!alive.has(id)) this.displayPos.delete(id);
@@ -1149,26 +1241,15 @@ export class BoardRenderer {
 
     // 本体(平らな塗り)
     roundRect(ctx, bx, by, w, h, radius);
-    if (block.kind === "prism") {
-      const gradient = ctx.createLinearGradient(bx, by, bx + w, by + h);
-      PRISM_COLORS.forEach((c, i) => gradient.addColorStop(i / (PRISM_COLORS.length - 1), c));
-      ctx.fillStyle = gradient;
-    } else {
-      ctx.fillStyle = style.fill;
-    }
+    ctx.fillStyle = style.fill;
     ctx.fill();
 
     ctx.save();
     roundRect(ctx, bx, by, w, h, radius);
     ctx.clip();
-    if (block.kind === "prism") {
-      // 文字を読みやすくする内側の暗幕
-      ctx.fillStyle = "rgba(15,19,31,0.72)";
-      ctx.fillRect(bx + 3, by + 3, w - 6, h - 6 - base);
-    }
     if (block.kind === "garbage") {
-      // 妨害ブロックは斜線で「ふさがれている」ことを示す
-      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      // じゃまブロックは色のない灰色に斜線で「ふさがれている」ことを示す
+      ctx.strokeStyle = "rgba(11,13,18,0.13)";
       ctx.lineWidth = small ? 2 : 4;
       const step = small ? 6 : 12;
       ctx.beginPath();
@@ -1178,11 +1259,38 @@ export class BoardRenderer {
       }
       ctx.stroke();
     }
-    // 上端の光と下端の厚み
-    ctx.fillStyle = block.attribute === "light" ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.2)";
-    ctx.fillRect(bx, by, w, small ? 1 : 1.5);
-    ctx.fillStyle = style.dark;
-    ctx.fillRect(bx, by + h - base, w, base);
+    if (block.kind === "bomb") {
+      // ボムは下端に黄と黒の警告しま
+      const band = small ? 4 : 9;
+      ctx.fillStyle = UI.amber;
+      ctx.fillRect(bx, by + h - band, w, band);
+      ctx.fillStyle = UI.ink;
+      const step = small ? 6 : 12;
+      for (let sx = bx - band; sx < bx + w; sx += step) {
+        ctx.beginPath();
+        ctx.moveTo(sx, by + h);
+        ctx.lineTo(sx + step / 2, by + h);
+        ctx.lineTo(sx + step / 2 + band, by + h - band);
+        ctx.lineTo(sx + band, by + h - band);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (block.kind === "prism") {
+      // プリズムは白地に4色の枠
+      const lw = small ? 2.5 : 5;
+      const gradient = ctx.createLinearGradient(bx, by, bx + w, by + h);
+      PRISM_COLORS.forEach((c, i) => gradient.addColorStop(i / (PRISM_COLORS.length - 1), c));
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = lw;
+      roundRect(ctx, bx + lw / 2, by + lw / 2, w - lw, h - lw, radius);
+      ctx.stroke();
+    } else {
+      // 上端の光と下端の厚み
+      ctx.fillStyle = block.attribute === "light" ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.2)";
+      ctx.fillRect(bx, by, w, small ? 1 : 1.5);
+      ctx.fillStyle = style.dark;
+      ctx.fillRect(bx, by + h - base, w, base);
+    }
     ctx.restore();
     // 白地の上で黄色いブロックの輪郭が溶けないよう、すべてのブロックに薄い墨の縁を付ける
     ctx.strokeStyle = "rgba(11,13,18,0.22)";
@@ -1193,18 +1301,38 @@ export class BoardRenderer {
     // 属性の札(左上の斜めの板)と形
     if (small) {
       ctx.globalAlpha = 0.85;
-      this.drawIcon(block, bx + 5, by + 5, 2.6, UI.white);
+      this.drawIcon(block, bx + 5, by + 5, 2.6, style.text === UI.ink ? UI.ink : UI.white);
       ctx.globalAlpha = 1;
     } else {
       ctx.save();
       roundRect(ctx, bx, by, w, h, radius);
       ctx.clip();
       const k = Math.min(1, this.opts.cellW / 110);
-      slantRect(ctx, bx, by, 27 * k, 16 * k, 6 * k, "right");
-      ctx.fillStyle = style.dark;
+      // 特殊ブロックの札は少し大きくして、属性の札と区別する
+      const special = block.kind === "bomb" || block.kind === "prism";
+      const tabW = (special ? 32 : 27) * k;
+      const tabH = (special ? 19 : 16) * k;
+      slantRect(ctx, bx, by, tabW, tabH, 6 * k, "right");
+      ctx.fillStyle = block.kind === "bomb" ? UI.amber : block.kind === "prism" ? UI.ink : style.dark;
       ctx.fill();
+      // プリズムは右上に「消える色」の札を出す
+      if (block.kind === "prism" && this.prismTarget) {
+        const target = ATTRIBUTE_STYLES[this.prismTarget];
+        const sw = 30 * k;
+        slantRect(ctx, bx + w - sw, by, sw, tabH, 6 * k, "left");
+        ctx.fillStyle = target.fill;
+        ctx.fill();
+        ctx.strokeStyle = UI.ink;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
       ctx.restore();
-      this.drawIcon(block, bx + 10.5 * k, by + 8 * k, 4.6 * k, block.attribute === "light" ? UI.ink : UI.white);
+      const iconColor = block.kind === "bomb" ? UI.ink : style.text === UI.ink && block.kind !== "prism" ? UI.ink : UI.white;
+      this.drawIcon(block, bx + (special ? 12.5 : 10.5) * k, by + (special ? 9.5 : 8) * k, (special ? 5.4 : 4.6) * k, iconColor);
+      if (block.kind === "prism" && this.prismTarget) {
+        const target = ATTRIBUTE_STYLES[this.prismTarget];
+        this.drawShape(target.shape, bx + w - 13 * k, by + 9.5 * k, 4.6 * k, target.text);
+      }
     }
 
     // 状態ごとの縁取り
@@ -1317,29 +1445,29 @@ export class BoardRenderer {
     ctx.save();
     if (block.kind === "garbage") {
       // 錠前
-      ctx.strokeStyle = GARBAGE_STYLE.bright;
+      ctx.strokeStyle = color;
       ctx.lineWidth = r * 0.4;
       ctx.beginPath();
       ctx.arc(x, y - r * 0.35, r * 0.65, Math.PI, 0);
       ctx.stroke();
-      ctx.fillStyle = GARBAGE_STYLE.bright;
+      ctx.fillStyle = color;
       ctx.fillRect(x - r, y - r * 0.2, r * 2, r * 1.5);
       ctx.restore();
       return;
     }
     if (block.kind === "bomb") {
-      // 爆弾: 球 + 導火線の火花
-      ctx.fillStyle = "#ffffff";
+      // ボム: 球 + 導火線の火花
+      ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(x, y + r * 0.2, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = UI.amber;
+      ctx.strokeStyle = color;
       ctx.lineWidth = r * 0.35;
       ctx.beginPath();
       ctx.moveTo(x + r * 0.4, y - r * 0.4);
       ctx.lineTo(x + r, y - r);
       ctx.stroke();
-      ctx.fillStyle = "#FFE27A";
+      ctx.fillStyle = UI.red;
       ctx.beginPath();
       ctx.arc(x + r * 1.1, y - r * 1.1, r * 0.35, 0, Math.PI * 2);
       ctx.fill();
@@ -1364,7 +1492,14 @@ export class BoardRenderer {
       return;
     }
 
-    const shape = block.attribute ? ATTRIBUTE_STYLES[block.attribute].shape : "circle";
+    ctx.restore();
+    this.drawShape(block.attribute ? ATTRIBUTE_STYLES[block.attribute].shape : "circle", x, y, r, color);
+  }
+
+  /** 属性の形(▲●◆★) */
+  private drawShape(shape: AttributeStyle["shape"], x: number, y: number, r: number, color: string): void {
+    const ctx = this.ctx;
+    ctx.save();
     ctx.fillStyle = color;
     ctx.beginPath();
     switch (shape) {

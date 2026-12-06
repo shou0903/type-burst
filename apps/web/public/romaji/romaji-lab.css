@@ -292,3 +292,85 @@
     transition: none;
   }
 }
+
+/* =====================================================================
+ * 新デザイン(F案 D-120)。tools.css の上書きと同じ明るい地・白い板・墨・コバルト。
+ * 選択中はコバルト、誤りは赤。角は丸めず、影とグラデーションを使わない。
+ * ===================================================================== */
+
+.romaji-hero {
+  background: transparent;
+}
+
+.romaji-hero-points span,
+.quick-examples button,
+.drill-category {
+  border: 1.5px solid rgba(11, 13, 18, 0.3);
+  background: #fff;
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+  font-weight: 700;
+}
+
+.quick-examples button:hover,
+.drill-category:hover {
+  border-color: var(--f-ink);
+  background: #fff;
+  color: var(--f-ink);
+  transform: none;
+}
+
+.drill-category.is-selected {
+  border-color: var(--f-cobalt);
+  background: var(--f-cobalt);
+  color: #fff;
+  transform: none;
+}
+
+.section-kicker {
+  color: var(--f-cobalt);
+  font-family: var(--f-num);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.lab-error {
+  color: var(--f-red);
+}
+
+.result-note {
+  background: #fff3d6;
+  color: #7a4f00;
+}
+
+.candidate-card {
+  border: 0;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.candidate-card.is-recommended {
+  border: 0;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--f-cobalt);
+}
+
+.candidate-badge {
+  background: var(--bg);
+  color: var(--f-ink);
+}
+
+.candidate-badge.primary {
+  background: var(--f-cobalt);
+  color: #fff;
+}
+
+.candidate-use {
+  color: var(--f-cobalt);
+}
+
+.lab-stage:focus {
+  border-color: var(--f-cobalt);
+  box-shadow: inset 0 0 0 2px var(--f-cobalt);
+}

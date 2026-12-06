@@ -1,22 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { SurvivalDifficulty } from "@type-burst/game-core";
-import { useFitToViewport } from "../hooks/useFitToViewport";
 import { fetchRanking, type RankingEntry, type RankingViewer } from "../ranking";
 import { trackBehaviorEvent } from "../behaviorTelemetry";
+import "./RankingScreen.css";
 
 const SURVIVAL_DIFFICULTY_LABELS: Record<SurvivalDifficulty, string> = {
   easy: "初級",
   normal: "中級",
   hard: "上級",
   god: "神級",
-};
-
-/** 難易度の記号と色は盤面の4属性に揃える(ホーム画面と同じ語彙、D-084) */
-const DIFFICULTY_GLYPHS: Record<SurvivalDifficulty, string> = {
-  easy: "◆",
-  normal: "●",
-  hard: "★",
-  god: "▲",
 };
 
 const DIFFICULTY_ORDER: readonly SurvivalDifficulty[] = ["easy", "normal", "hard", "god"];
@@ -39,12 +31,12 @@ function formatTime(ms: number): string {
 }
 
 /**
- * 世界ランキング画面(D-086で全面改修)。
- * 従来は順位の表を並べるだけだったため、上位3名を表彰台として立体的に見せ、
- * 4位以降は読みやすい行リストに分けた。自分の記録は強調表示する。
+ * ランキング画面(D-120: 新デザインF案)。
+ * 中継番組の「順位の塔」を横に開いた形。1位はライムの札、自分の行はコバルトの枠。
+ * 右の列に自分のベストと順位、ランキングのきまりを置く。
+ * 取得・自動更新・計測の仕組みは D-086 以降のまま変えていない。
  */
 export function RankingScreen({ onBack, initialDifficulty = "normal" }: Props): JSX.Element {
-  const { ref, style } = useFitToViewport<HTMLDivElement>();
   const [difficulty, setDifficulty] = useState<SurvivalDifficulty>(initialDifficulty);
   const [view, setView] = useState<"players" | "legacy">("players");
   const [retryNonce, setRetryNonce] = useState(0);
@@ -137,181 +129,209 @@ export function RankingScreen({ onBack, initialDifficulty = "normal" }: Props): 
       ? state.entries.map((entry, index) => ({ ...entry, rank: entry.rank ?? index + 1 }))
       : [];
   const viewer = state.status === "loaded" ? state.viewer : null;
-  const podiumByRank = new Map(
-    entries
-      .filter((entry) => (entry.rank ?? 0) <= 3)
-      .map((entry) => [entry.rank, entry] as const),
-  );
-  const rest = entries.filter((entry) => (entry.rank ?? 0) > 3);
+  const leaderScore = entries[0]?.score ?? null;
+  const difficultyLabel = SURVIVAL_DIFFICULTY_LABELS[difficulty];
+  // 自分の行: プレイヤーベストの表で、順位と点数が自分の記録と一致する行
+  const isViewerRow = (entry: RankingEntry & { rank: number }): boolean =>
+    view === "players" && viewer !== null && entry.rank === viewer.rank && entry.score === viewer.score;
 
   return (
-    <div ref={ref} style={style} className="screen ranking rk">
-      <header className="rk-head">
-        <div>
-          <span className="rk-kicker">WORLD RANKING・全期間</span>
-          <h1 className="rk-title">世界ランキング</h1>
-        </div>
-        <button className="rk-back" onClick={() => onBack(difficulty)} autoFocus>
-          タイトルへ <span className="rk-key">Esc</span>
-        </button>
-      </header>
-
-      <div className="rk-record-views" role="group" aria-label="記録の種類">
-        <button type="button" aria-pressed={view === "players"} onClick={() => setView("players")}>プレイヤーベスト</button>
-        <button type="button" aria-pressed={view === "legacy"} onClick={() => setView("legacy")}>以前の記録</button>
-      </div>
-      <p className="rk-record-explainer">
-        {view === "players"
-          ? "各難易度につき、1プレイヤーの最高得点だけを掲載。再挑戦でベストを更新しよう。"
-          : "プレイヤー識別導入前の記録です。同じ人の複数の記録が含まれる場合があります。"}
-      </p>
-      {state.status === "loaded" && state.total !== undefined && (
-        <p className="rk-record-explainer">
-          {view === "players" ? `登録プレイヤー ${state.total.toLocaleString()}人` : `保存記録 ${state.total.toLocaleString()}件`}
-          {` · 上位${Math.min(100, state.total)}件を表示`}
-          {view === "players" && state.total > 100 ? "（100位以下の自己ベストも保存・順位集計しています）" : ""}
-        </p>
-      )}
-      <div className="rk-tabs" role="group" aria-label="難易度">
-        {DIFFICULTY_ORDER.map((d, i) => (
-          <button
-            key={d}
-            type="button"
-            data-lv={i + 1}
-            aria-pressed={d === difficulty}
-            onClick={() => {
-              if (d === difficulty) return;
-              pendingLoadActionRef.current = `difficulty_${d}` as
-                | "difficulty_easy"
-                | "difficulty_normal"
-                | "difficulty_hard"
-                | "difficulty_god";
-              setDifficulty(d);
-            }}
-          >
-            <span aria-hidden="true">{DIFFICULTY_GLYPHS[d]}</span>
-            {SURVIVAL_DIFFICULTY_LABELS[d]}
-          </button>
-        ))}
-      </div>
-
-      {state.status === "loading" && (
-        <p className="rk-status" role="status" aria-live="polite">
-          ランキングを読み込み中…
-        </p>
-      )}
-      {state.status === "error" && (
-        <div className="rk-status rk-status-error" role="alert" aria-live="polite">
-          <p>ランキングを取得できませんでした。時間をおいて再度お試しください。</p>
-          <button
-            type="button"
-            className="btn-secondary rk-retry"
-            onClick={() => {
-              pendingLoadActionRef.current = "retry";
-              setRetryNonce((value) => value + 1);
-            }}
-          >
-            もう一度読み込む
-          </button>
-        </div>
-      )}
-      {state.status === "loaded" && entries.length === 0 && (
-        <p className="rk-status" role="status">まだ記録がありません。最初のランカーになろう！</p>
-      )}
-
-      <div className="rk-toolbar">
-        <button
-          type="button"
-          className="btn-secondary rk-refresh"
-          disabled={state.status === "loading"}
-          onClick={() => {
-            pendingLoadActionRef.current = "retry";
-            setRefreshNonce((value) => value + 1);
-          }}
-        >
-          {state.status === "loading" ? "更新中…" : "最新の順位に更新"}
-        </button>
-        {lastUpdated !== null && (
-          <span className="rk-updated" role="status" aria-live="polite">
-            最終更新 {new Intl.DateTimeFormat("ja-JP", {
-              hour: "2-digit",
-              minute: "2-digit",
-              second: "2-digit",
-            }).format(lastUpdated)}
+    <div className="screen fk">
+      <div className="fk-frame">
+        <header className="fk-head">
+          <span className="fk-brand">
+            <img src="/icon-512.png" alt="" width={36} height={36} />
+            <span className="fk-wordmark">TYPE BURST</span>
           </span>
-        )}
-      </div>
+          <span className="fk-spacer" />
+          <button className="f-btn fk-back" onClick={() => onBack(difficulty)} autoFocus>
+            タイトルへ <kbd>Esc</kbd>
+          </button>
+        </header>
 
-      {viewer && (
-        <p className="rk-mine">
-          あなたのベストは <strong>{viewer.rank}位</strong> ／ 全
-          {viewer.total.toLocaleString()}プレイヤー中
-          <span className="rk-mine-detail">
-            上位 {viewer.percentile.toFixed(1)}% ・ {viewer.score.toLocaleString()}点
-            {viewer.scoreToNext === null
-              ? " ・ 現在1位"
-              : ` ・ 次の順位まであと${viewer.scoreToNext.toLocaleString()}点`}
-          </span>
-        </p>
-      )}
+        <div className="fk-layout">
+          <section className="fk-tower" aria-labelledby="fk-title">
+            <h1 id="fk-title" className="fk-title">ランキング</h1>
+            <p className="fk-lede">
+              {view === "players"
+                ? "難易度ごとに、ひとりの最高記録を1件だけ並べます。再挑戦でベストを更新しよう。"
+                : "プレイヤー識別を入れる前の記録です。同じ人の記録が複数含まれる場合があります。"}
+            </p>
 
-      <p className="rk-scope-note" role="status">
-        上位100件を表示しています。順位は他のプレイヤーの記録更新に合わせて自動更新されます。
-        {view === "players" && " 別の端末でも同じ記録を使うには、設定の「データの引き継ぎ」を利用してください。同名でも別プレイヤーの場合があります。"}
-      </p>
-
-      {podiumByRank.size > 0 && (
-        <>
-          {/* 表彰台: 2位・1位・3位の順に並べ、1位を高くする */}
-          <div className="rk-podium">
-            {[2, 1, 3].map((place) => {
-              const e = podiumByRank.get(place);
-              if (!e) return <div key={place} className="rk-plinth rk-plinth-empty" />;
-              return (
-                <div
-                  key={e.id}
-                  className={`rk-plinth rk-plinth-${place}`}
-                >
-                  <div className="rk-crown">{place === 1 ? "👑" : place}</div>
-                  <div className="rk-plinth-name">{e.nickname}</div>
-                  <div className="rk-plinth-score">{e.score.toLocaleString()}</div>
-                  <div className="rk-plinth-meta">
-                    <span>{e.maxChain} 連鎖</span>
-                    <span>{formatTime(e.survivedMs)}</span>
-                  </div>
-                  <div className="rk-base">{place}</div>
-                </div>
-              );
-            })}
-          </div>
-
-          {rest.length > 0 && (
-            <div className="rk-list">
-              <div className="rk-list-head">
-                <span>#</span>
-                <span>ニックネーム</span>
-                <span>スコア</span>
-                <span>最大連鎖</span>
-                <span>生存</span>
-              </div>
-              <div className="rk-list-body">
-                {rest.map((e, i) => (
-                  <div
-                    key={e.id}
-                    className="rk-row"
+            <div className="fk-controls">
+              <div className="f-seg fk-tabs" role="group" aria-label="難易度">
+                {DIFFICULTY_ORDER.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={d === difficulty}
+                    onClick={() => {
+                      if (d === difficulty) return;
+                      pendingLoadActionRef.current = `difficulty_${d}` as
+                        | "difficulty_easy"
+                        | "difficulty_normal"
+                        | "difficulty_hard"
+                        | "difficulty_god";
+                      setDifficulty(d);
+                    }}
                   >
-                    <span className="rk-rank">{e.rank ?? i + 4}</span>
-                    <span className="rk-name">{e.nickname}</span>
-                    <span className="rk-score">{e.score.toLocaleString()}</span>
-                    <span className="rk-chain">{e.maxChain}</span>
-                    <span className="rk-time">{formatTime(e.survivedMs)}</span>
-                  </div>
+                    {SURVIVAL_DIFFICULTY_LABELS[d]}
+                  </button>
                 ))}
               </div>
+              <div className="fk-views" role="group" aria-label="記録の種類">
+                <button type="button" aria-pressed={view === "players"} onClick={() => setView("players")}>
+                  プレイヤーベスト
+                </button>
+                <button type="button" aria-pressed={view === "legacy"} onClick={() => setView("legacy")}>
+                  以前の記録
+                </button>
+              </div>
             </div>
-          )}
-        </>
-      )}
+
+            <div className="fk-meta">
+              <span className="f-lab">
+                {state.status === "loaded" && state.total !== undefined
+                  ? `${view === "players" ? `参加 ${state.total.toLocaleString()}人` : `保存記録 ${state.total.toLocaleString()}件`} ・ 上位${Math.min(100, state.total)}件を表示`
+                  : "上位100件まで表示"}
+              </span>
+              <span className="fk-spacer" />
+              {lastUpdated !== null && (
+                <span className="f-lab" role="status" aria-live="polite">
+                  最終更新 {new Intl.DateTimeFormat("ja-JP", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                  }).format(lastUpdated)}
+                </span>
+              )}
+              <button
+                type="button"
+                className="f-btn fk-refresh"
+                disabled={state.status === "loading"}
+                onClick={() => {
+                  pendingLoadActionRef.current = "retry";
+                  setRefreshNonce((value) => value + 1);
+                }}
+              >
+                {state.status === "loading" ? "更新中…" : "最新の順位に更新"}
+              </button>
+            </div>
+
+            <div className="fk-row fk-row-head" aria-hidden="true">
+              <span>順位</span>
+              <span>名前</span>
+              <span className="fk-r">スコア</span>
+              <span className="fk-r">最大れんさ</span>
+              <span className="fk-r">生き残った時間</span>
+              <span className="fk-r">首位との差</span>
+            </div>
+
+            {state.status === "loading" && (
+              <p className="fk-status" role="status" aria-live="polite">
+                ランキングを読み込み中…
+              </p>
+            )}
+            {state.status === "error" && (
+              <div className="fk-status fk-status-error" role="alert" aria-live="polite">
+                <p>ランキングを取得できませんでした。時間をおいて再度お試しください。</p>
+                <button
+                  type="button"
+                  className="f-btn"
+                  onClick={() => {
+                    pendingLoadActionRef.current = "retry";
+                    setRetryNonce((value) => value + 1);
+                  }}
+                >
+                  もう一度読み込む
+                </button>
+              </div>
+            )}
+            {state.status === "loaded" && entries.length === 0 && (
+              <p className="fk-status" role="status">
+                {difficultyLabel}の記録はまだありません。最初のランカーになろう！
+              </p>
+            )}
+
+            {entries.length > 0 && (
+              <ol className="fk-list" aria-label={`${difficultyLabel}の順位`}>
+                {entries.map((e) => {
+                  const mine = isViewerRow(e);
+                  return (
+                    <li
+                      key={e.id}
+                      className={`fk-row${e.rank === 1 ? " fk-row-leader" : ""}${mine ? " fk-row-mine" : ""}`}
+                      aria-current={mine ? "true" : undefined}
+                    >
+                      <span className="fk-rank f-num" aria-label={`${e.rank}位`}>
+                        {e.rank}
+                      </span>
+                      <span className="fk-name">
+                        {e.nickname}
+                        {mine && <span className="fk-you">あなた</span>}
+                      </span>
+                      <span className="fk-r f-num fk-score">{e.score.toLocaleString("en-US")}</span>
+                      <span className="fk-r f-num fk-sub">{e.maxChain}</span>
+                      <span className="fk-r f-num fk-sub">{formatTime(e.survivedMs)}</span>
+                      <span className="fk-r f-num fk-gap">
+                        {e.rank === 1 || leaderScore === null
+                          ? "首位"
+                          : `−${Math.max(0, leaderScore - e.score).toLocaleString("en-US")}`}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+
+          <aside className="fk-side" aria-label="あなたの記録">
+            <div className="fk-mine">
+              <span className="fk-mine-label">あなたの{difficultyLabel}ベスト</span>
+              {viewer ? (
+                <>
+                  <div className="fk-mine-main">
+                    <span className="f-num fk-mine-score">{viewer.score.toLocaleString("en-US")}</span>
+                    <span className="fk-mine-rank">
+                      <span className="f-num">{viewer.rank}</span>
+                      <span>位</span>
+                    </span>
+                  </div>
+                  <span className="fk-mine-sub">
+                    全{viewer.total.toLocaleString()}人中 ・ 上位 {viewer.percentile.toFixed(1)}%
+                  </span>
+                  <span className="fk-mine-next">
+                    {viewer.scoreToNext === null
+                      ? "いま1位です"
+                      : `次の順位まで あと ${viewer.scoreToNext.toLocaleString("en-US")}`}
+                  </span>
+                </>
+              ) : (
+                <p className="fk-mine-empty">
+                  {state.status === "loading"
+                    ? "読み込み中…"
+                    : "この難易度で遊んで記録を送ると、ここに順位が出ます。"}
+                </p>
+              )}
+            </div>
+
+            <section className="fk-rules" aria-labelledby="fk-rules-title">
+              <h2 id="fk-rules-title">ランキングのきまり</h2>
+              <ul>
+                <li>難易度ごとに、ひとりの最高得点だけを掲載します</li>
+                <li>表は上位100件まで。100位より下の自己ベストも保存して順位を数えています</li>
+                <li>順位は、ほかの人の記録更新に合わせて自動で更新されます</li>
+                {view === "players" && (
+                  <>
+                    <li>別の端末で同じ記録を使うには、設定の「データの引き継ぎ」を使ってください</li>
+                    <li>同じ名前でも、別のプレイヤーの場合があります</li>
+                  </>
+                )}
+              </ul>
+            </section>
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }

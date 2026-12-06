@@ -3,7 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#070914" />
+    <meta name="theme-color" content="#eceef1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Murecho:wght@500;700;900&display=swap" />
     <title>TYPE BURST 報道関係者向け素材ページ｜プレスキット</title>
     <meta name="description" content="TYPE BURST（タイプバースト）の報道・レビュー向け素材ページです。キービジュアル、スクリーンショット、紹介文、ファクトシートを利用できます。" />
     <meta name="robots" content="index,follow,max-image-preview:large" />
@@ -195,6 +198,50 @@
         .fact-table th { padding-bottom: 2px; border-bottom: 0; }
         .fact-table td { padding-top: 2px; }
       }
+
+      /* ===== 新デザイン(F案 D-120): 明るい地・白い板・墨・コバルト。主ボタン(一括ダウンロード)だけライム。角は丸めず影を使わない ===== */
+      :root {
+        --bg: #eceef1;
+        --panel: #ffffff;
+        --panel-strong: #ffffff;
+        --line: rgba(11, 13, 18, 0.12);
+        --ink: #0b0d12;
+        --muted: #5b616e;
+        --coral: #1238e8;
+        --orange: #8a5a00;
+        --mint: #1238e8;
+        --cyan: #1238e8;
+        --f-lime: #c6f432;
+        --f-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+        font-family: "Murecho", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
+      }
+      *, *::before, *::after { border-radius: 0 !important; }
+      body { background: var(--bg); }
+      a:focus-visible, button:focus-visible { outline-color: #1238e8; outline-offset: 2px; }
+      .topbar { background: var(--bg); backdrop-filter: none; }
+      .wordmark { font-family: var(--f-num); font-size: 28px; font-style: italic; font-weight: 800; letter-spacing: .01em; }
+      .wordmark span { margin-left: .25em; color: var(--ink); }
+      .top-link { color: var(--ink); font-size: 14px; font-weight: 700; }
+      .top-link:hover { color: #1238e8; }
+      .eyebrow { font-family: var(--f-num); font-size: 15px; font-weight: 700; letter-spacing: .1em; }
+      h1, h2 { font-weight: 900; letter-spacing: -.03em; }
+      .lead, .section-intro, .copy-text { color: #2a2e36; }
+      .button { border: 0; padding: 12px 30px; background: var(--f-lime); box-shadow: none; color: var(--ink); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+      .button:hover { transform: none; filter: brightness(.95); }
+      .button.secondary { border: 1.5px solid var(--ink); background: #fff; color: var(--ink); clip-path: none; }
+      .button.secondary:hover { background: var(--ink); color: #fff; filter: none; }
+      .permission { border: 0; background: #fff; box-shadow: inset 0 4px 0 #1238e8; }
+      .permission::after { display: none; }
+      .copy-card, .asset-card, .fact-table, .logo-key-visual { border: 0; background: #fff; }
+      .copy-button { border: 1.5px solid var(--ink); background: #fff; color: var(--ink); font-weight: 700; }
+      .copy-button:hover { background: var(--ink); color: #fff; }
+      .fact-table th { color: var(--muted); }
+      .asset-card img { background: var(--bg); }
+      .download-link { color: #1238e8; }
+      .contact { border: 0; background: #fff; box-shadow: inset 4px 0 0 #1238e8; }
+      footer { border-top: 0; background: var(--ink); color: #b9bec8; }
+      footer a { color: #d9dce2; font-weight: 700; }
+      footer a:hover { color: var(--f-lime); }
     </style>
   </head>
   <body>

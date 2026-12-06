@@ -3,39 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f6f4ef" />
+    <meta name="theme-color" content="#eceef1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Murecho:wght@500;700;900&display=swap" />
     <title>お問い合わせ｜TYPE BURST</title>
     <meta name="description" content="TYPE BURSTへの不具合報告、記事の訂正、取材・掲載、データ削除などのお問い合わせ窓口と、連絡時に必要な情報をご案内します。" />
     <meta name="robots" content="noindex,follow" />
     <link rel="canonical" href="https://type-burst.com/contact.html" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <style>
-      :root { color-scheme: light; --ink:#172033; --muted:#566078; --line:#d9d6cf; --paper:#fffefa; --accent:#c2402f; --blue:#175f9d; }
+      /* 新デザイン(F案 D-120): 明るい地・白い板・墨の文字・コバルトのリンク。角は丸めず影を使わない */
+      :root { color-scheme: light; --ink:#0b0d12; --text:#2a2e36; --muted:#5b616e; --line:rgba(11,13,18,.12); --paper:#ffffff; --stage:#eceef1; --cobalt:#1238e8; --lime:#c6f432; }
       * { box-sizing: border-box; }
-      body { margin:0; background:#f6f4ef; color:var(--ink); font-family:"Yu Gothic UI","Hiragino Sans","Meiryo",system-ui,sans-serif; line-height:1.8; }
-      a { color:var(--blue); text-underline-offset:3px; }
-      .site-header { border-bottom:1px solid var(--line); background:rgba(255,254,250,.94); }
-      .header-inner { width:min(960px,calc(100% - 40px)); min-height:64px; margin:auto; display:flex; align-items:center; justify-content:space-between; gap:20px; }
-      .wordmark { color:var(--ink); font-family:"Arial Black",sans-serif; font-size:17px; text-decoration:none; }
-      .wordmark span { color:var(--accent); }
-      nav { display:flex; flex-wrap:wrap; gap:10px 18px; font-size:13px; }
+      body { margin:0; background:var(--stage); color:var(--ink); font-family:"Murecho","Yu Gothic UI","Hiragino Sans","Meiryo",system-ui,sans-serif; line-height:1.85; }
+      a { color:var(--cobalt); text-underline-offset:3px; }
+      a:focus-visible { outline:3px solid var(--cobalt); outline-offset:2px; }
+      .site-header { border-bottom:1px solid var(--line); background:var(--stage); }
+      .header-inner { width:min(960px,calc(100% - 40px)); min-height:68px; margin:auto; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+      .wordmark { color:var(--ink); font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif; font-style:italic; font-weight:800; font-size:28px; letter-spacing:.01em; text-decoration:none; }
+      .wordmark span { color:var(--ink); }
+      nav { display:flex; flex-wrap:wrap; gap:10px 22px; font-size:14px; font-weight:700; }
+      nav a { color:var(--ink); text-decoration:none; }
+      nav a:hover { color:var(--cobalt); }
       main { width:min(820px,calc(100% - 40px)); margin:48px auto 72px; }
-      .eyebrow { margin:0; color:var(--accent); font-size:11px; font-weight:900; letter-spacing:.18em; }
-      h1 { margin:8px 0 12px; font-size:clamp(30px,5vw,46px); line-height:1.25; }
-      .lead { max-width:62ch; color:var(--muted); font-size:16px; }
-      .contact-card { margin:30px 0; padding:26px; border:1px solid var(--line); border-radius:16px; background:var(--paper); box-shadow:0 12px 34px rgba(31,40,57,.06); }
-      .contact-card h2 { margin:0 0 8px; font-size:19px; }
-      .email { display:inline-block; margin:8px 0; font-size:clamp(17px,3vw,23px); font-weight:900; overflow-wrap:anywhere; }
-      h2 { margin-top:34px; font-size:21px; }
-      h3 { margin:0 0 5px; font-size:16px; }
-      p, li { color:var(--muted); }
-      .topics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:0; list-style:none; }
-      .topics li { padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
+      .eyebrow { margin:0; color:var(--cobalt); font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif; font-size:15px; font-weight:700; letter-spacing:.1em; }
+      h1 { margin:6px 0 12px; font-size:clamp(30px,5vw,44px); font-weight:900; letter-spacing:-.02em; line-height:1.25; }
+      .lead { max-width:62ch; color:var(--text); font-size:16px; }
+      .contact-card { margin:30px 0; padding:26px; background:var(--paper); box-shadow:inset 0 4px 0 var(--cobalt); }
+      .contact-card h2 { margin:0 0 8px; font-size:15px; color:var(--muted); }
+      .email { display:inline-block; margin:8px 0; color:var(--ink); font-size:clamp(17px,3vw,24px); font-weight:900; overflow-wrap:anywhere; }
+      .email:hover { color:var(--cobalt); }
+      h2 { margin-top:40px; font-size:21px; font-weight:900; }
+      h3 { margin:0 0 5px; font-size:16px; font-weight:900; }
+      p, li { color:var(--text); }
+      .topics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:0; list-style:none; }
+      .topics li { padding:18px; background:var(--paper); }
       .topics p { margin:0; font-size:14px; }
-      .note { padding:18px; border-left:3px solid var(--accent); background:#fff9f2; }
-      footer { padding:26px 20px; border-top:1px solid var(--line); text-align:center; color:var(--muted); font-size:12px; }
+      .note { padding:16px 20px; background:var(--paper); box-shadow:inset 4px 0 0 var(--cobalt); }
+      footer { padding:28px 20px 36px; background:var(--ink); text-align:center; color:#b9bec8; font-size:12px; }
       footer div { display:flex; justify-content:center; flex-wrap:wrap; gap:10px 18px; margin-top:8px; }
-      @media(max-width:640px){ .header-inner{align-items:flex-start;flex-direction:column;padding:16px 0}.topics{grid-template-columns:1fr}main{margin-top:34px}.contact-card{padding:20px} }
+      footer a { color:#d9dce2; font-weight:700; text-decoration:none; }
+      footer a:hover { color:var(--lime); }
+      @media(max-width:640px){ .header-inner{align-items:flex-start;flex-direction:column;gap:6px;padding:14px 0}.topics{grid-template-columns:1fr}main{margin-top:34px}.contact-card{padding:20px} }
     </style>
   </head>
   <body>

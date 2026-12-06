@@ -231,13 +231,13 @@ export class GameController {
 
   private endText(snapshot: AnySnapshot): string | null {
     if (snapshot.mode === "tutorial" || snapshot.phase !== "ended") return null;
-    if (snapshot.mode === "survival") return "FINISH!";
-    return snapshot.winner === "player" ? "YOU WIN!" : "YOU LOSE…";
+    if (snapshot.mode === "survival") return "終了!";
+    return snapshot.winner === "player" ? "勝ち!" : "負け…";
   }
 
   private endColor(snapshot: AnySnapshot): string {
     if (snapshot.mode === "duel" && snapshot.phase === "ended") {
-      return snapshot.winner === "player" ? "#8ef5c9" : "#ff8a70";
+      return snapshot.winner === "player" ? "#C6F432" : "#FF4A3D";
     }
     return "#ffffff";
   }

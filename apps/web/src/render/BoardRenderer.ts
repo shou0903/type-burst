@@ -97,23 +97,49 @@ export interface FrameMeta {
   endColor?: string;
 }
 
-interface AttributeStyle {
+/**
+ * 盤面の配色(D-117)。サイト全体のF案(中継番組の画面)と同じ色を使う。
+ * ライム=「次に打つもの・押せる操作」、コバルト=放送の地色、赤=危険。
+ */
+const UI = {
+  board: "#0F131F",
+  ink: "#0B0D12",
+  cobalt: "#1238E8",
+  cobaltLight: "#5C7CFF",
+  lime: "#C6F432",
+  red: "#FF4A3D",
+  amber: "#FFB020",
+  white: "#FFFFFF",
+} as const;
+
+const JP_FONT = '"Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif';
+/** 数字と英字。Barlow Condensed が読み込めない環境では細めの標準書体で代える */
+const NUM_FONT = '"Barlow Condensed", "Arial Narrow", "Arial", sans-serif';
+
+interface BlockStyle {
   fill: string;
   bright: string;
   dark: string;
+  /** ブロック上の文字色。黄色だけ黒文字で読みやすくする */
+  text: string;
+}
+
+interface AttributeStyle extends BlockStyle {
   shape: "triangle" | "circle" | "diamond" | "star";
 }
 
+// 白文字(黄色は黒文字)とのコントラストはすべて 4.5:1 以上
 const ATTRIBUTE_STYLES: Record<Attribute, AttributeStyle> = {
-  fire: { fill: "#c2402f", bright: "#ff8a70", dark: "#7c2418", shape: "triangle" },
-  water: { fill: "#1f6dc2", bright: "#6fc0ff", dark: "#123f7a", shape: "circle" },
-  wind: { fill: "#1f9e74", bright: "#5fe8b6", dark: "#116048", shape: "diamond" },
-  light: { fill: "#c29a1f", bright: "#ffdf70", dark: "#7a5f10", shape: "star" },
+  fire: { fill: "#D8341C", bright: "#FF7A5C", dark: "#9E220E", text: UI.white, shape: "triangle" },
+  water: { fill: "#1E4BF0", bright: "#7A9BFF", dark: "#1232AE", text: UI.white, shape: "circle" },
+  wind: { fill: "#08875C", bright: "#3FE0A4", dark: "#04603F", text: UI.white, shape: "diamond" },
+  light: { fill: "#F5C21A", bright: "#FFE27A", dark: "#C08E06", text: UI.ink, shape: "star" },
 };
 
-const GARBAGE_STYLE = { fill: "#4a5164", bright: "#9aa3ba", dark: "#2c3140" };
-const BOMB_STYLE = { fill: "#3a3f52", bright: "#ffb054", dark: "#1e2130" };
-const PRISM_COLORS = ["#ff8a70", "#6fc0ff", "#5fe8b6", "#ffdf70"];
+const GARBAGE_STYLE: BlockStyle = { fill: "#4A5165", bright: "#B4BCD0", dark: "#2E3342", text: UI.white };
+const BOMB_STYLE: BlockStyle = { fill: "#16181F", bright: "#FF8A2A", dark: "#0B0D12", text: UI.white };
+const PRISM_STYLE: BlockStyle = { fill: "#2A2550", bright: "#CBB8FF", dark: "#1A1736", text: UI.white };
+const PRISM_COLORS = ["#FF7A5C", "#7A9BFF", "#3FE0A4", "#FFE27A"];
 
 /**
  * 演出用の粒子(D-116)。
@@ -140,6 +166,20 @@ interface Particle {
 
 const MAX_PARTICLES = 900;
 
+let boardFontsRequested = false;
+
+/**
+ * Canvas の文字は、DOM で使われていない Web フォントの読み込みを自動では始めない。
+ * 盤面の数字用書体を明示的に読み込み、届くまでは代わりの書体で描く。
+ */
+function loadBoardFonts(): void {
+  if (boardFontsRequested || typeof document === "undefined" || !document.fonts) return;
+  boardFontsRequested = true;
+  for (const spec of ['italic 800 64px "Barlow Condensed"', '700 32px "Barlow Condensed"']) {
+    document.fonts.load(spec).catch(() => undefined);
+  }
+}
+
 function easeOutCubic(t: number): number {
   return 1 - (1 - t) ** 3;
 }
@@ -155,10 +195,22 @@ interface Popup {
   stroke?: boolean;
   /** rise=浮き上がる / stamp=ハンコのように押される / fly=スコアへ飛んでいく */
   anim?: "rise" | "stamp" | "fly";
-  /** 数字の右に小さく添える語(「れんさ」など) */
+  /** 数字の右に添える語(「れんさ」など)。斜めの札に入れて描く */
   sub?: string;
+  /** sub の札の地色と文字色 */
+  subBg?: string;
+  subFg?: string;
   /** 連鎖の勢いを示す集中線 */
   lines?: boolean;
+  /** 数字・英字用の細長い書体で描く */
+  numeric?: boolean;
+  /**
+   * text=文字だけ / chip=斜めの札(中継のテロップ) /
+   * band=盤面を横切る帯(大きな出来事のときだけ)
+   */
+  look?: "text" | "chip" | "band";
+  /** chip/band の地色 */
+  bg?: string;
 }
 
 interface Ring {
@@ -257,6 +309,7 @@ export class BoardRenderer {
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    loadBoardFonts();
   }
 
   /**
@@ -338,7 +391,7 @@ export class BoardRenderer {
             vr: event.cause === "burst" ? 900 : 550,
             age: 0,
             life: 450,
-            color: "#ffb054",
+            color: event.cause === "burst" ? UI.lime : UI.amber,
             width: event.cause === "burst" ? 10 : 6,
           });
         }
@@ -365,26 +418,34 @@ export class BoardRenderer {
             y: cy + 22,
             age: 0,
             life: 760,
-            size: 22,
-            color: "#ffd75e",
+            size: 28,
+            color: UI.white,
             anim: "fly",
+            numeric: true,
           });
         }
-        // CHAIN 表示
+        // れんさ表示: 大きな数字 + 斜めの札。4れんさからライム、7れんさから赤の札
         if (event.chain >= 1 && this.opts.drawText) {
-          const size = Math.min(46 + event.chain * 10, 110);
+          const size = Math.min(64 + event.chain * 12, 140);
+          const hot = event.chain >= 7;
+          const great = event.chain >= 4;
+          // 前の段の表示が残っていると数字が重なるので、新しい段に置き換える
+          this.popups = this.popups.filter((p) => p.sub !== "れんさ");
           this.popups.push({
             text: String(event.chain),
             sub: "れんさ",
+            subBg: hot ? UI.red : great ? UI.lime : UI.cobalt,
+            subFg: great && !hot ? UI.ink : UI.white,
             x: this.w / 2,
             y: this.h * 0.34,
             age: 0,
             life: 900,
             size,
-            color: event.chain >= 7 ? "#ff8a70" : event.chain >= 4 ? "#ffd75e" : "#ffffff",
+            color: hot ? "#FFB4A3" : great ? UI.lime : UI.white,
             stroke: true,
             anim: "stamp",
             lines: event.chain >= 3,
+            numeric: true,
           });
         }
 
@@ -392,7 +453,7 @@ export class BoardRenderer {
         // カメラ移動とズームは文字入力中の視覚ノイズになるため使用しない(D-105)。
         if (!this.reducedMotion) {
           if (event.cause === "burst") this.flash("#ffffff", 0.55);
-          else if (event.cause === "bomb") this.flash("#ffb054", 0.3);
+          else if (event.cause === "bomb") this.flash(UI.amber, 0.3);
           else if (event.cause === "prism") this.flash("#bfa5ff", 0.32);
           else if (event.chain >= 2) this.flash("#ffffff", Math.min(0.55, 0.1 + event.chain * 0.05));
 
@@ -405,16 +466,7 @@ export class BoardRenderer {
           if (pos) this.spawnSparkles(pos.x + this.opts.cellW / 2, pos.y + this.opts.cellH / 2);
         }
         if (event.perfect && this.opts.drawText) {
-          this.popups.push({
-            text: "ノーミス!",
-            x: this.w / 2,
-            y: this.h * 0.2,
-            age: 0,
-            life: 550,
-            size: 24,
-            color: "#8ef5c9",
-            stroke: true,
-          });
+          this.chip("ノーミス!", this.h * 0.2, UI.lime, UI.ink, 550);
         }
         break;
       case "burstFired":
@@ -423,49 +475,22 @@ export class BoardRenderer {
           this.sweep = { age: 0, life: 560 };
         }
         if (this.opts.drawText) {
-          this.popups.push({
-            text: "TYPE BURST!!",
-            x: this.w / 2,
-            y: this.h * 0.5,
-            age: 0,
-            life: 1000,
-            size: 52,
-            color: "#ffb054",
-            stroke: true,
-          });
+          this.band("TYPE BURST!!", this.h * 0.5, UI.lime, 1000, true);
         }
         break;
       case "garbageLanded":
         if (this.opts.drawText) {
-          this.popups.push({
-            text: `妨害 +${event.count}`,
-            x: this.w / 2,
-            y: this.h * 0.14,
-            age: 0,
-            life: 800,
-            size: 24,
-            color: "#ff8a70",
-            stroke: true,
-          });
+          this.chip(`妨害 +${event.count}`, this.h * 0.14, UI.red, UI.white, 800);
         }
         break;
       case "garbageCancelled":
         if (this.opts.drawText) {
-          this.popups.push({
-            text: `相殺 ${event.count}!`,
-            x: this.w / 2,
-            y: this.h * 0.14,
-            age: 0,
-            life: 700,
-            size: 22,
-            color: "#8ef5c9",
-            stroke: true,
-          });
+          this.chip(`相殺 ${event.count}!`, this.h * 0.14, UI.lime, UI.ink, 700);
         }
         break;
       case "allClear":
         if (!this.reducedMotion) {
-          this.flash("#8ef5c9", 0.4);
+          this.flash(UI.lime, 0.35);
           for (let i = 0; i < 3; i++) {
             this.rings.push({
               x: this.w / 2,
@@ -474,90 +499,36 @@ export class BoardRenderer {
               vr: 700,
               age: 0,
               life: 600,
-              color: "#8ef5c9",
+              color: i === 1 ? UI.white : UI.lime,
               width: 6,
             });
           }
         }
         if (this.opts.drawText) {
-          this.popups.push({
-            text: "全消し!",
-            x: this.w / 2,
-            y: this.h * 0.44,
-            age: 0,
-            life: 1100,
-            size: 50,
-            color: "#8ef5c9",
-            stroke: true,
-          });
-          this.popups.push({
-            text: `+${event.bonus}`,
-            x: this.w / 2,
-            y: this.h * 0.56,
-            age: 0,
-            life: 1100,
-            size: 26,
-            color: "#ffd75e",
-            stroke: true,
-          });
+          this.band("全消し!", this.h * 0.44, UI.lime, 1100, false);
+          this.chip(`+${event.bonus.toLocaleString("en-US")}`, this.h * 0.56, UI.lime, UI.ink, 1100, true);
         }
         break;
       case "feverStarted":
-        if (!this.reducedMotion) this.flash("#ffd75e", 0.5);
+        if (!this.reducedMotion) this.flash(UI.amber, 0.45);
         if (this.opts.drawText) {
-          this.popups.push({
-            text: "フィーバー!!",
-            x: this.w / 2,
-            y: this.h * 0.42,
-            age: 0,
-            life: 1000,
-            size: 54,
-            color: "#ffd75e",
-            stroke: true,
-          });
+          this.band("フィーバー!!", this.h * 0.42, UI.amber, 1000, false);
         }
         break;
       case "feverEnded":
         if (this.opts.drawText) {
-          this.popups.push({
-            text: "フィーバー終了",
-            x: this.w / 2,
-            y: this.h * 0.3,
-            age: 0,
-            life: 700,
-            size: 24,
-            color: "#ffb054",
-            stroke: true,
-          });
+          this.chip("フィーバー終了", this.h * 0.3, UI.ink, UI.amber, 700);
         }
         break;
       case "levelUp":
         if (this.opts.drawText) {
-          this.popups.push({
-            text: `レベル ${event.level}`,
-            x: this.w / 2,
-            y: this.h * 0.26,
-            age: 0,
-            life: 900,
-            size: 34,
-            color: "#6fc0ff",
-            stroke: true,
-          });
+          this.chip(`レベル ${event.level}`, this.h * 0.26, UI.cobalt, UI.white, 900);
         }
-        if (!this.reducedMotion) this.flash("#6fc0ff", 0.14);
+        if (!this.reducedMotion) this.flash(UI.cobaltLight, 0.14);
         break;
       case "toppedOut":
         if (this.opts.drawText) {
-          this.popups.push({
-            text: "あふれた!",
-            x: this.w / 2,
-            y: this.h / 2,
-            age: 0,
-            life: 1200,
-            size: 44,
-            color: "#ff8a70",
-            stroke: true,
-          });
+          this.band("あふれた!", this.h / 2, UI.red, 1200, false);
         }
         break;
       default:
@@ -568,6 +539,22 @@ export class BoardRenderer {
   private flash(color: string, alpha: number): void {
     this.flashColor = color;
     this.flashAlpha = Math.max(this.flashAlpha, alpha);
+  }
+
+  /** 中継のテロップのような斜めの札 */
+  private chip(text: string, y: number, bg: string, fg: string, life: number, numeric = false): void {
+    this.popups.push({
+      text, x: this.w / 2, y, age: 0, life,
+      size: numeric ? 30 : 22, color: fg, bg, look: "chip", numeric, stroke: false,
+    });
+  }
+
+  /** 盤面を横切る帯。TYPE BURST・フィーバー・全消し・あふれた の4つだけに使う */
+  private band(text: string, y: number, color: string, life: number, numeric: boolean): void {
+    this.popups.push({
+      text, x: this.w / 2, y, age: 0, life,
+      size: numeric ? 64 : 46, color, bg: UI.ink, look: "band", numeric, stroke: false,
+    });
   }
 
   private pushParticle(p: Omit<Particle, "age">): void {
@@ -588,7 +575,7 @@ export class BoardRenderer {
 
     let colors: string[];
     let core = "#ffffff";
-    if (kind === "bomb") colors = ["#ffb054", "#ff8a70", "#ffffff"];
+    if (kind === "bomb") colors = [UI.amber, "#FF7A5C", "#ffffff"];
     else if (kind === "prism") colors = PRISM_COLORS;
     else if (attribute) {
       colors = [ATTRIBUTE_STYLES[attribute].bright, ATTRIBUTE_STYLES[attribute].fill, "#ffffff"];
@@ -648,7 +635,7 @@ export class BoardRenderer {
         vy: Math.sin(angle) * speed - 40 * scale,
         life: 520 + Math.random() * 200,
         size: (7 + Math.random() * 5) * scale,
-        color: i % 2 === 0 ? "#8ef5c9" : "#ffffff",
+        color: i % 2 === 0 ? UI.lime : "#ffffff",
         rot: 0, spin: 0, gravity: 60, drag: 2.4,
       });
     }
@@ -716,98 +703,149 @@ export class BoardRenderer {
   /** 初回だけ表示する、ゲームの目的が瞬時に伝わる軽量な操作ヒント */
   private drawDemoCue(): void {
     const ctx = this.ctx;
-    const maxWidth = Math.max(120, this.w - this.opts.pad * 2 - 18);
-    const width = Math.min(190, maxWidth);
-    const height = Math.min(28, Math.max(22, this.opts.cellH * 0.72));
+    const label = "言葉を打つと消える";
+    const height = Math.min(30, Math.max(24, this.opts.cellH * 0.72));
+    const size = Math.round(Math.max(12, Math.min(15, height * 0.5)));
+    ctx.save();
+    ctx.font = `900 ${size}px ${JP_FONT}`;
+    const width = Math.min(this.w - this.opts.pad * 2, ctx.measureText(label).width + height * 1.4);
     const x = (this.w - width) / 2;
     const y = Math.max(this.opts.pad + 4, Math.min(this.h - height - this.opts.pad, this.h * 0.48));
-
-    ctx.save();
-    ctx.fillStyle = "rgba(10,12,24,0.82)";
-    roundRect(ctx, x, y, width, height, Math.min(9, height / 3));
+    slantRect(ctx, x, y, width, height, height * 0.35);
+    ctx.fillStyle = UI.lime;
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,215,94,0.72)";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.font = `900 ${Math.max(10, Math.min(14, height * 0.5))}px "Arial Black", sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#ffd75e";
-    ctx.fillText("⌨  TYPE TO BLAST", this.w / 2, y + height / 2 + 0.5);
+    ctx.fillStyle = UI.ink;
+    ctx.fillText(label, this.w / 2, y + height / 2 + 1);
     ctx.restore();
+  }
+
+  /** 盤面の内側の左上・幅・高さ */
+  private boardRect(): { x: number; y: number; w: number; h: number } {
+    return {
+      x: this.opts.pad,
+      y: this.opts.pad,
+      w: BOARD_COLS * this.opts.cellW,
+      h: BOARD_ROWS * this.opts.cellH,
+    };
   }
 
   private drawBackground(snapshot: PlayerSnapshot): void {
     const ctx = this.ctx;
-    ctx.fillStyle = "#101321";
+    const small = !this.opts.drawText;
+    const b = this.boardRect();
+    ctx.fillStyle = UI.board;
     ctx.fillRect(0, 0, this.w, this.h);
+    // 盤面の内側をわずかに明るくして、枠の外と区別する
+    ctx.fillStyle = "rgba(255,255,255,0.022)";
+    ctx.fillRect(b.x, b.y, b.w, b.h);
 
-    ctx.strokeStyle = "rgba(255,255,255,0.045)";
+    // 列の境目はごく薄い線、交点には中継画面の基準点のような小さな十字
+    ctx.fillStyle = "rgba(255,255,255,0.035)";
+    for (let c = 1; c < BOARD_COLS; c++) {
+      ctx.fillRect(b.x + c * this.opts.cellW - 0.5, b.y, 1, b.h);
+    }
+    const m = small ? 2 : 4;
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
     ctx.lineWidth = 1;
+    ctx.beginPath();
     for (let c = 0; c <= BOARD_COLS; c++) {
-      const x = this.opts.pad + c * this.opts.cellW;
-      ctx.beginPath();
-      ctx.moveTo(x, this.opts.pad);
-      ctx.lineTo(x, this.opts.pad + BOARD_ROWS * this.opts.cellH);
-      ctx.stroke();
+      for (let r = 0; r <= BOARD_ROWS; r++) {
+        const x = b.x + c * this.opts.cellW;
+        const y = b.y + r * this.opts.cellH;
+        ctx.moveTo(x - m, y);
+        ctx.lineTo(x + m, y);
+        ctx.moveTo(x, y - m);
+        ctx.lineTo(x, y + m);
+      }
     }
-    for (let r = 0; r <= BOARD_ROWS; r++) {
-      const y = this.opts.pad + r * this.opts.cellH;
-      ctx.beginPath();
-      ctx.moveTo(this.opts.pad, y);
-      ctx.lineTo(this.opts.pad + BOARD_COLS * this.opts.cellW, y);
-      ctx.stroke();
-    }
+    ctx.stroke();
 
-    // 行上昇の予告: 下端が脈打つ
+    // 行上昇の予告: 盤面の下端が琥珀色に脈打つ
     if (snapshot.riseWarningActive) {
-      const pulse = this.reducedMotion ? 0.65 : 0.35 + 0.3 * Math.sin(this.pulseMs / 90);
-      ctx.fillStyle = `rgba(255, 170, 60, ${pulse})`;
-      ctx.fillRect(
-        this.opts.pad,
-        this.opts.pad + BOARD_ROWS * this.opts.cellH - 6,
-        BOARD_COLS * this.opts.cellW,
-        6,
-      );
+      const pulse = this.reducedMotion ? 0.75 : 0.5 + 0.4 * Math.sin(this.pulseMs / 90);
+      const glowH = small ? 8 : 26;
+      const grad = ctx.createLinearGradient(0, b.y + b.h - glowH, 0, b.y + b.h);
+      grad.addColorStop(0, "rgba(255,176,32,0)");
+      grad.addColorStop(1, `rgba(255,176,32,${0.3 * pulse})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(b.x, b.y + b.h - glowH, b.w, glowH);
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = UI.amber;
+      ctx.fillRect(b.x, b.y + b.h + (small ? 1 : 3), b.w, small ? 2 : 4);
+      ctx.globalAlpha = 1;
     }
 
-    // バースト準備完了: 盤面の外周が金色に光る
-    if (snapshot.burstReady && !this.reducedMotion) {
-      const glow = 0.35 + 0.25 * Math.sin(this.pulseMs / 160);
-      ctx.strokeStyle = `rgba(255, 176, 84, ${glow})`;
-      ctx.lineWidth = 4;
-      ctx.strokeRect(2, 2, this.w - 4, this.h - 4);
+    // 盤面の四隅のかぎ括弧。ふだんはコバルト、TYPE BURST が打てるときはライム、
+    // フィーバー中は琥珀↔赤。動きを減らす設定でも色の変化は残す。
+    let frame: string = UI.cobalt;
+    let alpha = 1;
+    let fullFrame = 0;
+    if (snapshot.feverActive) {
+      const mix = this.reducedMotion ? 0 : 0.5 + 0.5 * Math.sin(this.pulseMs / 130);
+      frame = mix > 0.5 ? UI.red : UI.amber;
+      alpha = this.reducedMotion ? 1 : 0.65 + 0.35 * Math.sin(this.pulseMs / 85);
+      fullFrame = small ? 2 : 4;
+    } else if (snapshot.burstReady) {
+      frame = UI.lime;
+      alpha = this.reducedMotion ? 1 : 0.6 + 0.4 * Math.sin(this.pulseMs / 160);
+      fullFrame = small ? 1 : 2;
     }
-
-    // フィーバータイム(D-052): 外周がバーストより太く・速く、金↔赤で明滅する
-    if (snapshot.feverActive && !this.reducedMotion) {
-      const pulse = 0.55 + 0.35 * Math.sin(this.pulseMs / 85);
-      const mix = 0.5 + 0.5 * Math.sin(this.pulseMs / 130);
-      const r = 255;
-      const g = Math.round(140 + mix * 75);
-      const b = Math.round(40 + mix * 20);
-      ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${pulse})`;
-      ctx.lineWidth = 7;
-      ctx.strokeRect(3, 3, this.w - 6, this.h - 6);
+    const compact = this.opts.cellW < 90;
+    const off = small ? 3 : Math.min(8, Math.round(this.opts.pad * 0.45));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = frame;
+    if (fullFrame > 0) {
+      ctx.lineWidth = fullFrame;
+      ctx.strokeRect(b.x - off, b.y - off, b.w + off * 2, b.h + off * 2);
     }
+    ctx.globalAlpha = fullFrame > 0 ? alpha : 1;
+    cornerMarks(ctx, b.x - off, b.y - off, b.w + off * 2, b.h + off * 2, small ? 8 : compact ? 14 : 24, small ? 2 : compact ? 3 : 4);
+    ctx.restore();
   }
 
   private drawDangerLine(snapshot: PlayerSnapshot): void {
     const ctx = this.ctx;
+    const b = this.boardRect();
     const y = this.cellY(DANGER_ROW) + this.opts.cellH;
     ctx.save();
-    ctx.setLineDash([10, 8]);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = snapshot.danger ? "rgba(255,90,70,0.95)" : "rgba(255,90,70,0.35)";
-    ctx.beginPath();
-    ctx.moveTo(this.opts.pad, y);
-    ctx.lineTo(this.opts.pad + BOARD_COLS * this.opts.cellW, y);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    // 危険なときは、線より上を赤い斜線で塗る
+    if (snapshot.danger) {
+      const a = this.reducedMotion ? 0.12 : 0.1 + 0.06 * Math.sin(this.pulseMs / 140);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(b.x, b.y, b.w, y - b.y);
+      ctx.clip();
+      ctx.strokeStyle = `rgba(255,74,61,${a})`;
+      ctx.lineWidth = this.opts.drawText ? 6 : 3;
+      const step = this.opts.drawText ? 18 : 9;
+      ctx.beginPath();
+      for (let x = b.x - (y - b.y); x < b.x + b.w; x += step) {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (y - b.y), b.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = snapshot.danger ? UI.red : "rgba(255,74,61,0.5)";
+    ctx.fillRect(b.x, y - 1, b.w, 2);
     if (this.opts.drawText) {
-      ctx.font = "bold 11px sans-serif";
-      ctx.fillStyle = snapshot.danger ? "rgba(255,90,70,0.95)" : "rgba(255,90,70,0.45)";
-      ctx.fillText("ここまで積もると終了", this.opts.pad + 4, y - 5);
+      const label = "ここまで積もると終了";
+      const compactLabel = this.opts.cellW < 90;
+      const fs = compactLabel ? 10 : 12;
+      ctx.font = `900 ${fs}px ${JP_FONT}`;
+      const cw = ctx.measureText(label).width + fs * 1.8;
+      const ch = Math.round(fs * 1.6);
+      ctx.globalAlpha = snapshot.danger ? 1 : 0.72;
+      slantRect(ctx, b.x, y - ch, cw, ch, ch * 0.32, "right");
+      ctx.fillStyle = UI.red;
+      ctx.fill();
+      ctx.fillStyle = UI.white;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, b.x + fs * 0.55, y - ch / 2 + 1);
     }
     ctx.restore();
   }
@@ -824,17 +862,17 @@ export class BoardRenderer {
       this.h / 2,
       Math.max(this.w, this.h) * 0.72,
     );
-    grad.addColorStop(0, "rgba(255,60,40,0)");
-    grad.addColorStop(1, `rgba(255,60,40,${alpha})`);
+    grad.addColorStop(0, "rgba(255,74,61,0)");
+    grad.addColorStop(1, `rgba(255,74,61,${alpha})`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.w, this.h);
   }
 
-  /** 大連鎖スローモー(D-051): 拡張ヒットストップ中だけ縁を金色に絞り、注目を中央へ集める */
+  /** 大連鎖スローモー(D-051): 拡張ヒットストップ中だけ縁をコバルトに絞り、注目を中央へ集める */
   private drawBigChainVignette(snapshot: PlayerSnapshot): void {
     if (!snapshot.bigChainImpact || this.reducedMotion) return;
     const ctx = this.ctx;
-    const pulse = 0.3 + 0.14 * Math.sin(this.pulseMs / 55);
+    const pulse = 0.34 + 0.14 * Math.sin(this.pulseMs / 55);
     const grad = ctx.createRadialGradient(
       this.w / 2,
       this.h / 2,
@@ -843,8 +881,8 @@ export class BoardRenderer {
       this.h / 2,
       Math.max(this.w, this.h) * 0.65,
     );
-    grad.addColorStop(0, "rgba(255,200,80,0)");
-    grad.addColorStop(1, `rgba(255,140,40,${pulse})`);
+    grad.addColorStop(0, "rgba(92,124,255,0)");
+    grad.addColorStop(1, `rgba(92,124,255,${pulse})`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.w, this.h);
   }
@@ -861,15 +899,24 @@ export class BoardRenderer {
   private drawIncomingWarning(snapshot: PlayerSnapshot): void {
     if (snapshot.incomingGarbage <= 0) return;
     const ctx = this.ctx;
-    const blink = this.reducedMotion ? 1 : 0.65 + 0.35 * Math.sin(this.pulseMs / 110);
-    const size = this.opts.drawText ? 17 : 11;
+    const small = !this.opts.drawText;
+    const blink = this.reducedMotion ? 1 : 0.7 + 0.3 * Math.sin(this.pulseMs / 110);
+    const size = small ? 10 : 15;
+    const label = `▼ 妨害 ${snapshot.incomingGarbage}`;
     ctx.save();
     ctx.globalAlpha = blink;
-    ctx.font = `900 ${size}px sans-serif`;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "top";
-    ctx.fillStyle = "#ff8a70";
-    ctx.fillText(`▼妨害 ${snapshot.incomingGarbage}`, this.w - this.opts.pad - 2, this.opts.pad + 2);
+    ctx.font = `900 ${size}px ${JP_FONT}`;
+    const ch = Math.round(size * 1.6);
+    const cw = ctx.measureText(label).width + size * 1.4;
+    const x = this.w - this.opts.pad - cw;
+    const y = this.opts.pad + 2;
+    slantRect(ctx, x, y, cw, ch, ch * 0.35);
+    ctx.fillStyle = UI.red;
+    ctx.fill();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = UI.white;
+    ctx.fillText(label, x + cw / 2, y + ch / 2 + 1);
     ctx.restore();
   }
 
@@ -978,7 +1025,7 @@ export class BoardRenderer {
     ctx.restore();
   }
 
-  /** 狙いが1つに決まった瞬間、照準の枠を外へ広げる */
+  /** 狙いが1つに決まった瞬間、ライムのかぎ括弧が外から吸い付く */
   private drawLockFx(dtMs: number): void {
     if (!this.lockFx) return;
     if (this.reducedMotion) {
@@ -986,26 +1033,29 @@ export class BoardRenderer {
       return;
     }
     this.lockFx.age += dtMs;
-    const t = this.lockFx.age / 240;
+    const t = this.lockFx.age / 200;
     const pos = this.displayPos.get(this.lockFx.id);
     if (t >= 1 || !pos) {
       this.lockFx = null;
       return;
     }
     const ctx = this.ctx;
+    const small = !this.opts.drawText;
     const w = this.opts.cellW - 6;
     const h = this.opts.cellH - 6;
-    const grow = 3 + 14 * easeOutCubic(t);
+    const off = (small ? 3 : 6) + (small ? 8 : 20) * (1 - easeOutCubic(t));
     ctx.save();
-    ctx.globalAlpha = 1 - t;
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1 + 3 * (1 - t);
-    roundRect(ctx, pos.x + 3 - grow, pos.y + 3 - grow, w + grow * 2, h + grow * 2, (this.opts.drawText ? 10 : 5) + grow / 2);
-    ctx.stroke();
+    ctx.globalAlpha = 0.35 + 0.65 * easeOutCubic(t);
+    ctx.strokeStyle = UI.lime;
+    cornerMarks(ctx, pos.x + 3 - off, pos.y + 3 - off, w + off * 2, h + off * 2, small ? 5 : 12, small ? 2 : 3);
+    // 吸い付いた瞬間にブロック全体をライムで一瞬照らす
+    ctx.globalAlpha = 0.28 * (1 - t);
+    ctx.fillStyle = UI.lime;
+    ctx.fillRect(pos.x + 3, pos.y + 3, w, h);
     ctx.restore();
   }
 
-  /** TYPE BURST: 光の帯が盤面を下から上へ走り抜ける */
+  /** TYPE BURST: ライムの光の帯が盤面を下から上へ走り抜ける */
   private drawSweep(dtMs: number): void {
     if (!this.sweep) return;
     if (this.reducedMotion) {
@@ -1022,8 +1072,8 @@ export class BoardRenderer {
     const y = this.h * (1.1 - easeOutCubic(t) * 1.3);
     const band = this.h * 0.28;
     const grad = ctx.createLinearGradient(0, y - band, 0, y + band * 0.3);
-    grad.addColorStop(0, "rgba(255,200,120,0)");
-    grad.addColorStop(0.75, "rgba(255,226,170,0.85)");
+    grad.addColorStop(0, "rgba(198,244,50,0)");
+    grad.addColorStop(0.75, "rgba(226,255,150,0.85)");
     grad.addColorStop(1, "rgba(255,255,255,0)");
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -1033,24 +1083,27 @@ export class BoardRenderer {
     ctx.restore();
   }
 
-  private blockStyle(block: BlockView): { fill: string; bright: string; dark: string } {
+  private blockStyle(block: BlockView): BlockStyle {
     if (block.kind === "bomb") return BOMB_STYLE;
-    if (block.kind === "garbage" || block.kind === "prism" || block.attribute === null) {
-      return block.kind === "prism"
-        ? { fill: "#5a4d8c", bright: "#cbb8ff", dark: "#332b52" }
-        : GARBAGE_STYLE;
-    }
+    if (block.kind === "prism") return PRISM_STYLE;
+    if (block.kind === "garbage" || block.attribute === null) return GARBAGE_STYLE;
     return ATTRIBUTE_STYLES[block.attribute];
   }
 
+  /**
+   * ブロックは角の立った平らな板(D-117)。下端に濃い帯で厚みを出し、
+   * 左上の斜めの札に属性の形を入れる。狙っているブロックはライムで囲む。
+   */
   private drawBlock(block: BlockView, x: number, y: number): void {
     const ctx = this.ctx;
     const style = this.blockStyle(block);
+    const small = !this.opts.drawText;
     const w = this.opts.cellW - 6;
     const h = this.opts.cellH - 6;
     const bx = x + 3;
     const by = y + 3;
-    const radius = this.opts.drawText ? 10 : 5;
+    const radius = small ? 2 : 3;
+    const base = small ? 2 : 5;
 
     ctx.save();
 
@@ -1065,120 +1118,155 @@ export class BoardRenderer {
       const grow = this.reducedMotion ? 2 : 2 + 9 * easeOutCubic(t);
       ctx.globalAlpha = 0.95 * (1 - t * 0.75);
       ctx.fillStyle = "#ffffff";
-      roundRect(ctx, bx - grow, by - grow, w + grow * 2, h + grow * 2, radius + grow / 2);
-      ctx.fill();
+      ctx.fillRect(bx - grow, by - grow, w + grow * 2, h + grow * 2);
       if (!this.reducedMotion) {
         ctx.globalAlpha = (1 - t) * 0.9;
         ctx.strokeStyle = style.bright;
         ctx.lineWidth = 4;
-        roundRect(ctx, bx - grow - 3, by - grow - 3, w + grow * 2 + 6, h + grow * 2 + 6, radius + grow / 2 + 3);
-        ctx.stroke();
+        ctx.strokeRect(bx - grow - 3, by - grow - 3, w + grow * 2 + 6, h + grow * 2 + 6);
       }
       ctx.restore();
       return;
     }
 
-    if (block.kind === "prism") {
-      const gradient = ctx.createLinearGradient(bx, by, bx, by + h);
-      // 4属性の虹グラデーション
-      gradient.addColorStop(0, "#ff8a70");
-      gradient.addColorStop(0.34, "#ffdf70");
-      gradient.addColorStop(0.67, "#5fe8b6");
-      gradient.addColorStop(1, "#6fc0ff");
-      ctx.fillStyle = gradient;
-    } else if (this.highContrast) {
-      // グラデーションより単色の方が文字とのコントラストを確保しやすい
-      ctx.fillStyle = style.fill;
-    } else {
-      const gradient = ctx.createLinearGradient(bx, by, bx, by + h);
-      gradient.addColorStop(0, style.fill);
-      gradient.addColorStop(1, style.dark);
-      ctx.fillStyle = gradient;
-    }
+    // 本体(平らな塗り)
     roundRect(ctx, bx, by, w, h, radius);
+    if (block.kind === "prism") {
+      const gradient = ctx.createLinearGradient(bx, by, bx + w, by + h);
+      PRISM_COLORS.forEach((c, i) => gradient.addColorStop(i / (PRISM_COLORS.length - 1), c));
+      ctx.fillStyle = gradient;
+    } else {
+      ctx.fillStyle = style.fill;
+    }
     ctx.fill();
 
+    ctx.save();
+    roundRect(ctx, bx, by, w, h, radius);
+    ctx.clip();
     if (block.kind === "prism") {
       // 文字を読みやすくする内側の暗幕
-      ctx.fillStyle = "rgba(16,19,33,0.55)";
-      roundRect(ctx, bx + 3, by + 3, w - 6, h - 6, radius - 3);
-      ctx.fill();
+      ctx.fillStyle = "rgba(15,19,31,0.72)";
+      ctx.fillRect(bx + 3, by + 3, w - 6, h - 6 - base);
     }
+    if (block.kind === "garbage") {
+      // 妨害ブロックは斜線で「ふさがれている」ことを示す
+      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.lineWidth = small ? 2 : 4;
+      const step = small ? 6 : 12;
+      ctx.beginPath();
+      for (let sx = bx - h; sx < bx + w; sx += step) {
+        ctx.moveTo(sx, by + h);
+        ctx.lineTo(sx + h, by);
+      }
+      ctx.stroke();
+    }
+    // 上端の光と下端の厚み
+    ctx.fillStyle = block.attribute === "light" ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.2)";
+    ctx.fillRect(bx, by, w, small ? 1 : 1.5);
+    ctx.fillStyle = style.dark;
+    ctx.fillRect(bx, by + h - base, w, base);
+    ctx.restore();
 
-    if (block.state === "locked") {
-      ctx.shadowColor = style.bright;
-      ctx.shadowBlur = 16;
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3;
-    } else if (block.state === "candidate") {
-      ctx.strokeStyle = "rgba(255,255,255,0.8)";
-      ctx.lineWidth = 2;
+    // 属性の札(左上の斜めの板)と形
+    if (small) {
+      ctx.globalAlpha = 0.85;
+      this.drawIcon(block, bx + 5, by + 5, 2.6, UI.white);
+      ctx.globalAlpha = 1;
     } else {
-      // High Contrast: 未選択ブロックの枠も常にはっきり見せる
-      ctx.strokeStyle = this.highContrast ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.14)";
-      ctx.lineWidth = this.highContrast ? 2 : 1;
+      ctx.save();
+      roundRect(ctx, bx, by, w, h, radius);
+      ctx.clip();
+      const k = Math.min(1, this.opts.cellW / 110);
+      slantRect(ctx, bx, by, 27 * k, 16 * k, 6 * k, "right");
+      ctx.fillStyle = style.dark;
+      ctx.fill();
+      ctx.restore();
+      this.drawIcon(block, bx + 10.5 * k, by + 8 * k, 4.6 * k, block.attribute === "light" ? UI.ink : UI.white);
     }
-    roundRect(ctx, bx, by, w, h, radius);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
 
-    const iconR = this.opts.drawText ? 6 : 3;
-    this.drawIcon(block, bx + iconR + 5, by + iconR + 5, iconR, style.bright);
+    // 状態ごとの縁取り
+    if (block.state === "locked") {
+      // 黒の縁の上にライムを重ね、黄色いブロックの上でも狙いがはっきり見えるようにする
+      ctx.strokeStyle = UI.ink;
+      ctx.lineWidth = small ? 3 : 6;
+      roundRect(ctx, bx + 1, by + 1, w - 2, h - 2, radius);
+      ctx.stroke();
+      ctx.strokeStyle = UI.lime;
+      ctx.lineWidth = small ? 2 : 3;
+      roundRect(ctx, bx - 1.5, by - 1.5, w + 3, h + 3, radius + 1);
+      ctx.stroke();
+      const off = small ? 3 : 6;
+      cornerMarks(ctx, bx - off, by - off, w + off * 2, h + off * 2, small ? 5 : 12, small ? 2 : 3);
+    } else if (block.state === "candidate") {
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx + 1, by + 1, w - 2, h - 2, radius);
+      ctx.stroke();
+    } else if (this.highContrast) {
+      // High Contrast: 未選択ブロックの縁も常にはっきり見せる
+      ctx.strokeStyle = "rgba(255,255,255,0.6)";
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx + 1, by + 1, w - 2, h - 2, radius);
+      ctx.stroke();
+    }
 
     if (this.opts.drawText) {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const layout = this.layoutText(block.displayText, w - 14);
-      ctx.font = `bold ${layout.size}px "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
+      ctx.font = `bold ${layout.size}px ${JP_FONT}`;
+      const darkText = style.text === UI.ink;
 
       const drawLine = (line: string, ly: number): void => {
-        if (this.highContrast) {
+        if (this.highContrast && !darkText) {
           // 縁取りでブロック色に関わらず視認性を確保する
           ctx.lineWidth = Math.max(3, layout.size / 6);
           ctx.strokeStyle = "rgba(8,10,20,0.9)";
           ctx.strokeText(line, bx + w / 2, ly, w - 10);
         }
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = style.text;
         ctx.fillText(line, bx + w / 2, ly, w - 10);
       };
 
       if (layout.lines.length === 1) {
         const ruby = this.furiganaFor(block.displayText, w - 16);
         if (ruby) {
-          drawLine(layout.lines[0]!, by + h / 2 + 8);
-          ctx.font = `bold ${ruby.size}px "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
-          const ry = by + h / 2 + 8 - layout.size / 2 - ruby.size / 2 - 2;
-          if (this.highContrast) {
+          drawLine(layout.lines[0]!, by + h / 2 + 7);
+          ctx.font = `bold ${ruby.size}px ${JP_FONT}`;
+          const ry = by + h / 2 + 7 - layout.size / 2 - ruby.size / 2 - 2;
+          if (this.highContrast && !darkText) {
             ctx.lineWidth = 3;
             ctx.strokeStyle = "rgba(8,10,20,0.9)";
             ctx.strokeText(ruby.text, bx + w / 2, ry, w - 16);
           }
-          ctx.fillStyle = "rgba(255,255,255,0.86)";
+          ctx.fillStyle = darkText ? "rgba(11,13,18,0.78)" : "rgba(255,255,255,0.86)";
           ctx.fillText(ruby.text, bx + w / 2, ry, w - 16);
         } else {
-          drawLine(layout.lines[0]!, by + h / 2 + 2);
+          drawLine(layout.lines[0]!, by + h / 2);
         }
       } else {
         const lineGap = layout.size + 3;
-        drawLine(layout.lines[0]!, by + h / 2 - lineGap / 2 + 2);
-        drawLine(layout.lines[1]!, by + h / 2 + lineGap / 2 + 2);
+        drawLine(layout.lines[0]!, by + h / 2 - lineGap / 2 + 1);
+        drawLine(layout.lines[1]!, by + h / 2 + lineGap / 2 + 1);
       }
 
+      // 打った分だけ下端の帯がライムで埋まる
       if ((block.state === "locked" || block.state === "candidate") && block.progress > 0) {
-        ctx.fillStyle = "rgba(0,0,0,0.4)";
-        ctx.fillRect(bx + 5, by + h - 10, w - 10, 6);
-        ctx.fillStyle = "#ffd75e";
-        ctx.fillRect(bx + 5, by + h - 10, (w - 10) * block.progress, 6);
+        const barH = base + 1;
+        ctx.fillStyle = "rgba(11,13,18,0.75)";
+        ctx.fillRect(bx, by + h - barH, w, barH);
+        ctx.fillStyle = block.state === "locked" ? UI.lime : "rgba(255,255,255,0.85)";
+        ctx.fillRect(bx, by + h - barH, w * block.progress, barH);
         if (block.state === "locked" && this.tipSparkPending && !this.reducedMotion) {
-          const tipX = bx + 5 + (w - 10) * block.progress;
-          const tipY = by + h - 7;
-          for (let i = 0; i < 4; i++) {
+          const tipX = bx + w * block.progress;
+          const tipY = by + h - barH / 2;
+          for (let i = 0; i < 5; i++) {
             const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
-            const speed = 120 + Math.random() * 160;
+            const speed = 120 + Math.random() * 180;
             this.pushParticle({
               kind: "spark", x: tipX, y: tipY,
               vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-              life: 160 + Math.random() * 120, size: 1.6, color: i % 2 === 0 ? "#ffd75e" : "#ffffff",
+              life: 160 + Math.random() * 120, size: 1.6, color: i % 2 === 0 ? UI.lime : "#ffffff",
               rot: 0, spin: 0, gravity: 300, drag: 3,
             });
           }
@@ -1187,8 +1275,8 @@ export class BoardRenderer {
     }
 
     if (this.missMs > 0 && (block.state === "locked" || block.state === "candidate")) {
-      ctx.globalAlpha = 0.5 * (this.missMs / 180);
-      ctx.fillStyle = "#ff4a3d";
+      ctx.globalAlpha = 0.55 * (this.missMs / 180);
+      ctx.fillStyle = UI.red;
       roundRect(ctx, bx, by, w, h, radius);
       ctx.fill();
       ctx.globalAlpha = 1;
@@ -1201,29 +1289,30 @@ export class BoardRenderer {
     const ctx = this.ctx;
     ctx.save();
     if (block.kind === "garbage") {
-      ctx.strokeStyle = color;
+      // 錠前
+      ctx.strokeStyle = GARBAGE_STYLE.bright;
       ctx.lineWidth = r * 0.4;
       ctx.beginPath();
       ctx.arc(x, y - r * 0.35, r * 0.65, Math.PI, 0);
       ctx.stroke();
-      ctx.fillStyle = color;
+      ctx.fillStyle = GARBAGE_STYLE.bright;
       ctx.fillRect(x - r, y - r * 0.2, r * 2, r * 1.5);
       ctx.restore();
       return;
     }
     if (block.kind === "bomb") {
-      // 爆弾: 黒球 + 火花
-      ctx.fillStyle = "#1a1d29";
+      // 爆弾: 球 + 導火線の火花
+      ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(x, y + r * 0.2, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#ffb054";
+      ctx.strokeStyle = UI.amber;
       ctx.lineWidth = r * 0.35;
       ctx.beginPath();
       ctx.moveTo(x + r * 0.4, y - r * 0.4);
       ctx.lineTo(x + r, y - r);
       ctx.stroke();
-      ctx.fillStyle = "#ffdf70";
+      ctx.fillStyle = "#FFE27A";
       ctx.beginPath();
       ctx.arc(x + r * 1.1, y - r * 1.1, r * 0.35, 0, Math.PI * 2);
       ctx.fill();
@@ -1233,9 +1322,9 @@ export class BoardRenderer {
     if (block.kind === "prism") {
       // 虹の菱形
       const grad = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
-      grad.addColorStop(0, "#ff8a70");
-      grad.addColorStop(0.5, "#ffdf70");
-      grad.addColorStop(1, "#6fc0ff");
+      grad.addColorStop(0, PRISM_COLORS[0]!);
+      grad.addColorStop(0.5, PRISM_COLORS[3]!);
+      grad.addColorStop(1, PRISM_COLORS[1]!);
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(x, y - r * 1.2);
@@ -1254,17 +1343,17 @@ export class BoardRenderer {
     switch (shape) {
       case "triangle":
         ctx.moveTo(x, y - r);
-        ctx.lineTo(x + r, y + r);
-        ctx.lineTo(x - r, y + r);
+        ctx.lineTo(x + r, y + r * 0.85);
+        ctx.lineTo(x - r, y + r * 0.85);
         break;
       case "circle":
-        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.arc(x, y, r * 0.9, 0, Math.PI * 2);
         break;
       case "diamond":
-        ctx.moveTo(x, y - r);
-        ctx.lineTo(x + r, y);
-        ctx.lineTo(x, y + r);
-        ctx.lineTo(x - r, y);
+        ctx.moveTo(x, y - r * 1.1);
+        ctx.lineTo(x + r * 1.1, y);
+        ctx.lineTo(x, y + r * 1.1);
+        ctx.lineTo(x - r * 1.1, y);
         break;
       case "star": {
         for (let i = 0; i < 10; i++) {
@@ -1301,7 +1390,7 @@ export class BoardRenderer {
     const maxSize = Math.round(12 * this.fontScale);
     const minSize = Math.round(9 * this.fontScale);
     for (let size = maxSize; size >= minSize; size -= 1) {
-      ctx.font = `bold ${size}px "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
+      ctx.font = `bold ${size}px ${JP_FONT}`;
       // 最小サイズでは横方向に2割まで詰めて収める(fillText の maxWidth で圧縮)
       const limit = size === minSize ? maxWidth * 1.2 : maxWidth;
       if (ctx.measureText(reading).width <= limit) {
@@ -1320,7 +1409,7 @@ export class BoardRenderer {
     const ctx = this.ctx;
 
     const fits = (t: string, size: number): boolean => {
-      ctx.font = `bold ${size}px "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
+      ctx.font = `bold ${size}px ${JP_FONT}`;
       return ctx.measureText(t).width <= maxWidth;
     };
 
@@ -1432,6 +1521,7 @@ export class BoardRenderer {
     this.particles = next;
   }
 
+  /** 衝撃波はブロックと同じ四角で広げる */
   private updateAndDrawRings(dtMs: number): void {
     if (this.reducedMotion) {
       this.rings = [];
@@ -1447,13 +1537,18 @@ export class BoardRenderer {
       ctx.globalAlpha = (1 - t) * 0.85;
       ctx.strokeStyle = ring.color;
       ctx.lineWidth = ring.width * (1 - t * 0.6);
-      ctx.beginPath();
-      ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
-      ctx.stroke();
+      const half = ring.r * 0.86;
+      ctx.strokeRect(ring.x - half, ring.y - half * 0.78, half * 2, half * 1.56);
       next.push(ring);
     }
     ctx.globalAlpha = 1;
     this.rings = next;
+  }
+
+  private popupFont(popup: Popup, size = popup.size): string {
+    return popup.numeric
+      ? `italic 800 ${size}px ${NUM_FONT}`
+      : `900 ${size}px ${JP_FONT}`;
   }
 
   private updateAndDrawPopups(dtMs: number): void {
@@ -1463,6 +1558,12 @@ export class BoardRenderer {
       popup.age += dtMs;
       if (popup.age >= popup.life) continue;
       const t = popup.age / popup.life;
+      const look = popup.look ?? "text";
+      if (look === "band") {
+        this.drawBandPopup(popup, t);
+        next.push(popup);
+        continue;
+      }
       // reduced-motion 時はポップアップをその場に固定し、拡大・浮上・フェードを
       // 行わない。イベントの内容自体は短時間そのまま表示して情報を残す。
       const anim = popup.anim ?? "rise";
@@ -1472,44 +1573,45 @@ export class BoardRenderer {
         // 大きく出て、一度沈んでから少し戻る(ハンコを押す動き)
         animationScale =
           t < 0.1 ? 1.9 - 0.98 * (t / 0.1) : t < 0.18 ? 0.92 + 0.12 * ((t - 0.1) / 0.08) : 1.04 - 0.04 * Math.min(1, (t - 0.18) / 0.1);
+      } else if (look === "chip") {
+        animationScale = t < 0.1 ? 0.8 + (t / 0.1) * 0.2 : 1;
       } else {
         animationScale = t < 0.15 ? 0.6 + (t / 0.15) * 0.55 : 1.15 - t * 0.15;
       }
-      const font = `900 ${popup.size}px "Arial Black", "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
-      const subFont = `900 ${Math.round(popup.size * 0.42)}px "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
+      const font = this.popupFont(popup);
+      const subSize = Math.round(Math.max(14, popup.size * 0.3));
+      const subFont = `900 ${subSize}px ${JP_FONT}`;
+      const subH = Math.round(subSize * 1.55);
+      // 斜体の数字は右へはみ出すので、札との間を広めに取る
+      const subGap = Math.round(popup.size * (popup.numeric ? 0.2 : 0.08)) + 4;
+
+      ctx.font = font;
+      const mainW = ctx.measureText(popup.text).width;
+      let subW = 0;
+      if (popup.sub) {
+        ctx.font = subFont;
+        subW = ctx.measureText(popup.sub).width + subSize * 1.3;
+      }
+      const chipH = Math.round(popup.size * 1.55);
+      const totalW = look === "chip" ? mainW + chipH * 1.1 : mainW + (popup.sub ? subGap + subW : 0);
 
       // Attract/Heroの小さなCanvasでは、大きな演出文字が枠から切れないよう制限する。
       let scale = animationScale;
       let popupX = popup.x;
-      let popupY = this.reducedMotion || anim === "stamp" ? popup.y : popup.y - t * (anim === "fly" ? 70 : 30);
+      let popupY = this.reducedMotion || anim === "stamp" ? popup.y : popup.y - t * (anim === "fly" ? 70 : look === "chip" ? 16 : 30);
       if (anim === "fly" && !this.reducedMotion) popupX += easeOutCubic(t) * 24;
       if (this.opts.popupBounds) {
         const margin = Math.max(12, this.opts.pad + 4);
         const availableWidth = popupSafeWidth(this.w, 1, margin);
-        ctx.font = font;
-        let measuredWidth = ctx.measureText(popup.text).width;
-        if (popup.sub) {
-          ctx.font = subFont;
-          measuredWidth += ctx.measureText(popup.sub).width + 6;
-        }
         // Leave a few logical pixels for the stroke and shadow. The resulting scale includes
         // the animation overshoot, so it remains inside the viewport at its largest frame.
         const visualSafety = 24;
-        scale = constrainPopupScale(
-          measuredWidth,
-          animationScale,
-          Math.max(24, availableWidth - visualSafety),
-        );
+        scale = constrainPopupScale(totalW, animationScale, Math.max(24, availableWidth - visualSafety));
 
-        const halfWidth = (measuredWidth * scale + visualSafety) / 2;
-        const safeLeft = margin;
-        const safeRight = this.w - margin;
-        popupX = Math.min(safeRight - halfWidth, Math.max(safeLeft + halfWidth, popupX));
-
+        const halfWidth = (totalW * scale + visualSafety) / 2;
+        popupX = Math.min(this.w - margin - halfWidth, Math.max(margin + halfWidth, popupX));
         const halfHeight = Math.max(12, popup.size * scale * 0.65);
-        const safeTop = margin;
-        const safeBottom = this.h - margin;
-        popupY = Math.min(safeBottom - halfHeight, Math.max(safeTop + halfHeight, popupY));
+        popupY = Math.min(this.h - margin - halfHeight, Math.max(margin + halfHeight, popupY));
       }
       ctx.save();
       ctx.globalAlpha = this.reducedMotion ? 1 : t > 0.72 ? 1 - (t - 0.72) / 0.28 : 1;
@@ -1519,11 +1621,11 @@ export class BoardRenderer {
       if (popup.lines && !this.reducedMotion && t < 0.45) {
         const a = (0.45 - t) / 0.45;
         ctx.save();
-        ctx.globalAlpha = a * 0.55;
-        ctx.strokeStyle = popup.color;
+        ctx.globalAlpha = a * 0.6;
+        ctx.strokeStyle = popup.subBg ?? popup.color;
         ctx.lineWidth = 3;
-        ctx.lineCap = "round";
-        const r1 = popup.size * 0.95;
+        ctx.lineCap = "butt";
+        const r1 = popup.size * 0.7;
         const r2 = r1 + 26 + 60 * (1 - a);
         for (let i = 0; i < 16; i++) {
           const ang = (i / 16) * Math.PI * 2 + 0.1;
@@ -1537,79 +1639,154 @@ export class BoardRenderer {
 
       ctx.scale(scale, scale);
       ctx.textBaseline = "middle";
-      ctx.font = font;
-      const mainW = ctx.measureText(popup.text).width;
-      let subW = 0;
-      if (popup.sub) {
-        ctx.font = subFont;
-        subW = ctx.measureText(popup.sub).width + 6;
-      }
-      const left = -(mainW + subW) / 2;
-      const drawPart = (text: string, x: number, y: number, f: string): void => {
-        ctx.font = f;
-        ctx.textAlign = "left";
-        if (popup.stroke !== false) {
-          ctx.lineWidth = Math.max(4, popup.size / 8);
-          ctx.lineJoin = "round";
-          ctx.strokeStyle = "rgba(10,12,24,0.85)";
-          ctx.strokeText(text, x, y);
+      ctx.textAlign = "left";
+
+      if (look === "chip") {
+        const cw = totalW;
+        slantRect(ctx, -cw / 2, -chipH / 2, cw, chipH, chipH * 0.35);
+        ctx.fillStyle = popup.bg ?? UI.cobalt;
+        ctx.fill();
+        if (popup.bg === UI.ink) {
+          ctx.strokeStyle = popup.color;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
         }
-        ctx.shadowColor = popup.color;
-        ctx.shadowBlur = this.reducedMotion ? 0 : popup.size >= 36 ? 18 : 0;
+        ctx.font = font;
         ctx.fillStyle = popup.color;
-        ctx.fillText(text, x, y);
-        ctx.shadowBlur = 0;
-      };
-      drawPart(popup.text, left, 0, font);
-      if (popup.sub) drawPart(popup.sub, left + mainW + 6, popup.size * 0.12, subFont);
+        ctx.textAlign = "center";
+        ctx.fillText(popup.text, 0, popup.numeric ? 2 : 1);
+        ctx.restore();
+        next.push(popup);
+        continue;
+      }
+
+      const left = -totalW / 2;
+      ctx.font = font;
+      if (popup.stroke !== false) {
+        ctx.lineWidth = Math.max(4, popup.size / 9);
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "rgba(11,13,18,0.92)";
+        ctx.strokeText(popup.text, left, 0);
+      }
+      ctx.shadowColor = popup.color;
+      ctx.shadowBlur = this.reducedMotion ? 0 : popup.size >= 36 ? 18 : 0;
+      ctx.fillStyle = popup.color;
+      ctx.fillText(popup.text, left, 0);
+      ctx.shadowBlur = 0;
+      if (popup.sub) {
+        // 「れんさ」は数字の右下に斜めの札で添える
+        const sx = left + mainW + subGap;
+        const sy = popup.size * 0.18 - subH / 2;
+        slantRect(ctx, sx, sy, subW, subH, subH * 0.35);
+        ctx.fillStyle = popup.subBg ?? UI.cobalt;
+        ctx.fill();
+        ctx.font = subFont;
+        ctx.fillStyle = popup.subFg ?? UI.white;
+        ctx.textAlign = "center";
+        ctx.fillText(popup.sub, sx + subW / 2, sy + subH / 2 + 1);
+      }
       ctx.restore();
       next.push(popup);
     }
     this.popups = next;
   }
 
+  /**
+   * 盤面を横切る帯。左から差し込まれ、最後は右へ抜ける(中継の速報テロップ)。
+   * 動きを減らす設定では、その場に出して消すだけにする。
+   */
+  private drawBandPopup(popup: Popup, t: number): void {
+    const ctx = this.ctx;
+    const bandH = Math.round(popup.size * 1.55);
+    const top = Math.max(0, Math.min(this.h - bandH, popup.y - bandH / 2));
+    let from = 0;
+    let to = this.w;
+    if (!this.reducedMotion) {
+      if (t < 0.12) to = this.w * easeOutCubic(t / 0.12);
+      else if (t > 0.84) from = this.w * easeOutCubic((t - 0.84) / 0.16);
+    }
+    if (to - from < 1) return;
+    const accent = Math.max(10, this.w * 0.045);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(from, top - 2, to - from, bandH + 4);
+    ctx.clip();
+    ctx.globalAlpha = 0.94;
+    ctx.fillStyle = popup.bg ?? UI.ink;
+    ctx.fillRect(0, top, this.w, bandH);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = popup.color;
+    ctx.fillRect(0, top - 2, this.w, 2);
+    ctx.fillRect(0, top + bandH, this.w, 2);
+    slantRect(ctx, -accent * 0.4, top, accent * 1.4, bandH, bandH * 0.3, "right");
+    ctx.fill();
+    slantRect(ctx, this.w - accent, top, accent * 1.4, bandH, bandH * 0.3, "left");
+    ctx.fill();
+
+    const font = this.popupFont(popup);
+    ctx.font = font;
+    const textW = ctx.measureText(popup.text).width;
+    const maxW = this.w - accent * 2 - 24;
+    const pop = this.reducedMotion ? 1 : t < 0.12 ? 1.18 - 0.18 * (t / 0.12) : 1;
+    const scale = Math.min(pop, maxW / Math.max(1, textW));
+    ctx.translate(this.w / 2, top + bandH / 2);
+    ctx.scale(scale, scale);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = popup.color;
+    ctx.fillText(popup.text, 0, popup.numeric ? 3 : 1);
+    ctx.restore();
+  }
+
   private drawOverlay(meta: FrameMeta): void {
     const ctx = this.ctx;
     if (meta.phase === "countdown") {
-      ctx.fillStyle = "rgba(10,12,24,0.72)";
+      ctx.fillStyle = "rgba(11,13,18,0.8)";
       ctx.fillRect(0, 0, this.w, this.h);
       const seconds = Math.max(1, Math.ceil(meta.countdownMsLeft / 1000));
       const frac = 1 - ((meta.countdownMsLeft % 1000) || 1000) / 1000;
-      const scale = this.reducedMotion ? 1 : 1 + frac * 0.25;
+      const scale = this.reducedMotion ? 1 : 1 + frac * 0.2;
       ctx.save();
       ctx.translate(this.w / 2, this.h / 2);
       ctx.scale(scale, scale);
-      ctx.font = "900 110px 'Arial Black', sans-serif";
+      ctx.font = `italic 800 160px ${NUM_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#ffffff";
-      ctx.fillText(String(seconds), 0, 0);
+      ctx.fillText(String(seconds), 0, 4);
       ctx.restore();
-      ctx.font = "bold 16px sans-serif";
+      // 1秒ごとに縮むライムの帯
+      const barW = 120 * (1 - frac);
+      slantRect(ctx, this.w / 2 - 60, this.h / 2 + 78, Math.max(8, barW), 8, 4);
+      ctx.fillStyle = UI.lime;
+      ctx.fill();
+      ctx.font = `bold 16px ${JP_FONT}`;
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(255,255,255,0.75)";
-      ctx.fillText("キーボードの英数入力モードで待機", this.w / 2, this.h / 2 + 96);
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.fillText("キーボードの英数入力モードで待機", this.w / 2, this.h / 2 + 116);
     } else if (meta.phase === "playing") {
       if (meta.elapsedMs < 650) {
-        ctx.font = "900 72px 'Arial Black', sans-serif";
+        ctx.font = `italic 800 110px ${NUM_FONT}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.globalAlpha = this.reducedMotion ? 1 : 1 - meta.elapsedMs / 650;
-        ctx.fillStyle = "#8ef5c9";
-        ctx.fillText("GO!", this.w / 2, this.h / 2);
+        ctx.fillStyle = UI.lime;
+        ctx.fillText("GO!", this.w / 2, this.h / 2 + 4);
         ctx.globalAlpha = 1;
       }
     } else if (meta.phase === "ended" && meta.endText) {
-      ctx.fillStyle = "rgba(10,12,24,0.6)";
+      ctx.fillStyle = "rgba(11,13,18,0.6)";
       ctx.fillRect(0, 0, this.w, this.h);
-      ctx.font = "900 52px 'Arial Black', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.shadowColor = meta.endColor ?? "#ffffff";
-      ctx.shadowBlur = 22;
-      ctx.fillStyle = meta.endColor ?? "#ffffff";
-      ctx.fillText(meta.endText, this.w / 2, this.h / 2);
-      ctx.shadowBlur = 0;
+      const color = meta.endColor ?? "#ffffff";
+      const ascii = /^[\x20-\x7e…]+$/.test(meta.endText);
+      this.drawBandPopup(
+        {
+          text: meta.endText, x: this.w / 2, y: this.h / 2, age: 0, life: 1,
+          size: ascii ? 72 : 52, color, bg: UI.ink, look: "band", numeric: ascii,
+        },
+        0.5,
+      );
     }
   }
 }
@@ -1629,4 +1806,57 @@ function roundRect(
   ctx.arcTo(x, y + h, x, y, r);
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
+}
+
+/**
+ * サイトのボタンや順位の札と同じ、斜めに切った四角の経路を作る。
+ * both=左右とも斜め / right=右端だけ斜め / left=左端だけ斜め
+ */
+function slantRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  s: number,
+  edges: "both" | "right" | "left" = "both",
+): void {
+  const leftCut = edges === "right" ? 0 : s;
+  const rightCut = edges === "left" ? 0 : s;
+  ctx.beginPath();
+  ctx.moveTo(x + leftCut, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w - rightCut, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+}
+
+/** 四隅のかぎ括弧。色は呼び出し側の strokeStyle を使う */
+function cornerMarks(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  len: number,
+  lineWidth: number,
+): void {
+  const l = Math.min(len, w / 2, h / 2);
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = "square";
+  ctx.lineJoin = "miter";
+  ctx.beginPath();
+  ctx.moveTo(x, y + l);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x + l, y);
+  ctx.moveTo(x + w - l, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + l);
+  ctx.moveTo(x + w, y + h - l);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + w - l, y + h);
+  ctx.moveTo(x + l, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x, y + h - l);
+  ctx.stroke();
 }

@@ -1,12 +1,57 @@
 import type { BurstTier } from "@type-burst/game-core";
 
 /**
- * Web Audio API による効果音シンセ。外部音源ファイルを使わない。
+ * Web Audio API による効果音シンセ。外部音源ファイルとループBGMは使わない(D-052)。
  * AudioContext はユーザー操作後に初期化する(ブラウザの自動再生制限対応)。
+ *
+ * D-116 で音作りを全面的に見直した:
+ *  - 出力段にコンプレッサーを置き、大連鎖やバーストで音が重なっても割れないようにする
+ *  - 連鎖・バースト・ファンファーレだけに短い残響(生成インパルス)を送り、打鍵音は乾いたまま
+ *  - すべての音に数msのアタックを付けてクリックノイズを消す
+ *  - 打鍵音は「1語の中で正しく打ち進めるほど音程が上がる」ため、入力の勢いが耳で分かる
+ *  - 連鎖音は段数ごとに和音が音階を上がり、深い連鎖ほど華やかになる
+ * 公開メソッド名と引数は従来どおりで、呼び出し側(GameController)は変更不要。
  */
+
+/** C メジャー・ペンタトニック(C D E G A)を複数オクターブ並べた周波数表 */
+const PENTATONIC: readonly number[] = (() => {
+  const steps = [0, 2, 4, 7, 9];
+  const out: number[] = [];
+  for (let octave = 0; octave < 4; octave++) {
+    for (const s of steps) out.push(261.63 * 2 ** (octave + s / 12));
+  }
+  return out;
+})();
+
+interface ToneOptions {
+  type?: OscillatorType;
+  gain?: number;
+  endFreq?: number;
+  delayMs?: number;
+  attackMs?: number;
+  /** 残響へ送る量(0〜1) */
+  reverb?: number;
+  detune?: number;
+}
+
+interface NoiseOptions {
+  delayMs?: number;
+  filter?: BiquadFilterType;
+  freq?: number;
+  endFreq?: number;
+  q?: number;
+  reverb?: number;
+  attackMs?: number;
+}
+
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private dry: GainNode | null = null;
+  private wet: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  /** 現在の語の中で連続して正しく打ったキー数。打鍵音の音程に使う */
+  private streak = 0;
   enabled = true;
 
   /** ユーザー操作イベント内で呼ぶこと */
@@ -16,142 +61,222 @@ export class SoundEngine {
       return;
     }
     try {
-      this.ctx = new AudioContext();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0.5;
-      this.master.connect(this.ctx.destination);
+      const ctx = new AudioContext();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 12;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.18;
+      comp.connect(ctx.destination);
+
+      const master = ctx.createGain();
+      master.gain.value = 0.55;
+      master.connect(comp);
+
+      const dry = ctx.createGain();
+      dry.gain.value = 1;
+      dry.connect(master);
+
+      const convolver = ctx.createConvolver();
+      convolver.buffer = this.makeImpulse(ctx, 1.4, 2.6);
+      const wet = ctx.createGain();
+      wet.gain.value = 0.32;
+      wet.connect(convolver);
+      convolver.connect(master);
+
+      const length = ctx.sampleRate; // 1秒分を使い回す
+      const noise = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+
+      this.ctx = ctx;
+      this.master = master;
+      this.dry = dry;
+      this.wet = wet;
+      this.noiseBuffer = noise;
     } catch {
       this.ctx = null;
     }
   }
 
-  private now(): number {
-    return this.ctx?.currentTime ?? 0;
+  private makeImpulse(ctx: AudioContext, seconds: number, decay: number): AudioBuffer {
+    const length = Math.floor(ctx.sampleRate * seconds);
+    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** decay;
+      }
+    }
+    return impulse;
   }
 
-  private tone(
-    freq: number,
-    durationMs: number,
-    options: {
-      type?: OscillatorType;
-      gain?: number;
-      endFreq?: number;
-      delayMs?: number;
-    } = {},
-  ): void {
-    if (!this.enabled || !this.ctx || !this.master) return;
-    const { type = "sine", gain = 0.15, endFreq, delayMs = 0 } = options;
-    const start = this.now() + delayMs / 1000;
+  private ready(): boolean {
+    return this.enabled && this.ctx !== null && this.dry !== null;
+  }
+
+  private route(node: AudioNode, reverb: number): void {
+    node.connect(this.dry!);
+    if (reverb > 0 && this.wet) {
+      const send = this.ctx!.createGain();
+      send.gain.value = reverb;
+      node.connect(send).connect(this.wet);
+    }
+  }
+
+  private tone(freq: number, durationMs: number, options: ToneOptions = {}): void {
+    if (!this.ready()) return;
+    const ctx = this.ctx!;
+    const { type = "sine", gain = 0.15, endFreq, delayMs = 0, attackMs = 4, reverb = 0, detune = 0 } = options;
+    const start = ctx.currentTime + delayMs / 1000;
+    const peak = start + attackMs / 1000;
     const end = start + durationMs / 1000;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
     osc.type = type;
+    osc.detune.value = detune;
     osc.frequency.setValueAtTime(freq, start);
     if (endFreq !== undefined) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), end);
     }
-    g.gain.setValueAtTime(gain, start);
-    g.gain.exponentialRampToValueAtTime(0.001, end);
-    osc.connect(g).connect(this.master);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(gain, peak);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    osc.connect(g);
+    this.route(g, reverb);
     osc.start(start);
-    osc.stop(end + 0.02);
+    osc.stop(end + 0.03);
   }
 
-  private noise(durationMs: number, gain: number, delayMs = 0): void {
-    if (!this.enabled || !this.ctx || !this.master) return;
-    const length = Math.max(1, Math.floor((this.ctx.sampleRate * durationMs) / 1000));
-    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / length);
-    }
-    const src = this.ctx.createBufferSource();
-    src.buffer = buffer;
-    const g = this.ctx.createGain();
-    g.gain.value = gain;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 2600;
-    src.connect(filter).connect(g).connect(this.master);
-    src.start(this.now() + delayMs / 1000);
+  private noise(durationMs: number, gain: number, options: NoiseOptions = {}): void {
+    if (!this.ready() || !this.noiseBuffer) return;
+    const ctx = this.ctx!;
+    const { delayMs = 0, filter = "lowpass", freq = 2600, endFreq, q = 0.8, reverb = 0, attackMs = 2 } = options;
+    const start = ctx.currentTime + delayMs / 1000;
+    const end = start + durationMs / 1000;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = ctx.createBiquadFilter();
+    f.type = filter;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(freq, start);
+    if (endFreq !== undefined) f.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), end);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(gain, start + attackMs / 1000);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    src.connect(f).connect(g);
+    this.route(g, reverb);
+    // バッファ内の開始位置をずらし、同じノイズの繰り返しに聞こえないようにする
+    src.start(start, Math.random() * 0.5, durationMs / 1000 + 0.05);
   }
 
-  keyTap(): void {
-    this.tone(1150 + Math.random() * 120, 40, { type: "square", gain: 0.035 });
+  /** 和音をわずかにずらして鳴らす(ストラム) */
+  private chord(freqs: readonly number[], durationMs: number, options: ToneOptions & { strumMs?: number } = {}): void {
+    const { strumMs = 18, delayMs = 0, ...rest } = options;
+    freqs.forEach((f, i) => this.tone(f, durationMs, { ...rest, delayMs: delayMs + i * strumMs }));
   }
 
   /**
-   * ミスキー(D-089で強化)。
-   *
-   * 元は triangle 150Hz / 80ms / gain 0.05 と非常に小さく、打鍵音に埋もれて
-   * ミスに気付けなかった。他の効果音は元のまま維持し、この音だけを次の3点で
-   * はっきりさせている:
-   *  1. のこぎり波にして倍音を増やし「ブッ」という濁りを作る(三角波は柔らかすぎた)
-   *  2. 音量を約3倍に上げ、打鍵音(gain 0.035の矩形波)に埋もれないようにする
-   *  3. 明確に下降させ、上昇形の正解音・ロック音と方向で区別する
-   * 基音は220Hz付近に置き、打鍵音(1150Hz超)とは音域そのものを分けている。
-   * 連打されても痛くないよう、長さは150ms程度に抑える。
+   * 正しい打鍵。メカニカルキーの「コトッ」という手応え(帯域を絞ったノイズの立ち上がり+短い胴鳴り)に、
+   * 語の中で打ち進めるほど上がる小さな音程を重ねる。
+   */
+  keyTap(): void {
+    const step = Math.min(this.streak, 11);
+    this.streak += 1;
+    this.noise(16, 0.11, { filter: "bandpass", freq: 3200 + step * 60, q: 1.4, attackMs: 1 });
+    this.tone(240, 38, { type: "sine", gain: 0.07, endFreq: 150, attackMs: 1 });
+    const pitch = PENTATONIC[5 + step] ?? 880;
+    this.tone(pitch, 55, { type: "triangle", gain: 0.03 + step * 0.002, attackMs: 2 });
+  }
+
+  /**
+   * ミスキー(D-089の設計を維持)。下降する濁った音で、上昇形の正解音と方向で区別する。
+   * 打ち進めた音程の流れもここで途切れさせる。
    */
   keyMiss(): void {
-    this.tone(220, 150, { type: "sawtooth", gain: 0.15, endFreq: 110 });
-    this.tone(165, 160, { type: "sawtooth", gain: 0.09, endFreq: 90, delayMs: 20 });
+    this.streak = 0;
+    this.tone(220, 150, { type: "sawtooth", gain: 0.13, endFreq: 110 });
+    this.tone(165, 160, { type: "sawtooth", gain: 0.08, endFreq: 90, delayMs: 20 });
+    this.noise(60, 0.05, { filter: "lowpass", freq: 900 });
   }
 
+  /** 狙いが1つに決まった。短く硬い「カチッ」+高い響き */
   targetLock(): void {
-    this.tone(720, 60, { type: "sine", gain: 0.07 });
-    this.tone(1080, 70, { type: "sine", gain: 0.05, delayMs: 40 });
+    this.noise(10, 0.08, { filter: "highpass", freq: 5000, attackMs: 1 });
+    this.tone(1320, 70, { type: "triangle", gain: 0.06 });
+    this.tone(1980, 110, { type: "sine", gain: 0.04, delayMs: 30, reverb: 0.2 });
   }
 
-  /** 爆発。連鎖が深いほど重く鳴る */
+  /**
+   * ブロック消去。低い衝撃(キック)+弾ける破裂音+明るいはじき音。
+   * 連鎖が深いほど低音と破裂音を太くする。
+   */
   explosion(chain: number): void {
-    const depth = Math.min(chain, 8);
-    this.noise(160 + depth * 20, 0.22 + depth * 0.02);
-    this.tone(200 + depth * 10, 220, { type: "sine", gain: 0.22, endFreq: 55 });
+    const depth = Math.min(Math.max(chain, 1), 8);
+    this.streak = 0;
+    this.tone(150, 160 + depth * 10, { type: "sine", gain: 0.3 + depth * 0.02, endFreq: 45, attackMs: 2 });
+    this.noise(140 + depth * 18, 0.2 + depth * 0.02, { filter: "bandpass", freq: 4200, endFreq: 700, q: 0.7, reverb: 0.12 });
+    this.noise(40, 0.12, { filter: "highpass", freq: 6000, attackMs: 1 });
+    const pluck = PENTATONIC[7 + Math.min(depth, 6)] ?? 784;
+    this.tone(pluck, 140, { type: "triangle", gain: 0.07, delayMs: 8, reverb: 0.15 });
   }
 
-  /** 連鎖ごとに音程が上がる(設計書 §15) */
+  /** 連鎖ごとに和音が音階を上がる(設計書 §15)。深い連鎖ほどきらめきを足す */
   chainStep(chain: number): void {
-    const scale = [523, 587, 659, 784, 880, 988, 1175, 1319, 1568, 1760];
-    const freq = scale[Math.min(chain - 1, scale.length - 1)] ?? 523;
-    this.tone(freq, 180, { type: "triangle", gain: 0.12 });
-    this.tone(freq * 1.5, 220, { type: "sine", gain: 0.06, delayMs: 60 });
+    const idx = Math.min(Math.max(chain - 1, 0), 9);
+    // 1連鎖目は中音域から始め、深い連鎖でも耳に刺さらない高さに収める
+    const root = PENTATONIC[3 + idx] ?? 392;
+    const third = PENTATONIC[5 + idx] ?? root * 1.25;
+    const fifth = PENTATONIC[6 + idx] ?? root * 1.5;
+    this.chord([root, third, fifth], 260 + idx * 20, { type: "triangle", gain: 0.08, strumMs: 22, reverb: 0.35 });
+    this.tone(root * 2, 320, { type: "sine", gain: 0.05, delayMs: 50, reverb: 0.4 });
+    if (chain >= 4) {
+      this.chord([root * 2, fifth * 2, root * 3], 420, { type: "sine", gain: 0.03, strumMs: 35, delayMs: 90, reverb: 0.6 });
+      this.noise(380, 0.05, { filter: "highpass", freq: 7000, delayMs: 60, reverb: 0.5, attackMs: 40 });
+    }
   }
 
   riseWarning(): void {
-    this.tone(310, 90, { type: "square", gain: 0.05 });
-    this.tone(310, 90, { type: "square", gain: 0.05, delayMs: 140 });
+    this.tone(330, 80, { type: "square", gain: 0.04 });
+    this.tone(330, 80, { type: "square", gain: 0.04, delayMs: 140 });
   }
 
   /** DANGER突入時の一度だけの警告音。低く短く、連打しても耳に刺さらない。 */
   danger(): void {
-    this.tone(180, 140, { type: "square", gain: 0.1, endFreq: 120 });
-    this.tone(120, 180, { type: "sawtooth", gain: 0.06, endFreq: 80, delayMs: 90 });
+    this.tone(180, 140, { type: "square", gain: 0.08, endFreq: 120 });
+    this.tone(120, 200, { type: "sawtooth", gain: 0.05, endFreq: 80, delayMs: 90 });
   }
 
   countdownTick(): void {
-    this.tone(660, 90, { type: "sine", gain: 0.1 });
+    this.tone(660, 90, { type: "triangle", gain: 0.09 });
+    this.noise(12, 0.04, { filter: "highpass", freq: 5000 });
   }
 
   gameStart(): void {
-    this.tone(880, 180, { type: "sine", gain: 0.14 });
-    this.tone(1320, 240, { type: "sine", gain: 0.1, delayMs: 90 });
+    this.streak = 0;
+    this.chord([523.25, 659.25, 783.99], 220, { type: "triangle", gain: 0.08, strumMs: 0 });
+    this.chord([1046.5, 1318.5], 360, { type: "sine", gain: 0.07, delayMs: 90, strumMs: 0, reverb: 0.4 });
+    this.tone(120, 180, { type: "sine", gain: 0.22, endFreq: 50 });
   }
 
   gameFinish(): void {
-    this.tone(523, 200, { type: "triangle", gain: 0.12 });
-    this.tone(659, 200, { type: "triangle", gain: 0.12, delayMs: 120 });
-    this.tone(784, 320, { type: "triangle", gain: 0.12, delayMs: 240 });
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, i) => this.tone(f, 260, { type: "triangle", gain: 0.09, delayMs: i * 110, reverb: 0.3 }));
+    this.chord([523.25, 783.99, 1046.5, 1318.5], 900, { type: "sine", gain: 0.05, delayMs: 440, strumMs: 15, reverb: 0.55 });
   }
 
+  /** ミスなしで1語を打ち切った */
   perfect(): void {
-    this.tone(1568, 120, { type: "sine", gain: 0.08 });
+    this.tone(1567.98, 110, { type: "sine", gain: 0.06, reverb: 0.3 });
+    this.tone(2093, 160, { type: "sine", gain: 0.045, delayMs: 55, reverb: 0.4 });
   }
 
   /** ゲージ満タン */
   burstReady(): void {
-    this.tone(880, 100, { type: "triangle", gain: 0.1 });
-    this.tone(1109, 100, { type: "triangle", gain: 0.1, delayMs: 90 });
-    this.tone(1319, 200, { type: "triangle", gain: 0.12, delayMs: 180 });
+    this.chord([880, 1108.7, 1318.5], 200, { type: "triangle", gain: 0.07, strumMs: 70, reverb: 0.3 });
+    this.noise(260, 0.04, { filter: "highpass", freq: 6000, attackMs: 120, reverb: 0.3 });
   }
 
   /**
@@ -160,85 +285,88 @@ export class SoundEngine {
    */
   burstTier(tier: BurstTier): void {
     if (tier === "power") {
-      this.tone(988, 110, { type: "triangle", gain: 0.1 });
-      this.tone(1480, 150, { type: "triangle", gain: 0.1, delayMs: 70 });
+      this.chord([987.77, 1479.98], 160, { type: "triangle", gain: 0.08, strumMs: 60, reverb: 0.3 });
     } else if (tier === "max") {
-      this.tone(784, 100, { type: "triangle", gain: 0.1 });
-      this.tone(1175, 110, { type: "triangle", gain: 0.11, delayMs: 65 });
-      this.tone(1568, 190, { type: "sine", gain: 0.12, delayMs: 130 });
+      this.chord([783.99, 1174.66, 1567.98, 2349.3], 220, { type: "triangle", gain: 0.07, strumMs: 55, reverb: 0.4 });
     }
   }
 
-  /** TYPE BURST 発動。段階が上がるほど低音と上昇音を少し強める。 */
+  /** TYPE BURST 発動。重い衝撃+広がる爆風+残響の長い和音。段階が上がるほど強くする。 */
   burst(tier: BurstTier = "ready"): void {
-    const intensity = tier === "max" ? 1.18 : tier === "power" ? 1.08 : 1;
-    this.noise(500, 0.34 * intensity);
-    this.tone(90, 600, { type: "sawtooth", gain: 0.26 * intensity, endFreq: 32 });
-    this.tone(
-      tier === "max" ? 2093 : tier === "power" ? 1960 : 1760,
-      350,
-      { type: "sine", gain: 0.1 * intensity, endFreq: 440, delayMs: 60 },
-    );
+    const k = tier === "max" ? 1.2 : tier === "power" ? 1.1 : 1;
+    this.streak = 0;
+    this.tone(110, 700, { type: "sine", gain: 0.42 * k, endFreq: 30, attackMs: 3 });
+    this.tone(70, 500, { type: "sawtooth", gain: 0.12 * k, endFreq: 30 });
+    this.noise(900, 0.3 * k, { filter: "lowpass", freq: 6000, endFreq: 300, reverb: 0.5 });
+    this.noise(60, 0.18, { filter: "highpass", freq: 5000, attackMs: 1 });
+    const top = tier === "max" ? 1046.5 : tier === "power" ? 987.77 : 880;
+    this.chord([top / 2, top * 0.75, top, top * 1.5], 1100, { type: "sawtooth", gain: 0.03 * k, strumMs: 0, delayMs: 40, reverb: 0.7 });
+    this.chord([top, top * 1.25, top * 1.5, top * 2], 900, { type: "triangle", gain: 0.05 * k, strumMs: 30, delayMs: 60, reverb: 0.6 });
   }
 
   /** 危険状態からの大連鎖脱出。短い上昇音で「自分の判断で救った」ことを伝える。 */
   clutchClear(depth: number): void {
     const base = Math.min(9, Math.max(0, depth - 5));
-    this.tone(620 + base * 24, 110, { type: "triangle", gain: 0.1 });
-    this.tone(930 + base * 30, 150, { type: "triangle", gain: 0.1, delayMs: 75 });
-    this.tone(1395 + base * 42, 220, { type: "sine", gain: 0.11, delayMs: 145 });
+    this.tone(620 + base * 24, 110, { type: "triangle", gain: 0.08 });
+    this.tone(930 + base * 30, 150, { type: "triangle", gain: 0.08, delayMs: 75 });
+    this.tone(1395 + base * 42, 260, { type: "sine", gain: 0.09, delayMs: 145, reverb: 0.4 });
   }
 
   garbageSend(): void {
-    this.tone(300, 220, { type: "sawtooth", gain: 0.08, endFreq: 900 });
+    this.tone(300, 220, { type: "sawtooth", gain: 0.06, endFreq: 900 });
+    this.noise(220, 0.06, { filter: "bandpass", freq: 800, endFreq: 4000 });
   }
 
   garbageLand(): void {
-    this.noise(110, 0.16);
-    this.tone(140, 150, { type: "sine", gain: 0.16, endFreq: 70 });
+    this.noise(120, 0.16, { filter: "lowpass", freq: 1200 });
+    this.tone(140, 170, { type: "sine", gain: 0.18, endFreq: 60 });
   }
 
   /** 選択キャンセル(ミス音より柔らかく) */
   cancel(): void {
-    this.tone(500, 70, { type: "sine", gain: 0.06, endFreq: 320 });
+    this.streak = 0;
+    this.tone(500, 70, { type: "sine", gain: 0.05, endFreq: 320 });
   }
 
-  /** 新しい行が降ってくる */
+  /** 新しい行が降ってきて積もる。柔らかい「トン」 */
   rowDrop(): void {
-    this.tone(220, 120, { type: "sine", gain: 0.07, endFreq: 120 });
+    this.tone(130, 120, { type: "sine", gain: 0.11, endFreq: 70, attackMs: 2 });
+    this.noise(50, 0.05, { filter: "lowpass", freq: 700 });
   }
 
   allClear(): void {
-    const notes = [784, 988, 1175, 1568];
-    notes.forEach((f, i) => this.tone(f, 200, { type: "triangle", gain: 0.12, delayMs: i * 90 }));
-    this.noise(300, 0.1, 360);
+    const notes = [783.99, 987.77, 1174.66, 1567.98];
+    notes.forEach((f, i) => this.tone(f, 220, { type: "triangle", gain: 0.09, delayMs: i * 85, reverb: 0.35 }));
+    this.chord([783.99, 987.77, 1174.66, 1567.98], 1000, { type: "sine", gain: 0.04, delayMs: 360, strumMs: 12, reverb: 0.6 });
+    this.noise(500, 0.06, { filter: "highpass", freq: 6500, delayMs: 340, reverb: 0.5, attackMs: 60 });
   }
 
   /** フィーバータイム開始(単発SFX。ループBGMは使わない, D-052) */
   feverStart(): void {
-    const notes = [660, 880, 1109, 1319];
-    notes.forEach((f, i) => this.tone(f, 140, { type: "sawtooth", gain: 0.14, delayMs: i * 70 }));
-    this.noise(220, 0.14, 90);
+    const notes = [659.25, 880, 1108.73, 1318.51];
+    notes.forEach((f, i) => this.tone(f, 150, { type: "sawtooth", gain: 0.055, delayMs: i * 65, reverb: 0.25 }));
+    this.chord([659.25, 830.61, 987.77, 1318.51], 700, { type: "triangle", gain: 0.05, delayMs: 260, strumMs: 0, reverb: 0.5 });
+    this.noise(420, 0.08, { filter: "bandpass", freq: 1500, endFreq: 7000, delayMs: 40, reverb: 0.4, attackMs: 80 });
   }
 
   /** フィーバータイム終了(単発SFX) */
   feverEnd(): void {
-    this.tone(880, 160, { type: "triangle", gain: 0.1, endFreq: 440 });
-    this.tone(523, 220, { type: "triangle", gain: 0.09, endFreq: 260, delayMs: 90 });
+    this.tone(880, 160, { type: "triangle", gain: 0.08, endFreq: 440 });
+    this.tone(523, 240, { type: "triangle", gain: 0.07, endFreq: 260, delayMs: 90, reverb: 0.3 });
   }
 
   levelUp(): void {
-    this.tone(659, 130, { type: "triangle", gain: 0.1 });
-    this.tone(880, 200, { type: "triangle", gain: 0.11, delayMs: 110 });
+    this.chord([659.25, 880, 1318.51], 260, { type: "triangle", gain: 0.07, strumMs: 70, reverb: 0.35 });
   }
 
   win(): void {
-    const notes = [523, 659, 784, 1046];
-    notes.forEach((f, i) => this.tone(f, 260, { type: "triangle", gain: 0.13, delayMs: i * 130 }));
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, i) => this.tone(f, 260, { type: "triangle", gain: 0.1, delayMs: i * 130, reverb: 0.3 }));
+    this.chord([523.25, 659.25, 783.99, 1046.5], 1100, { type: "sine", gain: 0.05, delayMs: 520, strumMs: 15, reverb: 0.6 });
   }
 
   lose(): void {
-    const notes = [392, 349, 311, 262];
-    notes.forEach((f, i) => this.tone(f, 300, { type: "triangle", gain: 0.11, delayMs: i * 150 }));
+    const notes = [392, 349.23, 311.13, 261.63];
+    notes.forEach((f, i) => this.tone(f, 300, { type: "triangle", gain: 0.09, delayMs: i * 150, reverb: 0.3 }));
   }
 }

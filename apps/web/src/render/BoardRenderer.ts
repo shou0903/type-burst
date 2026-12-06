@@ -115,7 +115,15 @@ const GARBAGE_STYLE = { fill: "#4a5164", bright: "#9aa3ba", dark: "#2c3140" };
 const BOMB_STYLE = { fill: "#3a3f52", bright: "#ffb054", dark: "#1e2130" };
 const PRISM_COLORS = ["#ff8a70", "#6fc0ff", "#5fe8b6", "#ffdf70"];
 
+/**
+ * 演出用の粒子(D-116)。
+ * shard=回転しながら落ちる破片 / spark=速度方向に伸びる光の筋(加算合成) /
+ * glow=消えた位置にふくらむ光 / dust=着地の土ぼこり / star=ノーミス時のきらめき
+ */
+type ParticleKind = "shard" | "spark" | "glow" | "dust" | "star";
+
 interface Particle {
+  kind: ParticleKind;
   x: number;
   y: number;
   vx: number;
@@ -124,6 +132,16 @@ interface Particle {
   life: number;
   size: number;
   color: string;
+  rot: number;
+  spin: number;
+  gravity: number;
+  drag: number;
+}
+
+const MAX_PARTICLES = 900;
+
+function easeOutCubic(t: number): number {
+  return 1 - (1 - t) ** 3;
 }
 
 interface Popup {
@@ -135,6 +153,12 @@ interface Popup {
   size: number;
   color: string;
   stroke?: boolean;
+  /** rise=浮き上がる / stamp=ハンコのように押される / fly=スコアへ飛んでいく */
+  anim?: "rise" | "stamp" | "fly";
+  /** 数字の右に小さく添える語(「れんさ」など) */
+  sub?: string;
+  /** 連鎖の勢いを示す集中線 */
+  lines?: boolean;
 }
 
 interface Ring {
@@ -208,6 +232,16 @@ export class BoardRenderer {
   fontScale = 1;
   /** 漢字を含む1行ブロックの上に読みがなを小さく添える(表示のみ) */
   showFurigana = true;
+  /** 正しい打鍵直後、狙っているブロックを一瞬押し込む残り時間 */
+  private pressMs = 0;
+  /** ミス直後、狙っているブロックを赤く光らせる残り時間 */
+  private missMs = 0;
+  private tipSparkPending = false;
+  private lockFx: { id: number; age: number } | null = null;
+  private clearStart = new Map<number, number>();
+  private landing = new Map<number, number>();
+  private falling = new Set<number>();
+  private sweep: { age: number; life: number } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, opts: RendererOptions) {
     const ctx = canvas.getContext("2d");
@@ -235,6 +269,10 @@ export class BoardRenderer {
     this.popups = [];
     this.rings = [];
     this.flashAlpha = 0;
+    this.lockFx = null;
+    this.sweep = null;
+    this.landing.clear();
+    this.falling.clear();
   }
 
   private cellX(col: number): number {
@@ -252,6 +290,16 @@ export class BoardRenderer {
 
   onEvent(event: GameEvent): void {
     switch (event.type) {
+      case "keyAccepted":
+        this.pressMs = 90;
+        this.tipSparkPending = true;
+        break;
+      case "keyRejected":
+        this.missMs = 180;
+        break;
+      case "targetLocked":
+        this.lockFx = { id: event.blockId, age: 0 };
+        break;
       case "blocksCleared": {
         let cx = 0;
         let cy = 0;
@@ -260,10 +308,27 @@ export class BoardRenderer {
           const y = this.cellY(b.row) + this.opts.cellH / 2;
           cx += x;
           cy += y;
-          this.spawnExplosion(x, y, b.attribute, b.kind);
+          this.spawnExplosion(x, y, b.attribute, b.kind, event.chain);
         }
         cx /= event.blocks.length;
         cy /= event.blocks.length;
+
+        // 消えたまとまりの中心から、その色の衝撃波を広げる
+        if (!this.reducedMotion && event.cause !== "burst") {
+          const first = event.blocks[0];
+          const ringColor = first?.attribute ? ATTRIBUTE_STYLES[first.attribute].bright : "#ffffff";
+          const k = this.opts.drawText ? 1 : 0.45;
+          this.rings.push({
+            x: cx,
+            y: cy,
+            r: 10 * k,
+            vr: (360 + Math.min(event.chain, 8) * 60) * k,
+            age: 0,
+            life: 380,
+            color: ringColor,
+            width: (5 + Math.min(event.chain, 6)) * k,
+          });
+        }
 
         if (!this.reducedMotion && (event.cause === "bomb" || event.cause === "burst")) {
           this.rings.push({
@@ -295,27 +360,31 @@ export class BoardRenderer {
         // スコアポップ
         if (this.opts.drawText && event.scoreGained > 0) {
           this.popups.push({
-            text: `+${event.scoreGained}`,
+            text: `+${event.scoreGained.toLocaleString("en-US")}`,
             x: cx,
-            y: cy + 26,
+            y: cy + 22,
             age: 0,
-            life: 650,
-            size: 20,
+            life: 760,
+            size: 22,
             color: "#ffd75e",
+            anim: "fly",
           });
         }
         // CHAIN 表示
         if (event.chain >= 1 && this.opts.drawText) {
-          const size = Math.min(38 + event.chain * 9, 96);
+          const size = Math.min(46 + event.chain * 10, 110);
           this.popups.push({
-            text: `${event.chain} CHAIN`,
+            text: String(event.chain),
+            sub: "れんさ",
             x: this.w / 2,
             y: this.h * 0.34,
             age: 0,
-            life: 800,
+            life: 900,
             size,
-            color: event.chain >= 5 ? "#ffd75e" : "#ffffff",
+            color: event.chain >= 7 ? "#ff8a70" : event.chain >= 4 ? "#ffd75e" : "#ffffff",
             stroke: true,
+            anim: "stamp",
+            lines: event.chain >= 3,
           });
         }
 
@@ -331,9 +400,13 @@ export class BoardRenderer {
         break;
       }
       case "phraseCompleted":
+        if (event.perfect && !this.reducedMotion) {
+          const pos = this.displayPos.get(event.blockId);
+          if (pos) this.spawnSparkles(pos.x + this.opts.cellW / 2, pos.y + this.opts.cellH / 2);
+        }
         if (event.perfect && this.opts.drawText) {
           this.popups.push({
-            text: "PERFECT",
+            text: "ノーミス!",
             x: this.w / 2,
             y: this.h * 0.2,
             age: 0,
@@ -345,7 +418,10 @@ export class BoardRenderer {
         }
         break;
       case "burstFired":
-        if (!this.reducedMotion) this.flash("#ffffff", 0.6);
+        if (!this.reducedMotion) {
+          this.flash("#ffffff", 0.6);
+          this.sweep = { age: 0, life: 560 };
+        }
         if (this.opts.drawText) {
           this.popups.push({
             text: "TYPE BURST!!",
@@ -405,7 +481,7 @@ export class BoardRenderer {
         }
         if (this.opts.drawText) {
           this.popups.push({
-            text: "ALL CLEAR!",
+            text: "全消し!",
             x: this.w / 2,
             y: this.h * 0.44,
             age: 0,
@@ -430,7 +506,7 @@ export class BoardRenderer {
         if (!this.reducedMotion) this.flash("#ffd75e", 0.5);
         if (this.opts.drawText) {
           this.popups.push({
-            text: "FEVER!!",
+            text: "フィーバー!!",
             x: this.w / 2,
             y: this.h * 0.42,
             age: 0,
@@ -444,7 +520,7 @@ export class BoardRenderer {
       case "feverEnded":
         if (this.opts.drawText) {
           this.popups.push({
-            text: "FEVER END",
+            text: "フィーバー終了",
             x: this.w / 2,
             y: this.h * 0.3,
             age: 0,
@@ -458,7 +534,7 @@ export class BoardRenderer {
       case "levelUp":
         if (this.opts.drawText) {
           this.popups.push({
-            text: `LEVEL ${event.level}`,
+            text: `レベル ${event.level}`,
             x: this.w / 2,
             y: this.h * 0.26,
             age: 0,
@@ -473,7 +549,7 @@ export class BoardRenderer {
       case "toppedOut":
         if (this.opts.drawText) {
           this.popups.push({
-            text: "OVERFLOW!",
+            text: "あふれた!",
             x: this.w / 2,
             y: this.h / 2,
             age: 0,
@@ -494,36 +570,104 @@ export class BoardRenderer {
     this.flashAlpha = Math.max(this.flashAlpha, alpha);
   }
 
+  private pushParticle(p: Omit<Particle, "age">): void {
+    if (this.particles.length >= MAX_PARTICLES) this.particles.splice(0, this.particles.length - MAX_PARTICLES + 1);
+    this.particles.push({ ...p, age: 0 });
+  }
+
   private spawnExplosion(
     x: number,
     y: number,
     attribute: Attribute | null,
     kind: BlockView["kind"],
+    chain = 1,
   ): void {
     // prefers-reduced-motion / 設定で動きを抑える場合、爆発の粒子は生成しない。
     // 連鎖やスコアの情報はポップアップ・HUDで残し、ランダムな視覚運動だけを省く。
     if (this.reducedMotion) return;
 
     let colors: string[];
+    let core = "#ffffff";
     if (kind === "bomb") colors = ["#ffb054", "#ff8a70", "#ffffff"];
     else if (kind === "prism") colors = PRISM_COLORS;
-    else if (attribute) colors = [ATTRIBUTE_STYLES[attribute].bright, "#ffffff"];
-    else colors = [GARBAGE_STYLE.bright, "#ffffff"];
+    else if (attribute) {
+      colors = [ATTRIBUTE_STYLES[attribute].bright, ATTRIBUTE_STYLES[attribute].fill, "#ffffff"];
+      core = ATTRIBUTE_STYLES[attribute].bright;
+    } else colors = [GARBAGE_STYLE.bright, "#ffffff"];
+    const pick = (): string => colors[Math.floor(Math.random() * colors.length)]!;
 
     const scale = this.opts.drawText ? 1 : 0.45;
-    const count = Math.round(18 * scale);
-    for (let i = 0; i < count; i++) {
+    const boost = 1 + Math.min(Math.max(chain, 1), 8) * 0.12;
+
+    // 消えた位置にふくらむ光
+    this.pushParticle({
+      kind: "glow", x, y, vx: 0, vy: 0, life: 280, size: this.opts.cellW * 0.6, color: core,
+      rot: 0, spin: 0, gravity: 0, drag: 0,
+    });
+    // 回転しながら落ちる破片
+    const shards = Math.round(12 * scale * boost);
+    for (let i = 0; i < shards; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = (70 + Math.random() * 280) * scale;
-      this.particles.push({
-        x,
-        y,
+      const speed = (90 + Math.random() * 300) * scale * boost;
+      this.pushParticle({
+        kind: "shard", x, y,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 70 * scale,
-        age: 0,
-        life: 450 + Math.random() * 350,
-        size: (3 + Math.random() * 5) * scale,
-        color: colors[Math.floor(Math.random() * colors.length)]!,
+        vy: Math.sin(angle) * speed - 120 * scale,
+        life: 520 + Math.random() * 380,
+        size: (4 + Math.random() * 6) * scale,
+        color: pick(),
+        rot: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 18, gravity: 820, drag: 0.6,
+      });
+    }
+    // 速度方向に伸びる光の筋
+    const sparks = Math.round(9 * scale * boost);
+    for (let i = 0; i < sparks; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (320 + Math.random() * 420) * scale * boost;
+      this.pushParticle({
+        kind: "spark", x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 220 + Math.random() * 200,
+        size: (1.6 + Math.random() * 1.6) * scale,
+        color: Math.random() < 0.5 ? "#ffffff" : pick(),
+        rot: 0, spin: 0, gravity: 120, drag: 3.2,
+      });
+    }
+  }
+
+  /** ノーミスで打ち切ったブロックの周りに散るきらめき */
+  private spawnSparkles(x: number, y: number): void {
+    const scale = this.opts.drawText ? 1 : 0.45;
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2 + Math.random() * 0.4;
+      const speed = (110 + Math.random() * 90) * scale;
+      this.pushParticle({
+        kind: "star", x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 40 * scale,
+        life: 520 + Math.random() * 200,
+        size: (7 + Math.random() * 5) * scale,
+        color: i % 2 === 0 ? "#8ef5c9" : "#ffffff",
+        rot: 0, spin: 0, gravity: 60, drag: 2.4,
+      });
+    }
+  }
+
+  /** 新しいブロックや落下したブロックが積もったときの土ぼこり */
+  private spawnDust(x: number, y: number): void {
+    const scale = this.opts.drawText ? 1 : 0.45;
+    for (let i = 0; i < 4; i++) {
+      const dir = i < 2 ? -1 : 1;
+      this.pushParticle({
+        kind: "dust",
+        x: x + dir * this.opts.cellW * 0.3, y,
+        vx: dir * (30 + Math.random() * 60) * scale,
+        vy: -(10 + Math.random() * 30) * scale,
+        life: 300 + Math.random() * 160,
+        size: (2.5 + Math.random() * 2.5) * scale,
+        color: "rgba(200,210,235,0.9)",
+        rot: 0, spin: 0, gravity: 40, drag: 3,
       });
     }
   }
@@ -548,6 +692,10 @@ export class BoardRenderer {
 
     this.drawBackground(snapshot);
     this.drawBlocks(snapshot, dtMs);
+    this.pressMs = Math.max(0, this.pressMs - dtMs);
+    this.missMs = Math.max(0, this.missMs - dtMs);
+    this.tipSparkPending = false;
+    this.drawLockFx(dtMs);
     this.drawDangerLine(snapshot);
     if (this.opts.demoCue && this.firstDraw) this.drawDemoCue();
     this.updateAndDrawParticles(dtMs);
@@ -557,6 +705,7 @@ export class BoardRenderer {
     this.drawBigChainVignette(snapshot);
     this.drawFeverOverlay(snapshot);
     this.drawIncomingWarning(snapshot);
+    this.drawSweep(dtMs);
     this.drawFlash(dtMs);
     if (this.opts.overlays) this.drawOverlay(meta);
 
@@ -658,7 +807,7 @@ export class BoardRenderer {
     if (this.opts.drawText) {
       ctx.font = "bold 11px sans-serif";
       ctx.fillStyle = snapshot.danger ? "rgba(255,90,70,0.95)" : "rgba(255,90,70,0.45)";
-      ctx.fillText("DANGER", this.opts.pad + 4, y - 5);
+      ctx.fillText("ここまで積もると終了", this.opts.pad + 4, y - 5);
     }
     ctx.restore();
   }
@@ -763,13 +912,125 @@ export class BoardRenderer {
       } else {
         pos.x += (targetX - pos.x) * smoothing;
         pos.y += (targetY - pos.y) * smoothing;
+        // 落ちてきたブロックが積もった瞬間に、つぶれと土ぼこりで重さを出す
+        const dy = targetY - pos.y;
+        if (dy > 6) {
+          this.falling.add(block.id);
+        } else if (this.falling.has(block.id) && Math.abs(dy) < 1.5) {
+          this.falling.delete(block.id);
+          pos.y = targetY;
+          this.landing.set(block.id, 0);
+          this.spawnDust(targetX + this.opts.cellW / 2, targetY + this.opts.cellH - 3);
+        }
       }
-      this.drawBlock(block, pos.x, pos.y);
+      this.drawBlockWithFx(block, pos.x, pos.y, dtMs);
     }
 
     for (const id of this.displayPos.keys()) {
       if (!alive.has(id)) this.displayPos.delete(id);
     }
+    for (const id of this.clearStart.keys()) {
+      if (!alive.has(id)) this.clearStart.delete(id);
+    }
+    for (const id of this.landing.keys()) {
+      if (!alive.has(id)) this.landing.delete(id);
+    }
+    for (const id of this.falling) {
+      if (!alive.has(id)) this.falling.delete(id);
+    }
+  }
+
+  /** 着地のつぶれ・打鍵の押し込みをブロック単位で掛ける(盤面全体は動かさない, D-105) */
+  private drawBlockWithFx(block: BlockView, x: number, y: number, dtMs: number): void {
+    let sx = 1;
+    let sy = 1;
+    let anchorBottom = false;
+    const land = this.landing.get(block.id);
+    if (land !== undefined) {
+      const t = land / 150;
+      if (t >= 1) {
+        this.landing.delete(block.id);
+      } else {
+        const k = Math.sin(Math.PI * t);
+        sy = 1 - 0.14 * k;
+        sx = 1 + 0.07 * k;
+        anchorBottom = true;
+        this.landing.set(block.id, land + dtMs);
+      }
+    }
+    if (block.state === "locked" && this.pressMs > 0 && !this.reducedMotion) {
+      const k = Math.sin(Math.PI * (1 - this.pressMs / 90));
+      sx *= 1 - 0.045 * k;
+      sy *= 1 - 0.06 * k;
+    }
+    if (sx === 1 && sy === 1) {
+      this.drawBlock(block, x, y);
+      return;
+    }
+    const ctx = this.ctx;
+    const cx = x + this.opts.cellW / 2;
+    const cy = anchorBottom ? y + this.opts.cellH - 3 : y + this.opts.cellH / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sx, sy);
+    ctx.translate(-cx, -cy);
+    this.drawBlock(block, x, y);
+    ctx.restore();
+  }
+
+  /** 狙いが1つに決まった瞬間、照準の枠を外へ広げる */
+  private drawLockFx(dtMs: number): void {
+    if (!this.lockFx) return;
+    if (this.reducedMotion) {
+      this.lockFx = null;
+      return;
+    }
+    this.lockFx.age += dtMs;
+    const t = this.lockFx.age / 240;
+    const pos = this.displayPos.get(this.lockFx.id);
+    if (t >= 1 || !pos) {
+      this.lockFx = null;
+      return;
+    }
+    const ctx = this.ctx;
+    const w = this.opts.cellW - 6;
+    const h = this.opts.cellH - 6;
+    const grow = 3 + 14 * easeOutCubic(t);
+    ctx.save();
+    ctx.globalAlpha = 1 - t;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1 + 3 * (1 - t);
+    roundRect(ctx, pos.x + 3 - grow, pos.y + 3 - grow, w + grow * 2, h + grow * 2, (this.opts.drawText ? 10 : 5) + grow / 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** TYPE BURST: 光の帯が盤面を下から上へ走り抜ける */
+  private drawSweep(dtMs: number): void {
+    if (!this.sweep) return;
+    if (this.reducedMotion) {
+      this.sweep = null;
+      return;
+    }
+    this.sweep.age += dtMs;
+    const t = this.sweep.age / this.sweep.life;
+    if (t >= 1) {
+      this.sweep = null;
+      return;
+    }
+    const ctx = this.ctx;
+    const y = this.h * (1.1 - easeOutCubic(t) * 1.3);
+    const band = this.h * 0.28;
+    const grad = ctx.createLinearGradient(0, y - band, 0, y + band * 0.3);
+    grad.addColorStop(0, "rgba(255,200,120,0)");
+    grad.addColorStop(0.75, "rgba(255,226,170,0.85)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 1 - t * 0.8;
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, y - band, this.w, band * 1.3);
+    ctx.restore();
   }
 
   private blockStyle(block: BlockView): { fill: string; bright: string; dark: string } {
@@ -794,10 +1055,25 @@ export class BoardRenderer {
     ctx.save();
 
     if (block.state === "clearing") {
-      ctx.globalAlpha = 0.9;
+      // 白く光りながらふくらんで弾ける。始まった時刻をブロックごとに覚えておく
+      let start = this.clearStart.get(block.id);
+      if (start === undefined) {
+        start = this.pulseMs;
+        this.clearStart.set(block.id, start);
+      }
+      const t = this.reducedMotion ? 0 : Math.min(1, (this.pulseMs - start) / 200);
+      const grow = this.reducedMotion ? 2 : 2 + 9 * easeOutCubic(t);
+      ctx.globalAlpha = 0.95 * (1 - t * 0.75);
       ctx.fillStyle = "#ffffff";
-      roundRect(ctx, bx - 2, by - 2, w + 4, h + 4, radius);
+      roundRect(ctx, bx - grow, by - grow, w + grow * 2, h + grow * 2, radius + grow / 2);
       ctx.fill();
+      if (!this.reducedMotion) {
+        ctx.globalAlpha = (1 - t) * 0.9;
+        ctx.strokeStyle = style.bright;
+        ctx.lineWidth = 4;
+        roundRect(ctx, bx - grow - 3, by - grow - 3, w + grow * 2 + 6, h + grow * 2 + 6, radius + grow / 2 + 3);
+        ctx.stroke();
+      }
       ctx.restore();
       return;
     }
@@ -893,7 +1169,29 @@ export class BoardRenderer {
         ctx.fillRect(bx + 5, by + h - 10, w - 10, 6);
         ctx.fillStyle = "#ffd75e";
         ctx.fillRect(bx + 5, by + h - 10, (w - 10) * block.progress, 6);
+        if (block.state === "locked" && this.tipSparkPending && !this.reducedMotion) {
+          const tipX = bx + 5 + (w - 10) * block.progress;
+          const tipY = by + h - 7;
+          for (let i = 0; i < 4; i++) {
+            const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+            const speed = 120 + Math.random() * 160;
+            this.pushParticle({
+              kind: "spark", x: tipX, y: tipY,
+              vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+              life: 160 + Math.random() * 120, size: 1.6, color: i % 2 === 0 ? "#ffd75e" : "#ffffff",
+              rot: 0, spin: 0, gravity: 300, drag: 3,
+            });
+          }
+        }
       }
+    }
+
+    if (this.missMs > 0 && (block.state === "locked" || block.state === "candidate")) {
+      ctx.globalAlpha = 0.5 * (this.missMs / 180);
+      ctx.fillStyle = "#ff4a3d";
+      roundRect(ctx, bx, by, w, h, radius);
+      ctx.fill();
+      ctx.globalAlpha = 1;
     }
 
     ctx.restore();
@@ -1061,15 +1359,76 @@ export class BoardRenderer {
     for (const p of this.particles) {
       p.age += dtMs;
       if (p.age >= p.life) continue;
-      p.vy += 560 * dt;
+      const t = p.age / p.life;
+      const damp = Math.exp(-p.drag * dt);
+      p.vx *= damp;
+      p.vy = p.vy * damp + p.gravity * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      ctx.globalAlpha = 1 - p.age / p.life;
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      p.rot += p.spin * dt;
+      ctx.save();
+      switch (p.kind) {
+        case "shard": {
+          ctx.globalAlpha = t > 0.6 ? 1 - (t - 0.6) / 0.4 : 1;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size * 0.35, p.size, p.size * 0.7);
+          break;
+        }
+        case "spark": {
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 1 - t;
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = p.size;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035);
+          ctx.stroke();
+          break;
+        }
+        case "glow": {
+          const r = p.size * (0.5 + easeOutCubic(t) * 0.9);
+          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+          grad.addColorStop(0, "rgba(255,255,255,0.9)");
+          grad.addColorStop(0.35, p.color);
+          grad.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = (1 - t) * 0.7;
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case "dust": {
+          ctx.globalAlpha = (1 - t) * 0.5;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (1 + t), 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case "star": {
+          const s = p.size * (t < 0.3 ? t / 0.3 : 1 - (t - 0.3) * 0.8);
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 1 - t * 0.6;
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 2;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(p.x - s, p.y);
+          ctx.lineTo(p.x + s, p.y);
+          ctx.moveTo(p.x, p.y - s);
+          ctx.lineTo(p.x, p.y + s);
+          ctx.stroke();
+          break;
+        }
+      }
+      ctx.restore();
       next.push(p);
     }
-    ctx.globalAlpha = 1;
     this.particles = next;
   }
 
@@ -1106,21 +1465,33 @@ export class BoardRenderer {
       const t = popup.age / popup.life;
       // reduced-motion 時はポップアップをその場に固定し、拡大・浮上・フェードを
       // 行わない。イベントの内容自体は短時間そのまま表示して情報を残す。
-      const animationScale = this.reducedMotion
-        ? 1
-        : t < 0.15
-          ? 0.6 + (t / 0.15) * 0.55
-          : 1.15 - t * 0.15;
+      const anim = popup.anim ?? "rise";
+      let animationScale: number;
+      if (this.reducedMotion) animationScale = 1;
+      else if (anim === "stamp") {
+        // 大きく出て、一度沈んでから少し戻る(ハンコを押す動き)
+        animationScale =
+          t < 0.1 ? 1.9 - 0.98 * (t / 0.1) : t < 0.18 ? 0.92 + 0.12 * ((t - 0.1) / 0.08) : 1.04 - 0.04 * Math.min(1, (t - 0.18) / 0.1);
+      } else {
+        animationScale = t < 0.15 ? 0.6 + (t / 0.15) * 0.55 : 1.15 - t * 0.15;
+      }
+      const font = `900 ${popup.size}px "Arial Black", "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
+      const subFont = `900 ${Math.round(popup.size * 0.42)}px "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
 
       // Attract/Heroの小さなCanvasでは、大きな演出文字が枠から切れないよう制限する。
       let scale = animationScale;
       let popupX = popup.x;
-      let popupY = this.reducedMotion ? popup.y : popup.y - t * 30;
+      let popupY = this.reducedMotion || anim === "stamp" ? popup.y : popup.y - t * (anim === "fly" ? 70 : 30);
+      if (anim === "fly" && !this.reducedMotion) popupX += easeOutCubic(t) * 24;
       if (this.opts.popupBounds) {
         const margin = Math.max(12, this.opts.pad + 4);
         const availableWidth = popupSafeWidth(this.w, 1, margin);
-        ctx.font = `900 ${popup.size}px "Arial Black", sans-serif`;
-        const measuredWidth = ctx.measureText(popup.text).width;
+        ctx.font = font;
+        let measuredWidth = ctx.measureText(popup.text).width;
+        if (popup.sub) {
+          ctx.font = subFont;
+          measuredWidth += ctx.measureText(popup.sub).width + 6;
+        }
         // Leave a few logical pixels for the stroke and shadow. The resulting scale includes
         // the animation overshoot, so it remains inside the viewport at its largest frame.
         const visualSafety = 24;
@@ -1141,21 +1512,56 @@ export class BoardRenderer {
         popupY = Math.min(safeBottom - halfHeight, Math.max(safeTop + halfHeight, popupY));
       }
       ctx.save();
-      ctx.globalAlpha = this.reducedMotion ? 1 : t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
+      ctx.globalAlpha = this.reducedMotion ? 1 : t > 0.72 ? 1 - (t - 0.72) / 0.28 : 1;
       ctx.translate(popupX, popupY);
-      ctx.scale(scale, scale);
-      ctx.font = `900 ${popup.size}px "Arial Black", sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      if (popup.stroke !== false) {
-        ctx.lineWidth = Math.max(4, popup.size / 8);
-        ctx.strokeStyle = "rgba(10,12,24,0.85)";
-        ctx.strokeText(popup.text, 0, 0);
+
+      // 連鎖の勢いを示す集中線(最初の一瞬だけ)
+      if (popup.lines && !this.reducedMotion && t < 0.45) {
+        const a = (0.45 - t) / 0.45;
+        ctx.save();
+        ctx.globalAlpha = a * 0.55;
+        ctx.strokeStyle = popup.color;
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        const r1 = popup.size * 0.95;
+        const r2 = r1 + 26 + 60 * (1 - a);
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2 + 0.1;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * r1 * 1.6, Math.sin(ang) * r1 * 0.8);
+          ctx.lineTo(Math.cos(ang) * r2 * 1.6, Math.sin(ang) * r2 * 0.8);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
-      ctx.shadowColor = popup.color;
-      ctx.shadowBlur = this.reducedMotion ? 0 : popup.size >= 36 ? 18 : 0;
-      ctx.fillStyle = popup.color;
-      ctx.fillText(popup.text, 0, 0);
+
+      ctx.scale(scale, scale);
+      ctx.textBaseline = "middle";
+      ctx.font = font;
+      const mainW = ctx.measureText(popup.text).width;
+      let subW = 0;
+      if (popup.sub) {
+        ctx.font = subFont;
+        subW = ctx.measureText(popup.sub).width + 6;
+      }
+      const left = -(mainW + subW) / 2;
+      const drawPart = (text: string, x: number, y: number, f: string): void => {
+        ctx.font = f;
+        ctx.textAlign = "left";
+        if (popup.stroke !== false) {
+          ctx.lineWidth = Math.max(4, popup.size / 8);
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = "rgba(10,12,24,0.85)";
+          ctx.strokeText(text, x, y);
+        }
+        ctx.shadowColor = popup.color;
+        ctx.shadowBlur = this.reducedMotion ? 0 : popup.size >= 36 ? 18 : 0;
+        ctx.fillStyle = popup.color;
+        ctx.fillText(text, x, y);
+        ctx.shadowBlur = 0;
+      };
+      drawPart(popup.text, left, 0, font);
+      if (popup.sub) drawPart(popup.sub, left + mainW + 6, popup.size * 0.12, subFont);
       ctx.restore();
       next.push(popup);
     }

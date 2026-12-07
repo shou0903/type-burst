@@ -29,6 +29,16 @@
       "permanent": true
     },
     {
+      "source": "/press/images/play-input-1920x1204.png",
+      "destination": "/press/images/play-input-1920x1200.png",
+      "permanent": true
+    },
+    {
+      "source": "/press/images/chain-1920x1204.png",
+      "destination": "/press/images/chain-1920x1200.png",
+      "permanent": true
+    },
+    {
       "source": "/guides/index.html",
       "destination": "/guides",
       "permanent": true

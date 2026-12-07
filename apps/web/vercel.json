@@ -39,6 +39,11 @@
       "permanent": true
     },
     {
+      "source": "/press/logos/type-burst-logo-key-visual.png",
+      "destination": "/press/logos/type-burst-key-visual-1920x1080.png",
+      "permanent": true
+    },
+    {
       "source": "/guides/index.html",
       "destination": "/guides",
       "permanent": true

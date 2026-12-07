@@ -14,6 +14,7 @@ import { TypingAutomaton } from "@type-burst/typing-engine";
 import { BoardRenderer, MAIN_RENDERER_OPTIONS, MINI_RENDERER_OPTIONS, type FrameMeta } from "../render/BoardRenderer";
 import { SoundEngine } from "../audio/SoundEngine";
 import { DAILY_TIME_LIMIT_MS, dailySeed } from "../daily";
+import type { ChallengeRef } from "../challenge";
 import {
   advanceFocusProgress,
   createFocusProgress,
@@ -22,13 +23,19 @@ import {
 } from "../focusContract";
 
 export type GameMode =
-  | { type: "survival"; difficulty: SurvivalDifficulty; focusGoal?: FocusGoalId }
+  | {
+      type: "survival";
+      difficulty: SurvivalDifficulty;
+      focusGoal?: FocusGoalId;
+      /** 勝負リンク(D-123)。あれば同じ盤面(Seed)で始める */
+      challenge?: ChallengeRef;
+    }
   | { type: "daily"; challengeId: string; ranked: boolean; attemptToken?: string }
   | { type: "duel"; difficulty: CpuDifficulty }
   | { type: "tutorial" };
 
 export type GameResult =
-  | { mode: "survival"; summary: SurvivalSummary; focus?: FocusProgress }
+  | { mode: "survival"; summary: SurvivalSummary; focus?: FocusProgress; challenge?: ChallengeRef }
   | {
       mode: "daily";
       summary: SurvivalSummary;
@@ -107,7 +114,9 @@ export class GameController {
     const seed =
       options.mode.type === "daily"
         ? dailySeed(options.mode.challengeId)
-        : `${options.mode.type}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+        : options.mode.type === "survival" && options.mode.challenge
+          ? options.mode.challenge.seed
+          : `${options.mode.type}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
     this.game =
       options.mode.type === "survival"
         ? new SurvivalGame(seed, PHRASES, GARBAGE_PHRASES, options.mode.difficulty, DEFAULT_CONFIG, {
@@ -438,6 +447,9 @@ export class GameController {
             mode: "survival",
             summary: event.summary,
             ...(this.focusProgress ? { focus: this.focusProgress } : {}),
+            ...(this.options.mode.type === "survival" && this.options.mode.challenge
+              ? { challenge: this.options.mode.challenge }
+              : {}),
           });
         }
         break;

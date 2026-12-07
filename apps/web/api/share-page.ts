@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { SHARE_ID_PATTERN, escapeHtml, getRedis, shareMetaKey } from "./_shared/shareStore.js";
 import {
   HOME_SHARE_TARGET,
+  isChallengeShareTarget,
   isDailyShareTarget,
   normalizeShareTarget,
 } from "../shareTarget.js";
@@ -68,19 +69,33 @@ export function renderHtml(input: {
   const pageTitle = `${title}｜TYPE BURST`;
   const targetPath = escapeHtml(input.targetPath);
   const dailyTarget = isDailyShareTarget(input.targetPath);
-  const ctaLabel = dailyTarget ? "今日の2分勝負に挑戦" : "この記録に挑戦する";
+  const challengeTarget = isChallengeShareTarget(input.targetPath);
+  // ボタンの文言は、押した先で実際に起きることだけを書く。
+  const ctaLabel = challengeTarget
+    ? "同じ盤面で勝負する"
+    : dailyTarget
+      ? "今日の2分勝負に挑戦"
+      : "TYPE BURSTで遊ぶ";
+  const lede = challengeTarget
+    ? "このリンクを開いた人は、記録を出した人とまったく同じ盤面から始まるサバイバルで勝負できます。スコアをこえたら勝ち。順位はこのリンクの中だけで競います。"
+    : dailyTarget
+      ? "今日のチャレンジは、全員が同じ盤面に挑む2分勝負です。登録なしで、すぐに順位に参加できます。"
+      : "TYPE BURST は、日本語をローマ字で打ってブロックを消し、同じ色をつなげて連鎖させるタイピング×連鎖パズルです。";
 
   return `<!doctype html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="theme-color" content="#090c17" />
+<meta name="theme-color" content="#ECEEF1" />
 <title>${escapeHtml(pageTitle)}</title>
 <meta name="description" content="${description}" />
 <meta name="robots" content="noindex,follow" />
 <link rel="canonical" href="${ORIGIN}/r/${input.id}" />
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Murecho:wght@500;700;900&display=swap" />
 
 <meta property="og:type" content="article" />
 <meta property="og:locale" content="ja_JP" />
@@ -90,7 +105,7 @@ export function renderHtml(input: {
 <meta property="og:url" content="${ORIGIN}/r/${input.id}" />
 <meta property="og:image" content="${imageUrl}" />
 <meta property="og:image:secure_url" content="${imageUrl}" />
-<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:type" content="${input.found ? "image/jpeg" : "image/png"}" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="${title}" />
@@ -105,72 +120,50 @@ export function renderHtml(input: {
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
-  min-height:100vh;
-  background:
-    radial-gradient(1100px 620px at 50% -10%, rgba(194,64,47,.24), transparent 62%),
-    radial-gradient(900px 520px at 12% 108%, rgba(31,109,194,.20), transparent 60%),
-    linear-gradient(170deg,#0b0f1c 0%,#090c17 55%,#05070e 100%);
-  color:#edf4ff;
-  font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",system-ui,sans-serif;
-  display:flex;flex-direction:column;align-items:center;
-  padding:40px 20px 64px;
+  min-height:100vh;background:#ECEEF1;color:#0B0D12;
+  font-family:"Murecho","Yu Gothic UI","Hiragino Sans","Meiryo",system-ui,sans-serif;
+  display:flex;flex-direction:column;align-items:center;padding:28px 20px 56px;
 }
-.rp-shell{width:100%;max-width:760px;display:flex;flex-direction:column;align-items:center;gap:28px}
-.rp-brand{
-  font-family:"Helvetica Neue",Arial,sans-serif;font-weight:800;font-size:26px;
-  letter-spacing:.24em;text-decoration:none;color:#edf4ff;
-}
-.rp-brand span{color:#ff8a70}
-.rp-card{
-  width:100%;border-radius:18px;overflow:hidden;
-  border:1px solid rgba(255,138,112,.28);
-  box-shadow:0 28px 70px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04) inset;
-  background:#080b14;line-height:0;
-}
+.rp-shell{width:100%;max-width:760px;display:flex;flex-direction:column;align-items:center;gap:24px}
+.rp-brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:#0B0D12}
+.rp-brand img{width:40px;height:40px;border-radius:8px;display:block}
+.rp-brand span{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-style:italic;font-weight:800;font-size:30px;letter-spacing:.01em}
+.rp-card{width:100%;background:#fff;line-height:0;box-shadow:inset 0 0 0 1px rgba(11,13,18,.12)}
 .rp-card img{width:100%;height:auto;display:block}
-.rp-headline{margin:0;text-align:center;font-size:clamp(21px,4.4vw,29px);line-height:1.5;letter-spacing:.01em}
-.rp-lede{margin:0;text-align:center;color:#b9c0d8;font-size:clamp(14px,3vw,16px);line-height:1.85;max-width:34em}
+.rp-kicker{margin:0;font-size:14px;font-weight:700;color:#1238E8}
+.rp-headline{margin:-12px 0 0;text-align:center;font-size:clamp(21px,4.4vw,28px);line-height:1.5;font-weight:900}
+.rp-lede{margin:0;text-align:center;color:#2A2E36;font-size:clamp(14px,3vw,16px);line-height:1.85;font-weight:500;max-width:36em}
 .rp-cta{
-  display:inline-flex;align-items:center;justify-content:center;gap:12px;
-  min-width:min(360px,100%);padding:20px 40px;border-radius:999px;
-  background:linear-gradient(135deg,#ff8a70 0%,#c2402f 62%,#7c2418 100%);
-  color:#fff;font-size:clamp(17px,3.6vw,20px);font-weight:800;letter-spacing:.06em;
-  text-decoration:none;border:1px solid rgba(255,255,255,.22);
-  box-shadow:0 16px 42px rgba(194,64,47,.45);
-  transition:transform .18s ease,box-shadow .18s ease;
+  display:inline-flex;align-items:center;justify-content:center;gap:14px;
+  min-width:min(380px,100%);padding:20px 40px;background:#C6F432;color:#0B0D12;
+  font-size:clamp(17px,3.6vw,20px);font-weight:900;text-decoration:none;
+  clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);
+  transition:transform .15s ease;
 }
-.rp-cta:hover{transform:translateY(-2px);box-shadow:0 22px 54px rgba(194,64,47,.6)}
-.rp-cta small{font-weight:600;font-size:.72em;opacity:.85;letter-spacing:.04em}
-.rp-features{
-  list-style:none;margin:0;padding:0;display:grid;gap:10px;width:100%;
-  grid-template-columns:repeat(auto-fit,minmax(168px,1fr));
-}
-.rp-features li{
-  display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:12px;
-  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);
-  font-size:14px;color:#d5dbec;
-}
-.rp-features b{font-size:16px;font-weight:700}
-.rp-g1{color:#5fe8b6}.rp-g2{color:#6fc0ff}.rp-g3{color:#ffdf70}.rp-g4{color:#ff8a70}
-.rp-note{margin:0;text-align:center;color:#6f7791;font-size:13px;line-height:1.8}
-.rp-note a{color:#8fb6ff}
-@media (max-width:560px){body{padding:28px 16px 48px}.rp-shell{gap:22px}}
+.rp-cta:hover{transform:translateY(-2px)}
+.rp-cta:focus-visible{outline:3px solid #1238E8;outline-offset:4px}
+.rp-cta small{font-weight:700;font-size:.72em;color:#2A2E36}
+.rp-features{list-style:none;margin:0;padding:0;display:grid;gap:8px;width:100%;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.rp-features li{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#fff;font-size:14px;font-weight:700;color:#2A2E36}
+.rp-features b{font-size:15px}
+.rp-g1{color:#08875C}.rp-g2{color:#1E4BF0}.rp-g3{color:#C08E06}.rp-g4{color:#D8341C}
+.rp-note{margin:0;text-align:center;color:#5B616E;font-size:13px;line-height:1.8;font-weight:500}
+.rp-note a{color:#1238E8;font-weight:700}
+@media (max-width:560px){body{padding:22px 16px 44px}.rp-shell{gap:20px}}
 @media (prefers-reduced-motion:reduce){.rp-cta{transition:none}.rp-cta:hover{transform:none}}
 </style>
 </head>
 <body>
 <div class="rp-shell">
-  <a class="rp-brand" href="/">TYPE <span>BURST</span></a>
+  <a class="rp-brand" href="/"><img src="/icon-512.png" alt="" width="40" height="40" /><span>TYPE BURST</span></a>
 
   <div class="rp-card">
     <img src="${imageUrl}" width="1200" height="630" alt="${title}" />
   </div>
 
+  ${challengeTarget ? '<p class="rp-kicker">勝負リンク・同じ盤面で勝負</p>' : ""}
   <h1 class="rp-headline">${title}</h1>
-  <p class="rp-lede">
-    TYPE BURST は、日本語をローマ字で打ち切るとブロックが爆発し、同じ属性が4つ以上つながると連鎖する
-    タイピング×連鎖パズルです。速さだけでは勝てません。
-  </p>
+  <p class="rp-lede">${lede}</p>
 
   <a class="rp-cta" href="${targetPath}">${ctaLabel}<small>無料・登録不要</small></a>
 

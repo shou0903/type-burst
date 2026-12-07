@@ -89,7 +89,8 @@ type GameEntryPoint =
   | "daily"
   | "tutorial"
   | "onboarding"
-  | "share";
+  | "share"
+  | "challenge";
 
 export function App(): JSX.Element {
   const sound = useMemo(() => new SoundEngine(), []);
@@ -395,7 +396,13 @@ export function App(): JSX.Element {
             startGame(
               mode,
               undefined,
-              mode.type === "daily" ? "daily" : mode.type === "tutorial" ? "tutorial" : "home",
+              mode.type === "daily"
+                ? "daily"
+                : mode.type === "tutorial"
+                  ? "tutorial"
+                  : mode.type === "survival" && mode.challenge
+                    ? "challenge"
+                    : "home",
             );
           }}
           onStartWithFocus={(mode, focusGoal) => {
@@ -483,7 +490,12 @@ export function App(): JSX.Element {
         }
         if (previous.result.mode === "survival") {
           startGame(
-            { type: "survival", difficulty: previous.result.summary.difficulty },
+            {
+              type: "survival",
+              difficulty: previous.result.summary.difficulty,
+              // 勝負リンクの結果から分析を開いた場合は、同じ盤面の勝負へ戻す
+              ...(previous.result.challenge ? { challenge: previous.result.challenge } : {}),
+            },
             undefined,
             "analysis",
           );

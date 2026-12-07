@@ -27,7 +27,14 @@ export interface ShareContent {
   ogDescription: string;
   /** 共有結果ページのCTAが戻す、同一サイト内の許可済み導線 */
   targetPath: ShareTarget;
+  /**
+   * 勝負リンク(D-123)。create は共有時に今回の盤面で勝負リンクを作る。
+   * id は既にある勝負リンクをそのまま広める。作れなかったときは targetPath へ戻す。
+   */
+  challenge?: { create: SurvivalSummary; nickname: string | null } | { id: string };
 }
+
+export type SurvivalShareChallenge = { create: true } | { id: string };
 
 const SURVIVAL_LABELS: Record<SurvivalDifficulty, string> = {
   easy: "初級",
@@ -65,9 +72,47 @@ export function buildSurvivalShare(
   summary: SurvivalSummary,
   rank: string,
   nickname: string | null,
+  challenge?: SurvivalShareChallenge,
 ): ShareContent {
   const difficulty = SURVIVAL_LABELS[summary.difficulty];
   const score = summary.score.toLocaleString();
+  const challengeOption: ShareContent["challenge"] = challenge
+    ? "id" in challenge
+      ? { id: challenge.id }
+      : { create: summary, nickname }
+    : undefined;
+
+  if (challengeOption) {
+    return {
+      card: {
+        eyebrow: "勝負リンク",
+        eyebrowSub: difficulty,
+        accent: SURVIVAL_ACCENTS[summary.difficulty],
+        badgeLabel: "ランク",
+        badgeValue: rank,
+        headline: score,
+        headlineLabel: "この盤面のスコア",
+        stats: [
+          { label: "最大れんさ", value: String(summary.maxChain) },
+          { label: "打つ速さ(打/分)", value: String(summary.kpm) },
+          { label: "正確さ", value: percent(summary.accuracy) },
+          { label: "生き残った時間", value: formatTime(summary.survivedMs) },
+        ],
+        nickname,
+      },
+      text: [
+        `TYPE BURST［${difficulty}］で勝負！`,
+        `スコア ${score} ／ 最大${summary.maxChain}れんさ・${summary.kpm}打/分`,
+        "",
+        "同じ盤面で、この記録をこえられる？",
+        HASHTAG,
+      ].join("\n"),
+      ogTitle: `${nickname ? `${nickname}さん` : "友だち"}から勝負！ スコア ${score}（${difficulty}）`,
+      ogDescription: `同じ盤面で ${score} 点をこえたら勝ち。TYPE BURSTは登録不要で遊べる無料のタイピングゲームです。`,
+      targetPath: HOME_SHARE_TARGET,
+      challenge: challengeOption,
+    };
+  }
 
   return {
     card: {

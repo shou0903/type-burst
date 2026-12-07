@@ -452,6 +452,35 @@
   color: var(--f-text);
 }
 
+/* 勝負リンク(D-123)で開いたときの案内 */
+.fl .fl-challenge {
+  gap: 8px;
+  box-shadow: inset 4px 0 0 var(--f-lime), inset 0 0 0 1px rgba(11, 13, 18, 0.08);
+}
+
+.fl .fl-challenge-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.fl .fl-challenge-target {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.fl .fl-note-card .fl-challenge-target b {
+  font-family: var(--f-num);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .fl .fl-note-card .f-link,
 .fl .fl-tutorial-link {
   justify-self: start;

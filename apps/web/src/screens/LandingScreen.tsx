@@ -32,6 +32,14 @@ import {
   type DailyEntryIntent,
 } from "../landingIntent";
 import {
+  ChallengeNotFoundError,
+  challengerName,
+  fetchChallenge,
+  toChallengeRef,
+  type ChallengeBoard,
+} from "../challenge";
+import { parseChallengeParam, withoutChallengeParam } from "../../challengeContract";
+import {
   DEFAULT_FOCUS_GOAL,
   FOCUS_GOALS,
   type FocusGoalId,
@@ -79,6 +87,13 @@ const SURVIVAL_TIERS: Array<{
 
 const CPU_ORDER: CpuDifficulty[] = ["easy", "normal", "hard"];
 
+/** 勝負リンク(D-123)で開いたときの読み込み状態 */
+type ChallengeEntry =
+  | { status: "loading"; id: string }
+  | { status: "ready"; board: ChallengeBoard }
+  | { status: "missing" }
+  | { status: "error"; id: string };
+
 /**
  * 記事から来た人には、本文で案内した難易度を最初から選択して見せる。
  * 音声の有効化と誤操作防止のため、ゲーム開始自体は必ず本人のクリックに任せる。
@@ -110,10 +125,16 @@ export function LandingScreen({
   const [dailyEntry, setDailyEntry] = useState<DailyEntryIntent>(() =>
     parseDailyEntryIntent(window.location.search),
   );
+  const [challengeEntry, setChallengeEntry] = useState<ChallengeEntry | null>(() => {
+    const id = parseChallengeParam(window.location.search);
+    return id ? { status: "loading", id } : null;
+  });
   const [difficulty, setDifficulty] = useState<CpuDifficulty>("normal");
   // 記事のCTAで難易度を明示して来た人は、その約束どおり選択済みの
   // サバイバルへ案内する。一般の初回訪問だけをチュートリアルへ送る。
-  const onboardingActive = firstRun && guideDifficulty === null && dailyEntry === null;
+  const onboardingActive =
+    firstRun && guideDifficulty === null && dailyEntry === null && challengeEntry === null;
+  const challengeReady = challengeEntry?.status === "ready" ? challengeEntry.board : null;
   const [survivalDifficulty, setSurvivalDifficulty] = useState<SurvivalDifficulty>(
     () => guideDifficulty ?? (firstRun ? "easy" : initialDifficulty),
   );
@@ -137,6 +158,43 @@ export function LandingScreen({
   const todayId = dailyChallengeId();
   const dailyRanked = isDailyRankedAttempt(dailyProgress, todayId);
   const dailyRemaining = Math.max(0, DAILY_RANKED_ATTEMPTS - dailyAttempts(dailyProgress, todayId));
+
+  const challengeLoadingId = challengeEntry?.status === "loading" ? challengeEntry.id : null;
+  useEffect(() => {
+    if (!challengeLoadingId) return;
+    let active = true;
+    fetchChallenge(challengeLoadingId)
+      .then((board) => {
+        if (active) setChallengeEntry({ status: "ready", board });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setChallengeEntry(
+          error instanceof ChallengeNotFoundError
+            ? { status: "missing" }
+            : { status: "error", id: challengeLoadingId },
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [challengeLoadingId]);
+
+  const dismissChallengeEntry = (): void => {
+    setChallengeEntry(null);
+    window.history.replaceState(null, "", withoutChallengeParam(window.location.href));
+  };
+
+  const startChallengeEntry = (): void => {
+    if (!challengeReady) return;
+    // 入口のURLは一度だけ使う。再戦は結果画面の「同じ盤面でもう一戦」から行う。
+    window.history.replaceState(null, "", withoutChallengeParam(window.location.href));
+    void onStart({
+      type: "survival",
+      difficulty: challengeReady.challenge.difficulty,
+      challenge: toChallengeRef(challengeReady),
+    });
+  };
 
   const dismissDailyEntry = (): void => {
     setDailyEntry(null);
@@ -196,7 +254,10 @@ export function LandingScreen({
       }
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (dailyEntry !== null) {
+        if (challengeEntry !== null && challengeEntry.status !== "missing") {
+          if (challengeEntry.status === "ready") startChallengeEntry();
+          else if (challengeEntry.status === "error") setChallengeEntry({ status: "loading", id: challengeEntry.id });
+        } else if (dailyEntry !== null) {
           void startDailyEntry();
         } else if (onboardingActive) {
           onStart({ type: "tutorial" });
@@ -207,12 +268,14 @@ export function LandingScreen({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [dailyEntry, dailyProgress, dailyStarting, focusGoal, onStart, onStartWithFocus, onboardingActive, survivalDifficulty]);
+  }, [challengeEntry, dailyEntry, dailyProgress, dailyStarting, focusGoal, onStart, onStartWithFocus, onboardingActive, survivalDifficulty]);
 
   useEffect(() => {
-    if (guideDifficulty === null && dailyEntry === null) return;
+    if (guideDifficulty === null && dailyEntry === null && challengeEntry === null) return;
     document.getElementById("play")?.focus({ preventScroll: true });
-  }, [dailyEntry, guideDifficulty]);
+  }, [challengeEntry, dailyEntry, guideDifficulty]);
+
+  const challengeActive = challengeEntry !== null && challengeEntry.status !== "missing";
 
   return (
     <div className="screen landing fl">
@@ -341,8 +404,18 @@ export function LandingScreen({
             id="play"
             type="button"
             className={`f-btn-primary fl-play${onboardingActive ? " fl-play-onboarding" : ""}`}
-            disabled={dailyEntry !== null && dailyStarting}
+            disabled={
+              (challengeActive && challengeEntry?.status === "loading") ||
+              (!challengeActive && dailyEntry !== null && dailyStarting)
+            }
             onClick={() => {
+              if (challengeActive) {
+                if (challengeEntry?.status === "ready") startChallengeEntry();
+                else if (challengeEntry?.status === "error") {
+                  setChallengeEntry({ status: "loading", id: challengeEntry.id });
+                }
+                return;
+              }
               if (dailyEntry !== null) {
                 void startDailyEntry();
                 return;
@@ -355,7 +428,13 @@ export function LandingScreen({
             }}
           >
             <span>
-              {dailyEntry !== null
+              {challengeActive
+                ? challengeEntry?.status === "ready"
+                  ? "同じ盤面で勝負する"
+                  : challengeEntry?.status === "error"
+                    ? "勝負をもう一度読み込む"
+                    : "勝負を読み込み中…"
+                : dailyEntry !== null
                 ? dailyStarting
                   ? "チャレンジを準備中…"
                   : "今日の2分勝負に挑戦"
@@ -366,7 +445,17 @@ export function LandingScreen({
             <span className="f-key">ENTER</span>
           </button>
 
-          {dailyEntry !== null ? (
+          {challengeActive ? (
+            <ChallengeNote entry={challengeEntry} onDismiss={dismissChallengeEntry} />
+          ) : challengeEntry?.status === "missing" ? (
+            <section className="fl-note-card" aria-label="勝負リンク" role="status">
+              <b>この勝負リンクは期限切れか、見つかりませんでした</b>
+              <p>勝負リンクは作ってから30日で消えます。通常のサバイバルはこのまま遊べます。</p>
+              <button type="button" className="f-link" onClick={dismissChallengeEntry}>
+                通常モードを見る
+              </button>
+            </section>
+          ) : dailyEntry !== null ? (
             <section
               className="fl-note-card"
               aria-label={dailyEntry === "share" ? "共有されたデイリーチャレンジ" : "デイリーチャレンジ"}
@@ -638,5 +727,61 @@ export function LandingScreen({
         </a>
       </footer>
     </div>
+  );
+}
+
+const CHALLENGE_TIER_LABELS: Record<SurvivalDifficulty, string> = {
+  easy: "初級",
+  normal: "中級",
+  hard: "上級",
+  god: "神級",
+};
+
+/** 勝負リンクで開いたときの案内。相手・難易度・目標・参加人数だけを見せる */
+function ChallengeNote({
+  entry,
+  onDismiss,
+}: {
+  entry: ChallengeEntry | null;
+  onDismiss: () => void;
+}): JSX.Element {
+  if (entry?.status !== "ready") {
+    return (
+      <section className="fl-note-card fl-challenge" aria-label="勝負リンク" aria-busy={entry?.status === "loading"}>
+        <b>{entry?.status === "error" ? "勝負リンクを読み込めませんでした" : "勝負リンクを読み込み中…"}</b>
+        <p>
+          {entry?.status === "error"
+            ? "通信を確かめて、もう一度読み込んでください。"
+            : "同じ盤面と目標スコアを準備しています。"}
+        </p>
+        <button type="button" className="f-link" onClick={onDismiss}>
+          通常モードを見る
+        </button>
+      </section>
+    );
+  }
+  const { challenge, total } = entry.board;
+  return (
+    <section className="fl-note-card fl-challenge" aria-label="勝負リンク">
+      <span className="fl-challenge-kicker">
+        <span className="f-chip f-chip-cobalt">{CHALLENGE_TIER_LABELS[challenge.difficulty]}</span>
+        {challengerName(challenge)}からの勝負
+      </span>
+      {challenge.targetScore > 0 && (
+        <p className="fl-challenge-target">
+          目標
+          <b className="f-num">{challenge.targetScore.toLocaleString("en-US")}</b>
+          点をこえたら勝ち
+        </p>
+      )}
+      <p>
+        相手と同じ盤面で始まるサバイバルです。
+        {total > 0 ? `このリンクで${total}人が遊んでいます。` : ""}
+        世界ランキングには入りません。
+      </p>
+      <button type="button" className="f-link" onClick={onDismiss}>
+        通常モードを見る
+      </button>
+    </section>
   );
 }

@@ -31,6 +31,12 @@ import {
 } from "../dailyRanking";
 import { ShareSheet } from "../components/ShareSheet";
 import {
+  challengerName,
+  submitChallengeScore,
+  type ChallengeBoard,
+  type ChallengeRef,
+} from "../challenge";
+import {
   buildDailyShare,
   buildDuelShare,
   buildSurvivalShare,
@@ -94,7 +100,11 @@ export function ResultScreen({
   const titleLabel = titleProgressForScore(progress.totalScore).current.label;
   const retryMode: GameMode =
     result.mode === "survival"
-      ? { type: "survival", difficulty: result.summary.difficulty }
+      ? {
+          type: "survival",
+          difficulty: result.summary.difficulty,
+          ...(result.challenge ? { challenge: result.challenge } : {}),
+        }
       : result.mode === "daily"
         ? {
             type: "daily",
@@ -173,6 +183,21 @@ export function ResultScreen({
         onBackToTitle={handleBackToTitle}
         onShowAnalysis={handleShowAnalysis}
         history={history}
+      />
+    );
+  }
+
+  if (result.mode === "survival" && result.challenge) {
+    return (
+      <ChallengeResultScreen
+        summary={result.summary}
+        challenge={result.challenge}
+        titleLabel={titleLabel}
+        displayScore={displayScore}
+        motionReduced={motionReduced}
+        onRetry={() => handleRetry(retryMode)}
+        onBackToTitle={handleBackToTitle}
+        onShowAnalysis={() => handleShowAnalysis(result.summary.analysis, [])}
       />
     );
   }
@@ -275,7 +300,8 @@ export function ResultScreen({
                 <ShareAction
                   score={summary.score}
                   mode="survival"
-                  build={() => buildSurvivalShare(summary, rank, loadNickname())}
+                  label="勝負リンクを送る"
+                  build={() => buildSurvivalShare(summary, rank, loadNickname(), { create: true })}
                 />
                 <button
                   className="f-btn"
@@ -1070,6 +1096,261 @@ function RankingBoard({ children }: { children: ReactNode }): JSX.Element {
 }
 
 /**
+ * 勝負リンク(D-123)の結果。相手の記録との勝ち負けと、そのリンクの中の順位を見せる。
+ * 世界ランキングには送らない(同じ盤面を何度も練習できるため)。
+ */
+function ChallengeResultScreen({
+  summary,
+  challenge,
+  titleLabel,
+  displayScore,
+  motionReduced,
+  onRetry,
+  onBackToTitle,
+  onShowAnalysis,
+}: {
+  summary: SurvivalSummary;
+  challenge: ChallengeRef;
+  titleLabel: string;
+  displayScore: number;
+  motionReduced: boolean;
+  onRetry: () => void;
+  onBackToTitle: () => void;
+  onShowAnalysis: () => void;
+}): JSX.Element {
+  const { ref, style } = useFitToViewport<HTMLDivElement>();
+  const target = challenge.targetScore;
+  const won = target > 0 && summary.score > target;
+  const gap = target > 0 ? Math.abs(summary.score - target) : 0;
+  const rank = rankOf(summary.score);
+  const opponent = challengerName(challenge);
+
+  return (
+    <div
+      className={`screen result fr fr-survival fr-challenge${won ? " fr-is-best" : ""}${
+        motionReduced ? " result-motion-reduced" : ""
+      }`}
+    >
+      {won && <Celebration />}
+      <div ref={ref} style={style} className="fr-frame">
+        <ResultHead
+          chip={SURVIVAL_DIFFICULTY_LABELS[summary.difficulty]}
+          title="勝負リンク 終了"
+          retryLabel="同じ盤面でもう一戦"
+        />
+
+        <div className="fr-layout">
+          <section className="fr-main" aria-label="勝負の結果">
+            <div className="fr-score-head">
+              <span className="f-lab">スコア</span>
+              {target > 0 && (
+                <span className={`f-chip ${won ? "f-chip-lime" : ""} fr-best`}>
+                  {won ? "勝ち!" : "まだ届かず"}
+                </span>
+              )}
+              <span className="f-chip fr-rank" aria-label={`ランク ${rank}`}>
+                ランク<b className="f-num">{rank}</b>
+              </span>
+            </div>
+            <p
+              className="f-num fr-score"
+              aria-label={`スコア ${summary.score.toLocaleString()}`}
+              aria-live="off"
+            >
+              {displayScore.toLocaleString()}
+            </p>
+            <p className="fr-delta">
+              {target > 0 ? (
+                <>
+                  {opponent}の記録
+                  <span className="f-num fr-inline-num">{target.toLocaleString()}</span>
+                  <span className="fr-sep" aria-hidden="true">／</span>
+                  {won ? (
+                    <>
+                      <span className="f-num fr-delta-num fr-up">+{gap.toLocaleString()}</span>
+                      上回りました
+                    </>
+                  ) : (
+                    <>
+                      勝ちまで あと
+                      <span className="f-num fr-delta-num fr-down">{(gap + 1).toLocaleString()}</span>
+                      点
+                    </>
+                  )}
+                </>
+              ) : (
+                `${opponent}と同じ盤面での記録`
+              )}
+            </p>
+
+            <dl className="fr-stats fr-stats-4">
+              <Stat label="最大れんさ" value={String(summary.maxChain)} />
+              <Stat label="打つ速さ" value={String(summary.kpm)} unit="打/分" />
+              <Stat label="正確さ" value={(summary.accuracy * 100).toFixed(1)} unit="%" />
+              <Stat label="遊んだ時間" value={formatTime(summary.survivedMs)} />
+            </dl>
+
+            <p className="fr-attempt-note">
+              同じ盤面で何度でも挑戦できます。勝負リンクの記録は世界ランキングには入りません。
+            </p>
+
+            <div className="fr-actions">
+              <button className="f-btn-primary fr-again fr-again-wide" onClick={onRetry} autoFocus>
+                同じ盤面でもう一戦 <span className="f-key">ENTER</span>
+              </button>
+              <ShareAction
+                score={summary.score}
+                mode="survival"
+                label="この勝負を広める"
+                build={() =>
+                  buildSurvivalShare(summary, rank, loadNickname(), { id: challenge.id })
+                }
+              />
+              <button className="f-btn" onClick={onShowAnalysis}>
+                タイピング分析
+              </button>
+              <button className="f-btn" onClick={onBackToTitle}>
+                タイトルへ
+              </button>
+            </div>
+          </section>
+
+          <aside className="fr-side">
+            <TitleCard label={titleLabel} />
+            <ChallengeBoardBox challenge={challenge} summary={summary} />
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 勝負リンクの中の順位。名前があれば自動で載せ、なければ入力を促す */
+function ChallengeBoardBox({
+  challenge,
+  summary,
+}: {
+  challenge: ChallengeRef;
+  summary: SurvivalSummary;
+}): JSX.Element {
+  const [savedNickname, setSavedNickname] = useState(loadNickname());
+  const [nickname, setNickname] = useState(savedNickname ?? "");
+  const [status, setStatus] = useState<"idle" | "loading" | "done" | "error" | "missing">("idle");
+  const [board, setBoard] = useState<ChallengeBoard | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  useEffect(() => {
+    if (!savedNickname || summary.score <= 0) return;
+    let active = true;
+    setStatus("loading");
+    submitChallengeScore(challenge.id, savedNickname, summary)
+      .then((response) => {
+        if (!active) return;
+        setBoard(response);
+        setStatus("done");
+        trackBehaviorEvent("ranking_action", {
+          surface: "challenge",
+          action: "submit_success",
+          difficulty: summary.difficulty,
+          status: "success",
+        });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setStatus(error instanceof Error && error.message.includes("not found") ? "missing" : "error");
+        trackBehaviorEvent("ranking_action", {
+          surface: "challenge",
+          action: "submit_error",
+          difficulty: summary.difficulty,
+          status: "error",
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [challenge.id, retryNonce, savedNickname, summary]);
+
+  const submit = (): void => {
+    const trimmed = nickname.trim();
+    if (!trimmed) return;
+    saveNickname(trimmed);
+    setSavedNickname(trimmed);
+  };
+
+  return (
+    <section className="fr-board" aria-label="この勝負の順位">
+      <div className="f-band">
+        <span>この勝負の順位</span>
+        {board && <span className="fr-band-sub">{board.total.toLocaleString()}人が参加</span>}
+      </div>
+      <div className="fr-board-body">
+        {!savedNickname && summary.score > 0 && (
+          <>
+            <p className="fr-board-note">ニックネームを入れると、この勝負の順位表に載ります。</p>
+            <div className="fr-name-row">
+              <input
+                className="fr-input"
+                maxLength={12}
+                value={nickname}
+                placeholder="ニックネーム"
+                aria-label="ニックネーム"
+                onChange={(event) => setNickname(event.target.value)}
+              />
+              <button className="f-btn fr-name-submit" disabled={!nickname.trim()} onClick={submit}>
+                登録
+              </button>
+            </div>
+          </>
+        )}
+        {status === "loading" && <p className="fr-board-status">順位表へ反映中…</p>}
+        {status === "missing" && (
+          <p className="fr-board-status fr-board-error" role="alert">
+            この勝負リンクは期限が切れました（作ってから30日で消えます）。
+          </p>
+        )}
+        {status === "error" && (
+          <div className="fr-board-status fr-board-error" role="alert">
+            <p>順位表に反映できませんでした。記録は端末に保存されています。</p>
+            <button type="button" className="f-btn" onClick={() => setRetryNonce((value) => value + 1)}>
+              もう一度送る
+            </button>
+          </div>
+        )}
+        {board?.viewer && (
+          <div className="fr-viewer">
+            <span className="f-chip f-chip-lime fr-row-rank">
+              <span className="f-num">{board.viewer.rank}</span>位
+            </span>
+            <span className="fr-viewer-text">
+              <strong>あなた</strong>
+              <span>
+                {board.viewer.total}人中
+                {board.viewer.scoreToNext !== null && (
+                  <>・ひとつ上まで あと<span className="f-num">{board.viewer.scoreToNext.toLocaleString()}</span>点</>
+                )}
+              </span>
+            </span>
+          </div>
+        )}
+        {board && board.entries.length > 0 && (
+          <ol className="fr-rows">
+            {board.entries.slice(0, 5).map((entry) => (
+              <li key={`${entry.rank}-${entry.nickname}`}>
+                <span className={`f-chip ${entry.rank === 1 ? "f-chip-lime" : "f-chip-cobalt"} fr-row-rank`}>
+                  <span className="f-num">{entry.rank}</span>位
+                </span>
+                <span className="fr-row-name">{entry.nickname}</span>
+                <span className="f-num fr-row-score">{entry.score.toLocaleString()}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
  * 共有ボタンと共有シート(D-091)。
  * カードの描画は重いので、押されるまで build を呼ばない。
  */
@@ -1077,11 +1358,13 @@ function ShareAction({
   build,
   score,
   mode,
+  label = "結果を共有",
 }: {
   build: () => ShareContent;
   /** 0点の記録は共有しても誰の役にも立たないため、ボタン自体を出さない */
   score: number;
   mode: "survival" | "daily" | "duel";
+  label?: string;
 }): JSX.Element | null {
   const [content, setContent] = useState<ShareContent | null>(null);
   if (score <= 0) return null;
@@ -1097,7 +1380,7 @@ function ShareAction({
           setContent(build());
         }}
       >
-        結果を共有
+        {label}
       </button>
       {content && <ShareSheet content={content} mode={mode} onClose={() => setContent(null)} />}
     </>

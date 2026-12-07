@@ -40,7 +40,8 @@ export type TelemetryEntryPoint =
   | "daily"
   | "tutorial"
   | "onboarding"
-  | "share";
+  | "share"
+  | "challenge";
 export type TelemetryFocusGoal = "perfect-streak" | "chain-4" | "power-burst";
 
 export type TelemetryEventName =
@@ -61,7 +62,7 @@ export type TelemetryEventName =
   | "feature_used"
   | "flow_failure";
 
-export type RankingSurface = "world" | "daily";
+export type RankingSurface = "world" | "daily" | "challenge";
 export type RankingAction =
   | "open"
   | "difficulty_easy"
@@ -242,9 +243,10 @@ const ENTRY_POINTS: readonly TelemetryEntryPoint[] = [
   "tutorial",
   "onboarding",
   "share",
+  "challenge",
 ];
 const FOCUS_GOALS: readonly TelemetryFocusGoal[] = ["perfect-streak", "chain-4", "power-burst"];
-const RANKING_SURFACES: readonly RankingSurface[] = ["world", "daily"];
+const RANKING_SURFACES: readonly RankingSurface[] = ["world", "daily", "challenge"];
 const RANKING_ACTIONS: readonly RankingAction[] = [
   "open",
   "difficulty_easy",

@@ -17,6 +17,38 @@ import {
   type ShareLink,
 } from "../share/shareApi";
 import { trackBehaviorEvent } from "../behaviorTelemetry";
+import { canCreateChallenge, createChallenge } from "../challenge";
+import { challengeTargetPath } from "../../challengeContract";
+import type { ShareTarget } from "../../shareTarget";
+
+/** 同じ結果から何度シートを開いても、勝負リンクは1つだけ作る */
+const CREATED_CHALLENGE_PREFIX = "typeblast.challenge-created.v1:";
+
+async function resolveShareTarget(content: ShareContent): Promise<ShareTarget> {
+  const challenge = content.challenge;
+  if (!challenge) return content.targetPath;
+  if ("id" in challenge) return challengeTargetPath(challenge.id);
+  if (!canCreateChallenge(challenge.create)) return content.targetPath;
+  const cacheKey = `${CREATED_CHALLENGE_PREFIX}${challenge.create.seed}`;
+  try {
+    const cached = sessionStorage.getItem(cacheKey);
+    if (cached) return challengeTargetPath(cached);
+  } catch {
+    // sessionStorageが使えなくても作成は続ける
+  }
+  try {
+    const id = await createChallenge(challenge.create, challenge.nickname);
+    try {
+      sessionStorage.setItem(cacheKey, id);
+    } catch {
+      // 保存できなくても共有はできる
+    }
+    return challengeTargetPath(id);
+  } catch {
+    // 勝負リンクを作れなくても、記録カードとゲームへのリンクは共有できる
+    return content.targetPath;
+  }
+}
 
 /**
  * 共有シート(D-091)。
@@ -46,6 +78,8 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [linkState, setLinkState] = useState<LinkState>({ status: "preparing" });
+  const [targetPath, setTargetPath] = useState<ShareTarget>(content.targetPath);
+  const isChallenge = Boolean(content.challenge);
   const [copied, setCopied] = useState<"idle" | "link" | "text">("idle");
   const [saved, setSaved] = useState(false);
 
@@ -57,11 +91,12 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
     drawShareCard(canvas, content.card);
 
     let active = true;
-    prepareShareCard(content.card)
-      .then(({ icon }) => {
+    Promise.all([prepareShareCard(content.card), resolveShareTarget(content)])
+      .then(([{ icon }, resolvedTarget]) => {
         if (!active) throw new Error("closed");
+        setTargetPath(resolvedTarget);
         drawShareCard(canvas, content.card, icon);
-        return createShareLink(canvas, content.ogTitle, content.ogDescription, content.targetPath);
+        return createShareLink(canvas, content.ogTitle, content.ogDescription, resolvedTarget);
       })
       .then((link) => {
         if (!active) return;
@@ -125,7 +160,7 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
   }, [onClose]);
 
   const shareUrl =
-    linkState.status === "ready" ? linkState.link.url : shareFallbackUrl(content.targetPath);
+    linkState.status === "ready" ? linkState.link.url : shareFallbackUrl(targetPath);
   const preparing = linkState.status === "preparing";
 
   const handleCopyLink = async (): Promise<void> => {
@@ -169,8 +204,10 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="sh-head fsh-head">
-          <h2 className="sh-title fsh-title" id="sh-title">結果を共有</h2>
-          <span className="fsh-head-note">画像の保存とリンクの共有ができます</span>
+          <h2 className="sh-title fsh-title" id="sh-title">{isChallenge ? "勝負リンクを送る" : "結果を共有"}</h2>
+          <span className="fsh-head-note">
+            {isChallenge ? "開いた人が同じ盤面で勝負できます" : "画像の保存とリンクの共有ができます"}
+          </span>
           <button className="sh-close fsh-close" ref={closeRef} onClick={onClose} aria-label="共有を閉じる">
             閉じる
           </button>
@@ -248,7 +285,9 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
         )}
         {linkState.status === "ready" && (
           <p className="sh-note fsh-note">
-            リンクを開いた人には、このカードがそのまま表示されます。
+            {isChallenge && targetPath !== content.targetPath
+              ? "リンクを開いた人は、このカードを見たあと同じ盤面で勝負できます。順位はリンクごとに30日間残ります。"
+              : "リンクを開いた人には、このカードがそのまま表示されます。"}
           </p>
         )}
       </div>

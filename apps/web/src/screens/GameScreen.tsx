@@ -362,7 +362,9 @@ export function GameScreen({
   const burstRows = burstTier === "max" ? 5 : burstTier === "power" ? 4 : 3;
   const burstUsable = overdrive ? burstTier !== "charging" : Boolean(player?.burstReady);
   const currentScore = player?.score ?? 0;
-  const bestScore = Math.max(0, survivalBestScore);
+  // 勝負リンク(D-123)では、自己ベストの代わりに相手の記録を目標として見せる
+  const challengeRef = mode.type === "survival" ? mode.challenge : undefined;
+  const bestScore = Math.max(0, challengeRef ? challengeRef.targetScore : survivalBestScore);
   const bestProgress = bestScore > 0 ? Math.min(100, (currentScore / bestScore) * 100) : 0;
   const feverTarget = player?.feverTriggerChainDepth ?? 6;
   const feverSeconds = Math.ceil((player?.feverMsLeft ?? 0) / 1000);
@@ -477,13 +479,19 @@ export function GameScreen({
             <span className="gf-score-label">スコア</span>
             <span className="gf-score-value">{currentScore.toLocaleString("en-US")}</span>
             {mode.type === "survival" && (
-              <span className="gf-best" aria-label="自己ベストへの進捗">
+              <span className="gf-best" aria-label={challengeRef ? "目標スコアへの進捗" : "自己ベストへの進捗"}>
                 <span>
-                  {bestScore > 0
-                    ? currentScore >= bestScore
-                      ? currentScore > bestScore ? "自己ベスト更新中!" : "あと1点で自己ベスト更新"
-                      : `自己ベストまで あと ${(bestScore - currentScore).toLocaleString("en-US")}`
-                    : "まずは自己ベストを作ろう"}
+                  {challengeRef
+                    ? bestScore > 0
+                      ? currentScore > bestScore
+                        ? "目標を超えた!"
+                        : `目標まで あと ${(bestScore - currentScore + 1).toLocaleString("en-US")}`
+                      : "同じ盤面で勝負中"
+                    : bestScore > 0
+                      ? currentScore >= bestScore
+                        ? currentScore > bestScore ? "自己ベスト更新中!" : "あと1点で自己ベスト更新"
+                        : `自己ベストまで あと ${(bestScore - currentScore).toLocaleString("en-US")}`
+                      : "まずは自己ベストを作ろう"}
                 </span>
                 <span className="gf-best-track" aria-hidden="true">
                   <span style={{ width: `${bestProgress}%` }} />
@@ -854,7 +862,7 @@ function difficultyLabel(mode: GameMode): string {
 function modeLabel(mode: GameMode): string {
   switch (mode.type) {
     case "survival":
-      return "サバイバル";
+      return mode.challenge ? "勝負リンク" : "サバイバル";
     case "duel":
       return "CPU対戦";
     case "daily":

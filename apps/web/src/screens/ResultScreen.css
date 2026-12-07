@@ -571,6 +571,24 @@
   font-size: 20px;
 }
 
+/* 勝負リンクの全員表示。結果画面の高さを押し広げないよう、枠の中でスクロールする */
+.fr .fr-rows-all {
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fr .fr-board-more {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 /* ---------- 今日のチャレンジ ---------- */
 
 .fr .fr-streak {

@@ -1238,6 +1238,7 @@ function ChallengeBoardBox({
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error" | "missing">("idle");
   const [board, setBoard] = useState<ChallengeBoard | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     if (!savedNickname || summary.score <= 0) return;
@@ -1286,7 +1287,7 @@ function ChallengeBoardBox({
       <div className="fr-board-body">
         {!savedNickname && summary.score > 0 && (
           <>
-            <p className="fr-board-note">ニックネームを入れると、この勝負の順位表に載ります。</p>
+            <p className="fr-board-note">ニックネームを入れると、この勝負の順位表に載ります。本名は入れないでください。</p>
             <div className="fr-name-row">
               <input
                 className="fr-input"
@@ -1316,6 +1317,14 @@ function ChallengeBoardBox({
             </button>
           </div>
         )}
+        {savedNickname && status === "done" && (
+          <p className="fr-board-note">
+            「{savedNickname}」で登録しました。
+            <button type="button" className="f-link fr-board-more" onClick={() => setSavedNickname(null)}>
+              名前を変える
+            </button>
+          </p>
+        )}
         {board?.viewer && (
           <div className="fr-viewer">
             <span className="f-chip f-chip-lime fr-row-rank">
@@ -1333,22 +1342,41 @@ function ChallengeBoardBox({
           </div>
         )}
         {board && board.entries.length > 0 && (
-          <ol className="fr-rows">
-            {board.entries.slice(0, 5).map((entry) => (
-              <li key={`${entry.rank}-${entry.nickname}`}>
-                <span className={`f-chip ${entry.rank === 1 ? "f-chip-lime" : "f-chip-cobalt"} fr-row-rank`}>
-                  <span className="f-num">{entry.rank}</span>位
-                </span>
-                <span className="fr-row-name">{entry.nickname}</span>
-                <span className="f-num fr-row-score">{entry.score.toLocaleString()}</span>
-              </li>
-            ))}
-          </ol>
+          <>
+            <ol className={`fr-rows${showAll ? " fr-rows-all" : ""}`} id="challenge-board-rows">
+              {board.entries.slice(0, showAll ? board.entries.length : CHALLENGE_ROWS_PREVIEW).map((entry) => (
+                <li key={`${entry.rank}-${entry.nickname}`}>
+                  <span className={`f-chip ${entry.rank === 1 ? "f-chip-lime" : "f-chip-cobalt"} fr-row-rank`}>
+                    <span className="f-num">{entry.rank}</span>位
+                  </span>
+                  <span className="fr-row-name">{entry.nickname}</span>
+                  <span className="f-num fr-row-score">{entry.score.toLocaleString()}</span>
+                </li>
+              ))}
+            </ol>
+            {board.entries.length > CHALLENGE_ROWS_PREVIEW && (
+              <button
+                type="button"
+                className="f-link fr-board-more"
+                aria-expanded={showAll}
+                aria-controls="challenge-board-rows"
+                onClick={() => setShowAll((value) => !value)}
+              >
+                {showAll ? "上位5人だけにする" : `全員の順位を見る（${board.entries.length}人）`}
+              </button>
+            )}
+            {showAll && board.total > board.entries.length && (
+              <p className="fr-board-note">表示は上位{board.entries.length}人までです。</p>
+            )}
+          </>
         )}
       </div>
     </section>
   );
 }
+
+/** 勝負リンクの順位表で、最初に見せる人数 */
+const CHALLENGE_ROWS_PREVIEW = 5;
 
 /**
  * 共有ボタンと共有シート(D-091)。

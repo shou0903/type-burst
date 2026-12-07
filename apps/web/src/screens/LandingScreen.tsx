@@ -248,7 +248,7 @@ export function LandingScreen({
         e.defaultPrevented ||
         (target instanceof HTMLElement &&
           (target.isContentEditable ||
-            target.closest("button, input, select, textarea, a[href]") !== null))
+            target.closest("button, input, select, textarea, summary, a[href]") !== null))
       ) {
         return;
       }
@@ -760,7 +760,7 @@ function ChallengeNote({
       </section>
     );
   }
-  const { challenge, total } = entry.board;
+  const { challenge, total, entries } = entry.board;
   return (
     <section className="fl-note-card fl-challenge" aria-label="勝負リンク">
       <span className="fl-challenge-kicker">
@@ -779,6 +779,21 @@ function ChallengeNote({
         {total > 0 ? `このリンクで${total}人が遊んでいます。` : ""}
         世界ランキングには入りません。
       </p>
+      {entries.length > 0 && (
+        <details className="fl-challenge-board">
+          <summary>このリンクの順位を見る（{total}人）</summary>
+          <ol>
+            {entries.map((row) => (
+              <li key={`${row.rank}-${row.nickname}`}>
+                <span className="f-num fl-challenge-rank">{row.rank}</span>
+                <span className="fl-challenge-name">{row.nickname}</span>
+                <span className="f-num fl-challenge-score">{row.score.toLocaleString("en-US")}</span>
+              </li>
+            ))}
+          </ol>
+          {total > entries.length && <p>表示は上位{entries.length}人までです。</p>}
+        </details>
+      )}
       <button type="button" className="f-link" onClick={onDismiss}>
         通常モードを見る
       </button>

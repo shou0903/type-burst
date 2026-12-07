@@ -19,7 +19,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     if (!stored) {
       // 期限切れでもリンクカードが崩れないよう、既定のOG画像へ寄せる
       res.setHeader("Cache-Control", "public, max-age=300");
-      res.redirect(302, "/og-image-v3.png");
+      res.redirect(302, "/og-image-v4.png");
       return;
     }
 

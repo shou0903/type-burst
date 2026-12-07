@@ -47,7 +47,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     // Redis障害時も着地ページ自体は返す。共有リンクが死んだ体験にはしない。
   }
 
-  const imageUrl = found ? `${ORIGIN}/api/share-image?id=${id}` : `${ORIGIN}/og-image-v3.png`;
+  const imageUrl = found ? `${ORIGIN}/api/share-image?id=${id}` : `${ORIGIN}/og-image-v4.png`;
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=300, s-maxage=3600");

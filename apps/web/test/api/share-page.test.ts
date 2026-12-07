@@ -6,7 +6,7 @@ const base = {
   id: "Abcd2345Efgh",
   title: "デイリーチャレンジ 123,456点",
   description: "今日の共通盤面で勝負",
-  imageUrl: "https://type-burst.com/og-image-v3.png",
+  imageUrl: "https://type-burst.com/og-image-v4.png",
   found: true,
 };
 

@@ -278,4 +278,7 @@
   width: 304px !important;
   max-width: calc(100% - 20px);
   height: auto !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }

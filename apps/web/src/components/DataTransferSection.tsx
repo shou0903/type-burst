@@ -217,7 +217,7 @@ export function DataTransferSection(): JSX.Element {
     <section className="data-transfer" aria-labelledby="data-transfer-title">
       <div className="data-transfer-heading">
         <div>
-          <p className="data-transfer-kicker">DATA TRANSFER</p>
+          <p className="data-transfer-kicker">別のPCへ移す</p>
           <h2 id="data-transfer-title">データの引き継ぎ</h2>
         </div>
         <span className="data-transfer-badge">登録不要</span>
@@ -309,7 +309,7 @@ export function DataTransferSection(): JSX.Element {
             aria-labelledby="transfer-compare-title"
             aria-describedby="transfer-restore-warning"
           >
-            <p className="data-transfer-kicker">RESTORE CHECK</p>
+            <p className="data-transfer-kicker">復元の確認</p>
             <h2 id="transfer-compare-title" ref={modalTitleRef} tabIndex={-1}>この記録で上書きしますか？</h2>
             <p id="transfer-restore-warning">
               自動マージは行いません。<strong>この端末の現在の記録は失われます。</strong>

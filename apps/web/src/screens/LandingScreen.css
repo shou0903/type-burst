@@ -526,6 +526,10 @@
 .fl .fl-feed-frame .attract-board-canvas {
   max-width: 100%;
   height: auto !important;
+  /* 旧デザインの角丸と暗い影(styles.css)を外す */
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* 打った所と残りのローマ字 */
@@ -1499,4 +1503,13 @@
   font-size: 12px;
   line-height: 1.6;
   color: var(--f-text);
+}
+
+/* 計測の説明文。styles.css の段落指定より強くして本文より小さく抑える */
+.fl .data-transfer .data-transfer-telemetry-note {
+  margin: 4px 0 0 26px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--f-label);
 }

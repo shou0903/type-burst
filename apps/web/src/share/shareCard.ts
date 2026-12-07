@@ -1,16 +1,15 @@
 /**
  * SNS共有カード(1200x630)の描画。
  *
- * 設計方針(D-091):
+ * 設計方針(D-091、見た目はD-120で新デザインへ):
  * - OG画像はサーバーではなく「クライアントのcanvasで描いてアップロード」する。
  *   @vercel/og(Satori)方式だと日本語フォントを数MB同梱する必要があり、
  *   ニックネームなど任意の日本語を確実に描ける保証がない。クライアントで描けば
- *   OSのフォントがそのまま使えるので、日本語の見栄えとニックネーム表示の
- *   両方が確実になる。
+ *   ページが読み込んだ書体(Murecho・Barlow Condensed)やOSの書体がそのまま使える。
  * - 生成はユーザーが共有を押した時だけ。全リザルトで生成・保存すると
  *   Redisの容量が無駄に膨らむ。
- * - 背景に微細なグレインを載せる。暗い階調のグラデーションはJPEGで
- *   バンディングが出るため、見た目の質感と圧縮対策を兼ねている。
+ * - 見た目はサイトと同じ「中継番組の画面」。明るい地・墨の帯・コバルト・ライム。
+ *   角は丸めず、斜めに切るのは札だけ。ライムは主役の数字の下線と、サイトのURLだけに使う。
  */
 
 export type ShareAccent = "fire" | "water" | "wind" | "light";
@@ -21,13 +20,13 @@ export interface ShareStat {
 }
 
 export interface ShareCardData {
-  /** 左上のモードラベル(英字) */
+  /** 右上の札に出すモード名(サバイバル・CPU対戦など) */
   eyebrow: string;
-  /** モードラベルの右に添える条件(難易度・日付など) */
+  /** モード名の右に添える条件(難易度・日付など) */
   eyebrowSub: string;
-  /** 難易度に対応する属性色 */
+  /** 条件の札の色(難易度に対応する属性色) */
   accent: ShareAccent;
-  /** 六角バッジの中身 */
+  /** 左のコバルトの板に出す見出しと値(ランク・順位・勝敗) */
   badgeLabel: string;
   badgeValue: string;
   /** 主役の数値 */
@@ -41,304 +40,281 @@ export interface ShareCardData {
 export const SHARE_CARD_WIDTH = 1200;
 export const SHARE_CARD_HEIGHT = 630;
 
-const ACCENTS: Record<ShareAccent, { base: string; bright: string; deep: string; glyph: string }> = {
-  fire: { base: "#c2402f", bright: "#ff8a70", deep: "#7c2418", glyph: "▲" },
-  water: { base: "#1f6dc2", bright: "#6fc0ff", deep: "#123f7a", glyph: "●" },
-  wind: { base: "#1f9e74", bright: "#5fe8b6", deep: "#116048", glyph: "◆" },
-  light: { base: "#c29a1f", bright: "#ffdf70", deep: "#7a5f10", glyph: "★" },
+/** 盤面のブロックと同じ属性色(BoardRenderer と揃える) */
+const ACCENTS: Record<ShareAccent, { fill: string; text: string }> = {
+  fire: { fill: "#D8341C", text: "#FFFFFF" },
+  water: { fill: "#1E4BF0", text: "#FFFFFF" },
+  wind: { fill: "#08875C", text: "#FFFFFF" },
+  light: { fill: "#F5C21A", text: "#0B0D12" },
 };
 
-const INK = "#edf4ff";
-const INK_MUTED = "#8a93ad";
-const INK_SOFT = "#b9c0d8";
+const STAGE = "#ECEEF1";
+const PAPER = "#FFFFFF";
+const INK = "#0B0D12";
+const LABEL = "#5B616E";
+const LINE = "rgba(11, 13, 18, 0.12)";
+const COBALT = "#1238E8";
+const COBALT_SOFT = "#C9D3FB";
+const LIME = "#C6F432";
 
-const JP = '"Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif';
-const EN = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+const JP = '"Murecho", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif';
+/** 数字用。日本語の字(「位」「日」など)は Murecho へ落ちる */
+const NUM = `"Barlow Condensed", "Arial Narrow", ${JP}`;
 
-const PAD = 64;
-const CONTENT_X = 300;
-const CONTENT_RIGHT = SHARE_CARD_WIDTH - PAD;
-/** 下段のニックネームの最大幅。これ以上伸ばすと属性グリフ列に重なる */
-const NICKNAME_MAX_WIDTH = 270;
+const PAD = 48;
+const HEADER_H = 88;
+const CARD_TOP = 124;
+const CARD_BOTTOM = 516;
+const BADGE_RIGHT = 352;
+const CONTENT_X = 400;
+const CONTENT_RIGHT = SHARE_CARD_WIDTH - PAD - 40;
+const FOOTER_TOP = 558;
+const NICKNAME_MAX_WIDTH = 360;
+const ICON_SRC = "/icon-512.png";
 
-/** 属性グリフを返す(共有テキスト側でも使う) */
-export function accentGlyph(accent: ShareAccent): string {
-  return ACCENTS[accent].glyph;
+/**
+ * 描く前に書体とアイコンを読み込む。カードは開いた瞬間に見せたいので、
+ * 間に合わなければ待たずに代わりの書体で描く(最大 timeoutMs)。
+ */
+export async function prepareShareCard(
+  data: ShareCardData,
+  timeoutMs = 1500,
+): Promise<{ icon: HTMLImageElement | null }> {
+  const sample = [
+    data.eyebrow,
+    data.eyebrowSub,
+    data.badgeLabel,
+    data.badgeValue,
+    data.headlineLabel,
+    data.nickname ?? "",
+    ...data.stats.flatMap((stat) => [stat.label, stat.value]),
+    "TYPE BURST 無料・登録なしで遊べる日本語タイピング",
+  ].join("");
+
+  const fonts =
+    typeof document !== "undefined" && document.fonts
+      ? Promise.all([
+          document.fonts.load('700 52px "Barlow Condensed"', "0123456789,.:%"),
+          document.fonts.load('italic 800 44px "Barlow Condensed"', "TYPE BURST"),
+          document.fonts.load('700 24px "Murecho"', sample),
+          document.fonts.load('900 24px "Murecho"', sample),
+        ]).catch(() => undefined)
+      : Promise.resolve(undefined);
+
+  const icon = new Promise<HTMLImageElement | null>((resolve) => {
+    if (typeof Image === "undefined") {
+      resolve(null);
+      return;
+    }
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = ICON_SRC;
+  });
+
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
+  const [, loadedIcon] = await Promise.race([
+    Promise.all([fonts, icon]),
+    timeout.then(() => [undefined, null] as const),
+  ]);
+  return { icon: loadedIcon ?? null };
 }
 
-export function drawShareCard(canvas: HTMLCanvasElement, data: ShareCardData): void {
+export function drawShareCard(
+  canvas: HTMLCanvasElement,
+  data: ShareCardData,
+  icon: CanvasImageSource | null = null,
+): void {
   canvas.width = SHARE_CARD_WIDTH;
   canvas.height = SHARE_CARD_HEIGHT;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2Dコンテキストを取得できませんでした");
-  const accent = ACCENTS[data.accent];
 
-  drawBackground(ctx, accent);
-  drawHeader(ctx, data, accent);
-  drawBadge(ctx, data, accent);
-  drawHeadline(ctx, data, accent);
+  ctx.fillStyle = STAGE;
+  ctx.fillRect(0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT);
+  ctx.textBaseline = "alphabetic";
+
+  drawHeader(ctx, data, icon);
+  drawCard(ctx);
+  drawBadge(ctx, data);
+  drawHeadline(ctx, data);
   drawStats(ctx, data);
-  drawFooter(ctx, data, accent);
-  drawGrain(ctx);
-}
-
-// ------------------------------------------------------------------
-// 背景
-// ------------------------------------------------------------------
-
-function drawBackground(ctx: CanvasRenderingContext2D, accent: (typeof ACCENTS)[ShareAccent]): void {
-  const base = ctx.createLinearGradient(0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT);
-  base.addColorStop(0, "#0b0f1c");
-  base.addColorStop(0.55, "#090c17");
-  base.addColorStop(1, "#05070e");
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT);
-
-  // スコアの背後に属性色の熱を置く。カードの主役がどこかを一瞬で伝える。
-  const glow = ctx.createRadialGradient(430, 320, 0, 430, 320, 560);
-  glow.addColorStop(0, withAlpha(accent.base, 0.26));
-  glow.addColorStop(0.45, withAlpha(accent.deep, 0.14));
-  glow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT);
-
-  // 右上へ抜ける斜めの光条。爆発の余韻を静止画で表現する。
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 5; i += 1) {
-    const offset = i * 96;
-    const streak = ctx.createLinearGradient(760 + offset, 630, 1180 + offset, -40);
-    streak.addColorStop(0, "rgba(0,0,0,0)");
-    streak.addColorStop(0.5, withAlpha(accent.bright, 0.05 + i * 0.008));
-    streak.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = streak;
-    ctx.beginPath();
-    ctx.moveTo(820 + offset, SHARE_CARD_HEIGHT);
-    ctx.lineTo(866 + offset, SHARE_CARD_HEIGHT);
-    ctx.lineTo(1206 + offset, -40);
-    ctx.lineTo(1160 + offset, -40);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
-
-  drawEmbers(ctx, accent);
-
-  // 外周のフレーム。SNSのタイムライン上でカードの輪郭を立たせる。
-  ctx.strokeStyle = withAlpha(accent.base, 0.32);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, SHARE_CARD_WIDTH - 2, SHARE_CARD_HEIGHT - 2);
-  ctx.fillStyle = accent.bright;
-  ctx.fillRect(0, 0, 6, SHARE_CARD_HEIGHT);
-}
-
-/** 火の粉。乱数は使わず固定配置にして、同じ結果なら常に同じ絵になるようにする。 */
-function drawEmbers(ctx: CanvasRenderingContext2D, accent: (typeof ACCENTS)[ShareAccent]): void {
-  const embers: Array<[number, number, number, number]> = [
-    [128, 128, 3, 0.5], [212, 486, 2, 0.36], [332, 108, 2, 0.4], [268, 566, 3, 0.28],
-    [612, 96, 2, 0.34], [700, 556, 3, 0.3], [840, 176, 2, 0.26], [944, 470, 3, 0.34],
-    [1052, 120, 2, 0.3], [1104, 372, 4, 0.24], [488, 262, 2, 0.3], [86, 344, 2, 0.4],
-    [764, 300, 2, 0.22], [1010, 588, 2, 0.26], [396, 596, 2, 0.24],
-  ];
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (const [x, y, r, alpha] of embers) {
-    const halo = ctx.createRadialGradient(x, y, 0, x, y, r * 6);
-    halo.addColorStop(0, withAlpha(accent.bright, alpha));
-    halo.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = withAlpha("#ffffff", alpha * 0.8);
-    ctx.beginPath();
-    ctx.arc(x, y, r * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-/** 暗部のバンディング対策を兼ねた微細なグレイン */
-function drawGrain(ctx: CanvasRenderingContext2D): void {
-  const tile = 128;
-  const image = ctx.createImageData(tile, tile);
-  let seed = 20260728;
-  for (let i = 0; i < image.data.length; i += 4) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const v = (seed >>> 24) & 0xff;
-    image.data[i] = 255;
-    image.data[i + 1] = 255;
-    image.data[i + 2] = 255;
-    image.data[i + 3] = v > 218 ? 8 : 0;
-  }
-  const buffer = document.createElement("canvas");
-  buffer.width = tile;
-  buffer.height = tile;
-  buffer.getContext("2d")?.putImageData(image, 0, 0);
-  const pattern = ctx.createPattern(buffer, "repeat");
-  if (!pattern) return;
-  ctx.save();
-  ctx.globalAlpha = 0.55;
-  ctx.fillStyle = pattern;
-  ctx.fillRect(0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT);
-  ctx.restore();
+  drawFooter(ctx);
 }
 
 // ------------------------------------------------------------------
 // 各パーツ
 // ------------------------------------------------------------------
 
+/** 墨の帯: アイコンとロゴ、右にモードと条件の札 */
 function drawHeader(
   ctx: CanvasRenderingContext2D,
   data: ShareCardData,
-  accent: (typeof ACCENTS)[ShareAccent],
+  icon: CanvasImageSource | null,
 ): void {
-  ctx.textBaseline = "alphabetic";
-  ctx.font = `800 34px ${EN}`;
-  const typeWidth = trackedWidth(ctx, "TYPE ", 7);
-  drawTracked(ctx, "TYPE ", PAD, 96, 7, INK);
-  drawTracked(ctx, "BURST", PAD + typeWidth, 96, 7, accent.bright);
-
-  // モードチップは右寄せ。難易度の属性グリフを添えてゲーム内の語彙と揃える。
-  const chipText = `${data.eyebrow}　${accent.glyph} ${data.eyebrowSub}`;
-  ctx.font = `700 21px ${JP}`;
-  const chipWidth = ctx.measureText(chipText).width + 44;
-  const chipX = CONTENT_RIGHT - chipWidth;
-  roundRect(ctx, chipX, 58, chipWidth, 48, 24);
-  ctx.fillStyle = withAlpha(accent.deep, 0.55);
-  ctx.fill();
-  ctx.strokeStyle = withAlpha(accent.bright, 0.45);
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
   ctx.fillStyle = INK;
-  ctx.textAlign = "center";
-  ctx.fillText(chipText, chipX + chipWidth / 2, 89);
-  ctx.textAlign = "left";
+  ctx.fillRect(0, 0, SHARE_CARD_WIDTH, HEADER_H);
 
-  ctx.fillStyle = "rgba(255,255,255,0.09)";
-  ctx.fillRect(PAD, 128, CONTENT_RIGHT - PAD, 1);
-}
+  let x = PAD;
+  if (icon) {
+    ctx.drawImage(icon, x, 18, 52, 52);
+    x += 52 + 16;
+  }
+  ctx.font = `italic 800 46px ${NUM}`;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillText("TYPE BURST", x, 61);
 
-function drawBadge(
-  ctx: CanvasRenderingContext2D,
-  data: ShareCardData,
-  accent: (typeof ACCENTS)[ShareAccent],
-): void {
-  const cx = 168;
-  const cy = 312;
-  const r = 92;
-
-  ctx.save();
-  ctx.shadowColor = withAlpha(accent.base, 0.6);
-  ctx.shadowBlur = 46;
-  hexPath(ctx, cx, cy, r);
-  const fill = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
-  fill.addColorStop(0, accent.base);
-  fill.addColorStop(1, accent.deep);
-  ctx.fillStyle = fill;
+  // 右から: 条件(属性色) → モード(コバルト)
+  const accent = ACCENTS[data.accent];
+  ctx.font = `900 24px ${JP}`;
+  const subW = ctx.measureText(data.eyebrowSub).width + 48;
+  const subX = SHARE_CARD_WIDTH - PAD - subW;
+  slantRect(ctx, subX, 22, subW, 44, 10);
+  ctx.fillStyle = accent.fill;
   ctx.fill();
-  ctx.restore();
-
-  hexPath(ctx, cx, cy, r - 9);
-  ctx.fillStyle = "#080b14";
-  ctx.fill();
-  hexPath(ctx, cx, cy, r - 9);
-  ctx.strokeStyle = withAlpha(accent.bright, 0.5);
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
+  ctx.fillStyle = accent.text;
   ctx.textAlign = "center";
-  ctx.font = `700 17px ${EN}`;
-  drawTrackedCentered(ctx, data.badgeLabel, cx, cy - 26, 3, withAlpha(accent.bright, 0.9));
+  ctx.fillText(data.eyebrowSub, subX + subW / 2, 53);
 
-  // バッジの値は桁数で大きさを変える。「S+」も「128位」も枠に収める。
-  const size = data.badgeValue.length <= 2 ? 62 : data.badgeValue.length <= 3 ? 48 : 38;
-  ctx.font = `800 ${size}px ${JP}`;
-  ctx.fillStyle = INK;
-  ctx.fillText(data.badgeValue, cx, cy + 36);
+  const modeW = ctx.measureText(data.eyebrow).width + 48;
+  const modeX = subX - modeW + 4;
+  slantRect(ctx, modeX, 22, modeW, 44, 10);
+  ctx.fillStyle = COBALT;
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillText(data.eyebrow, modeX + modeW / 2, 53);
   ctx.textAlign = "left";
 }
 
-function drawHeadline(
-  ctx: CanvasRenderingContext2D,
-  data: ShareCardData,
-  accent: (typeof ACCENTS)[ShareAccent],
-): void {
-  ctx.font = `700 20px ${JP}`;
-  drawTracked(ctx, data.headlineLabel, CONTENT_X, 232, 4, INK_MUTED);
+/** 白い板と、四隅のコバルトのかぎ括弧(サイトの映像枠と同じ) */
+function drawCard(ctx: CanvasRenderingContext2D): void {
+  const left = PAD;
+  const right = SHARE_CARD_WIDTH - PAD;
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(left, CARD_TOP, right - left, CARD_BOTTOM - CARD_TOP);
 
-  // 主役の数字。桁が増えても右端を割らないよう自動で縮める。
-  const maxWidth = CONTENT_RIGHT - CONTENT_X;
-  let size = 132;
-  ctx.font = `800 ${size}px ${EN}`;
-  while (ctx.measureText(data.headline).width > maxWidth && size > 68) {
+  const o = 10;
+  const len = 24;
+  const w = 4;
+  ctx.fillStyle = COBALT;
+  for (const [cx, cy, dx, dy] of [
+    [left - o, CARD_TOP - o, 1, 1],
+    [right + o, CARD_TOP - o, -1, 1],
+    [left - o, CARD_BOTTOM + o, 1, -1],
+    [right + o, CARD_BOTTOM + o, -1, -1],
+  ] as const) {
+    ctx.fillRect(dx > 0 ? cx : cx - len, dy > 0 ? cy : cy - w, len, w);
+    ctx.fillRect(dx > 0 ? cx : cx - w, dy > 0 ? cy : cy - len, w, len);
+  }
+}
+
+/** 左のコバルトの板: ランク・順位・勝敗 */
+function drawBadge(ctx: CanvasRenderingContext2D, data: ShareCardData): void {
+  ctx.beginPath();
+  ctx.moveTo(PAD, CARD_TOP);
+  ctx.lineTo(BADGE_RIGHT, CARD_TOP);
+  ctx.lineTo(BADGE_RIGHT - 28, CARD_BOTTOM);
+  ctx.lineTo(PAD, CARD_BOTTOM);
+  ctx.closePath();
+  ctx.fillStyle = COBALT;
+  ctx.fill();
+
+  ctx.font = `700 26px ${JP}`;
+  ctx.fillStyle = COBALT_SOFT;
+  ctx.fillText(data.badgeLabel, PAD + 36, CARD_TOP + 64);
+
+  // 英数字だけなら細長い数字書体で大きく、日本語を含むなら和文書体で収める
+  const ascii = /^[\x20-\x7E]+$/.test(data.badgeValue);
+  const maxWidth = BADGE_RIGHT - PAD - 84;
+  let size = ascii ? 196 : 112;
+  const family = ascii ? `italic 800 SIZEpx ${NUM}` : `900 SIZEpx ${JP}`;
+  ctx.font = family.replace("SIZE", String(size));
+  while (ctx.measureText(data.badgeValue).width > maxWidth && size > 40) {
     size -= 4;
-    ctx.font = `800 ${size}px ${EN}`;
+    ctx.font = family.replace("SIZE", String(size));
+  }
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillText(data.badgeValue, PAD + 32, CARD_BOTTOM - 72);
+}
+
+/** 主役の数字と、その下のライムの線 */
+function drawHeadline(ctx: CanvasRenderingContext2D, data: ShareCardData): void {
+  ctx.font = `700 26px ${JP}`;
+  ctx.fillStyle = LABEL;
+  ctx.fillText(data.headlineLabel, CONTENT_X, CARD_TOP + 64);
+
+  if (data.nickname) {
+    ctx.font = `900 28px ${JP}`;
+    ctx.fillStyle = INK;
+    ctx.textAlign = "right";
+    ctx.fillText(clip(ctx, data.nickname, NICKNAME_MAX_WIDTH), CONTENT_RIGHT, CARD_TOP + 64);
+    ctx.textAlign = "left";
+  }
+
+  // 桁が増えても右端を割らないよう自動で縮める
+  const maxWidth = CONTENT_RIGHT - CONTENT_X;
+  let size = 176;
+  ctx.font = `700 ${size}px ${NUM}`;
+  while (ctx.measureText(data.headline).width > maxWidth && size > 72) {
+    size -= 4;
+    ctx.font = `700 ${size}px ${NUM}`;
   }
   const width = ctx.measureText(data.headline).width;
-
-  ctx.save();
-  ctx.shadowColor = withAlpha(accent.bright, 0.45);
-  ctx.shadowBlur = 34;
   ctx.fillStyle = INK;
-  ctx.fillText(data.headline, CONTENT_X, 352);
-  ctx.restore();
+  ctx.fillText(data.headline, CONTENT_X - 4, CARD_TOP + 222);
 
-  const bar = ctx.createLinearGradient(CONTENT_X, 0, CONTENT_X + width, 0);
-  bar.addColorStop(0, accent.bright);
-  bar.addColorStop(0.65, accent.base);
-  bar.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = bar;
-  ctx.fillRect(CONTENT_X, 376, width, 7);
+  ctx.fillStyle = LIME;
+  ctx.fillRect(CONTENT_X, CARD_TOP + 244, Math.max(width, 120), 14);
 }
 
+/** 下段の指標。細い線で区切り、ラベルは小さく、値は数字書体で */
 function drawStats(ctx: CanvasRenderingContext2D, data: ShareCardData): void {
   const stats = data.stats.slice(0, 4);
   if (stats.length === 0) return;
-  const cellWidth = (CONTENT_RIGHT - CONTENT_X) / stats.length;
+  const top = CARD_TOP + 284;
+  ctx.fillStyle = LINE;
+  ctx.fillRect(CONTENT_X, top, CONTENT_RIGHT - CONTENT_X, 2);
 
+  const cellWidth = (CONTENT_RIGHT - CONTENT_X) / stats.length;
   stats.forEach((stat, index) => {
-    const x = CONTENT_X + cellWidth * index;
+    const x = CONTENT_X + cellWidth * index + (index > 0 ? 24 : 0);
     if (index > 0) {
-      ctx.fillStyle = "rgba(255,255,255,0.10)";
-      ctx.fillRect(x - 1, 438, 1, 78);
+      ctx.fillStyle = LINE;
+      ctx.fillRect(CONTENT_X + cellWidth * index, top + 20, 2, 68);
     }
-    ctx.font = `600 19px ${JP}`;
-    ctx.fillStyle = INK_MUTED;
-    ctx.fillText(stat.label, x + (index > 0 ? 28 : 0), 464);
-    ctx.font = `800 42px ${JP}`;
+    ctx.font = `700 20px ${JP}`;
+    ctx.fillStyle = LABEL;
+    ctx.fillText(clip(ctx, stat.label, cellWidth - 28), x, top + 44);
+    ctx.font = `700 50px ${NUM}`;
     ctx.fillStyle = INK;
-    ctx.fillText(stat.value, x + (index > 0 ? 28 : 0), 512);
+    ctx.fillText(clip(ctx, stat.value, cellWidth - 28), x, top + 94);
   });
 }
 
-function drawFooter(
-  ctx: CanvasRenderingContext2D,
-  data: ShareCardData,
-  accent: (typeof ACCENTS)[ShareAccent],
-): void {
-  ctx.fillStyle = "rgba(255,255,255,0.09)";
-  ctx.fillRect(PAD, 548, CONTENT_RIGHT - PAD, 1);
+/** 墨の帯: ライムの札にサイトのURL、右に一言 */
+function drawFooter(ctx: CanvasRenderingContext2D): void {
+  const h = SHARE_CARD_HEIGHT - FOOTER_TOP;
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, FOOTER_TOP, SHARE_CARD_WIDTH, h);
 
-  // ニックネームは属性グリフ列に重ならない幅で打ち切る。全角12文字を超える
-  // ニックネームは 420px 制限だと下段の装飾に食い込むため 270px に抑える。
-  if (data.nickname) {
-    ctx.font = `700 25px ${JP}`;
-    ctx.fillStyle = INK_SOFT;
-    ctx.fillText(clip(ctx, data.nickname, NICKNAME_MAX_WIDTH), PAD, 595);
-  }
+  ctx.font = `700 34px ${NUM}`;
+  const url = "type-burst.com";
+  const chipW = ctx.measureText(url).width + PAD + 40;
+  ctx.beginPath();
+  ctx.moveTo(0, FOOTER_TOP);
+  ctx.lineTo(chipW, FOOTER_TOP);
+  ctx.lineTo(chipW - 16, SHARE_CARD_HEIGHT);
+  ctx.lineTo(0, SHARE_CARD_HEIGHT);
+  ctx.closePath();
+  ctx.fillStyle = LIME;
+  ctx.fill();
+  ctx.fillStyle = INK;
+  ctx.fillText(url, PAD, FOOTER_TOP + 48);
 
+  ctx.font = `700 22px ${JP}`;
+  ctx.fillStyle = "#FFFFFF";
   ctx.textAlign = "right";
-  ctx.font = `800 26px ${EN}`;
-  ctx.fillStyle = accent.bright;
-  ctx.fillText("type-burst.com", CONTENT_RIGHT, 595);
-
-  // 4属性のグリフを並べ、ゲームの語彙をカードの隅に残す。
-  // ニックネームの右端とサイトURLの左端のちょうど中間へ置く。
-  ctx.textAlign = "center";
-  ctx.font = `600 20px ${JP}`;
-  ctx.fillStyle = "rgba(255,255,255,0.22)";
-  ctx.fillText("◆　●　★　▲", 628, 595);
+  ctx.fillText("無料・登録なしで遊べる日本語タイピング", SHARE_CARD_WIDTH - PAD, FOOTER_TOP + 45);
   ctx.textAlign = "left";
 }
 
@@ -346,73 +322,20 @@ function drawFooter(
 // 描画ヘルパー
 // ------------------------------------------------------------------
 
-/**
- * 字送りつきのテキスト描画。ctx.letterSpacing は Firefox など未対応の
- * ブラウザがあるため、1文字ずつ描いて自前で送る。
- */
-function drawTracked(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  spacing: number,
-  color: string,
-): void {
-  ctx.fillStyle = color;
-  let cursor = x;
-  for (const char of text) {
-    ctx.fillText(char, cursor, y);
-    cursor += ctx.measureText(char).width + spacing;
-  }
-}
-
-function drawTrackedCentered(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  cx: number,
-  y: number,
-  spacing: number,
-  color: string,
-): void {
-  const previous = ctx.textAlign;
-  ctx.textAlign = "left";
-  drawTracked(ctx, text, cx - trackedWidth(ctx, text, spacing) / 2, y, spacing, color);
-  ctx.textAlign = previous;
-}
-
-function trackedWidth(ctx: CanvasRenderingContext2D, text: string, spacing: number): number {
-  let total = 0;
-  for (const char of text) total += ctx.measureText(char).width + spacing;
-  return total - spacing;
-}
-
-function hexPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
-  ctx.beginPath();
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (Math.PI / 3) * i - Math.PI / 2;
-    const x = cx + r * Math.cos(angle);
-    const y = cy + r * Math.sin(angle);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-}
-
-function roundRect(
+/** 左右の辺を斜めに切った札の形 */
+function slantRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  r: number,
+  slant: number,
 ): void {
-  const radius = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.moveTo(x + slant, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w - slant, y + h);
+  ctx.lineTo(x, y + h);
   ctx.closePath();
 }
 
@@ -423,12 +346,4 @@ function clip(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
     result = result.slice(0, -1);
   }
   return `${result}…`;
-}
-
-function withAlpha(hex: string, alpha: number): string {
-  const value = hex.replace("#", "");
-  const r = parseInt(value.slice(0, 2), 16);
-  const g = parseInt(value.slice(2, 4), 16);
-  const b = parseInt(value.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }

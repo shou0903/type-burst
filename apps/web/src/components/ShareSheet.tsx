@@ -4,6 +4,7 @@ import {
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
   drawShareCard,
+  prepareShareCard,
 } from "../share/shareCard";
 import type { ShareContent } from "../share/shareContent";
 import {
@@ -52,10 +53,16 @@ export function ShareSheet({ content, mode, onClose }: Props): JSX.Element {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // 書体が間に合う前の一瞬も空白にしないよう、先に代わりの書体で描いておく
     drawShareCard(canvas, content.card);
 
     let active = true;
-    createShareLink(canvas, content.ogTitle, content.ogDescription, content.targetPath)
+    prepareShareCard(content.card)
+      .then(({ icon }) => {
+        if (!active) throw new Error("closed");
+        drawShareCard(canvas, content.card, icon);
+        return createShareLink(canvas, content.ogTitle, content.ogDescription, content.targetPath);
+      })
       .then((link) => {
         if (!active) return;
         setLinkState({ status: "ready", link });

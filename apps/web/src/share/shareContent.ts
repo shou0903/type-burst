@@ -43,7 +43,7 @@ const SURVIVAL_ACCENTS: Record<SurvivalDifficulty, ShareAccent> = {
   god: "fire",
 };
 
-const CPU_LABELS = { easy: "弱い", normal: "普通", hard: "強い" } as const;
+const CPU_LABELS = { easy: "弱い", normal: "ふつう", hard: "強い" } as const;
 
 const TAGLINE = "打ち切ったブロックが爆発する日本語タイピングゲーム💥";
 const HASHTAG = "#TYPEBURST";
@@ -71,31 +71,31 @@ export function buildSurvivalShare(
 
   return {
     card: {
-      eyebrow: "SURVIVAL",
+      eyebrow: "サバイバル",
       eyebrowSub: difficulty,
       accent: SURVIVAL_ACCENTS[summary.difficulty],
-      badgeLabel: "RANK",
+      badgeLabel: "ランク",
       badgeValue: rank,
       headline: score,
-      headlineLabel: "FINAL SCORE",
+      headlineLabel: "スコア",
       stats: [
-        { label: "最大連鎖", value: String(summary.maxChain) },
-        { label: "KPM", value: String(summary.kpm) },
-        { label: "正確率", value: percent(summary.accuracy) },
-        { label: "生存時間", value: formatTime(summary.survivedMs) },
+        { label: "最大れんさ", value: String(summary.maxChain) },
+        { label: "打つ速さ(打/分)", value: String(summary.kpm) },
+        { label: "正確さ", value: percent(summary.accuracy) },
+        { label: "生き残った時間", value: formatTime(summary.survivedMs) },
       ],
       nickname,
     },
     text: [
       `TYPE BURST［${difficulty}］`,
-      `スコア ${score} ／ RANK ${rank}`,
-      `最大${summary.maxChain}連鎖・KPM ${summary.kpm}・正確率 ${percent(summary.accuracy)}`,
+      `スコア ${score} ／ ランク ${rank}`,
+      `最大${summary.maxChain}れんさ・${summary.kpm}打/分・正確さ ${percent(summary.accuracy)}`,
       "",
       TAGLINE,
       HASHTAG,
     ].join("\n"),
-    ogTitle: `${nickname ? `${nickname}さん・` : ""}スコア ${score}（${difficulty} / RANK ${rank}）`,
-    ogDescription: `最大${summary.maxChain}連鎖・KPM ${summary.kpm}・正確率 ${percent(
+    ogTitle: `${nickname ? `${nickname}さん・` : ""}スコア ${score}（${difficulty} / ランク ${rank}）`,
+    ogDescription: `最大${summary.maxChain}れんさ・${summary.kpm}打/分・正確さ ${percent(
       summary.accuracy,
     )}。TYPE BURSTは登録不要で遊べる無料タイピングゲームです。`,
     targetPath: HOME_SHARE_TARGET,
@@ -123,17 +123,17 @@ export function buildDailyShare({
 }: DailyShareInput): ShareContent {
   const score = summary.score.toLocaleString();
   const stats = [
-    { label: "最大連鎖", value: String(summary.maxChain) },
-    { label: "KPM", value: String(summary.kpm) },
-    { label: "正確率", value: percent(summary.accuracy) },
+    { label: "最大れんさ", value: String(summary.maxChain) },
+    { label: "打つ速さ(打/分)", value: String(summary.kpm) },
+    { label: "正確さ", value: percent(summary.accuracy) },
   ];
-  if (streak > 0) stats.push({ label: "連続", value: `${streak}日` });
+  if (streak > 0) stats.push({ label: "続けて挑戦", value: `${streak}日` });
 
   // 順位が取れていればバッジは順位を出す。デイリーは「全員同じ問題」が
   // 売りなので、単独のスコアより順位のほうが共有の動機として強い。
   const badge = viewer
     ? { label: "本日", value: `${viewer.rank}位` }
-    : { label: "DAILY", value: "完走" };
+    : { label: "今日", value: "完走" };
 
   const rankLine = viewer
     ? `スコア ${score} ／ ${viewer.rank}位（上位${viewer.percentile.toFixed(1)}%）`
@@ -141,18 +141,18 @@ export function buildDailyShare({
 
   return {
     card: {
-      eyebrow: "DAILY",
+      eyebrow: "今日のチャレンジ",
       eyebrowSub: challengeId,
       accent: "light",
       badgeLabel: badge.label,
       badgeValue: badge.value,
       headline: score,
-      headlineLabel: "TODAY'S SCORE",
+      headlineLabel: "今日のスコア",
       stats,
       nickname,
     },
     text: [
-      "TYPE BURST 今日のデイリーチャレンジ",
+      "TYPE BURST 今日のチャレンジ",
       rankLine,
       streak > 0 ? `🔥 ${streak}日連続` : "",
       "",
@@ -162,9 +162,9 @@ export function buildDailyShare({
       .filter((line, index, all) => !(line === "" && all[index - 1] === ""))
       .join("\n"),
     ogTitle: `${nickname ? `${nickname}さん・` : ""}${
-      viewer ? `本日${viewer.rank}位` : "デイリーチャレンジ"
+      viewer ? `本日${viewer.rank}位` : "今日のチャレンジ"
     } スコア ${score}`,
-    ogDescription: `${challengeId}のデイリーチャレンジ。全員が同じ問題に挑む2分勝負です。TYPE BURSTは登録不要で遊べる無料タイピングゲーム。`,
+    ogDescription: `${challengeId}の今日のチャレンジ。全員が同じ問題に挑む2分勝負です。TYPE BURSTは登録不要で遊べる無料タイピングゲーム。`,
     targetPath: DAILY_SHARE_TARGET,
   };
 }
@@ -176,28 +176,28 @@ export function buildDailyShare({
 export function buildDuelShare(summary: DuelSummary, nickname: string | null): ShareContent {
   const opponent = CPU_LABELS[summary.difficulty];
   const score = summary.player.score.toLocaleString();
-  const outcome = summary.won ? "WIN" : "LOSE";
+  const outcome = summary.won ? "勝ち" : "負け";
 
   return {
     card: {
-      eyebrow: "CPU BATTLE",
+      eyebrow: "CPU対戦",
       eyebrowSub: opponent,
       accent: summary.won ? "fire" : "water",
-      badgeLabel: "RESULT",
+      badgeLabel: "結果",
       badgeValue: outcome,
       headline: score,
-      headlineLabel: "YOUR SCORE",
+      headlineLabel: "あなたのスコア",
       stats: [
-        { label: "最大連鎖", value: String(summary.player.maxChain) },
-        { label: "KPM", value: String(summary.player.kpm) },
-        { label: "正確率", value: percent(summary.player.accuracy) },
+        { label: "最大れんさ", value: String(summary.player.maxChain) },
+        { label: "打つ速さ(打/分)", value: String(summary.player.kpm) },
+        { label: "正確さ", value: percent(summary.player.accuracy) },
         { label: "CPUスコア", value: summary.cpu.score.toLocaleString() },
       ],
       nickname,
     },
     text: [
       `TYPE BURST CPU対戦［${opponent}］に${summary.won ? "勝利" : "敗北"}`,
-      `スコア ${score} ／ 最大${summary.player.maxChain}連鎖・KPM ${summary.player.kpm}`,
+      `スコア ${score} ／ 最大${summary.player.maxChain}れんさ・${summary.player.kpm}打/分`,
       "",
       TAGLINE,
       HASHTAG,
@@ -205,7 +205,7 @@ export function buildDuelShare(summary: DuelSummary, nickname: string | null): S
     ogTitle: `${nickname ? `${nickname}さん・` : ""}CPU対戦［${opponent}］${
       summary.won ? "勝利" : "敗北"
     } スコア ${score}`,
-    ogDescription: `最大${summary.player.maxChain}連鎖・KPM ${summary.player.kpm}。TYPE BURSTは登録不要で遊べる無料タイピングゲームです。`,
+    ogDescription: `最大${summary.player.maxChain}れんさ・${summary.player.kpm}打/分。TYPE BURSTは登録不要で遊べる無料タイピングゲームです。`,
     targetPath: HOME_SHARE_TARGET,
   };
 }

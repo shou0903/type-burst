@@ -27,14 +27,12 @@ TYPE BURSTは、入力速度だけでなく、どのブロックを消して連�
 
 ## 主な解説
 
-- タイピング初心者が最初にする7ステップ: https://type-burst.com/guides/typing-beginner.html
-- タイピング速度の平均と目標: https://type-burst.com/guides/typing-speed-average.html
-- KPM・WPMの違い: https://type-burst.com/guides/kpm-wpm-guide.html
+- タイピング初心者の始め方（ローマ字の覚え方・毎日10分の練習）: https://type-burst.com/guides/typing-beginner.html
+- KPM・WPMの違いと、タイピング速度の平均・目標: https://type-burst.com/guides/kpm-wpm-guide.html
 - 正確率を上げる方法: https://type-burst.com/guides/typing-accuracy.html
-- ブラインドタッチ練習: https://type-burst.com/guides/blind-touch-practice.html
-- ホームポジション: https://type-burst.com/guides/home-position.html
+- ブラインドタッチ練習と、身につくまでの日数: https://type-burst.com/guides/blind-touch-practice.html
+- ホームポジションと指の担当キー: https://type-burst.com/guides/finger-key-chart.html
 - ミスタイプが多い原因: https://type-burst.com/guides/typing-mistakes.html
-- タイピング練習は毎日何分か: https://type-burst.com/guides/daily-typing-practice.html
 - タイピングが遅い社会人の練習手順: https://type-burst.com/guides/typing-slow-adult.html
 - KPM・WPM・正確率などタイピング結果の見方: https://type-burst.com/guides/typing-result-analysis.html
 

@@ -44,6 +44,31 @@
       "permanent": true
     },
     {
+      "source": "/guides/home-position.html",
+      "destination": "/guides/finger-key-chart.html",
+      "permanent": true
+    },
+    {
+      "source": "/guides/typing-mastery-timeline.html",
+      "destination": "/guides/blind-touch-practice.html",
+      "permanent": true
+    },
+    {
+      "source": "/guides/romaji-typing-practice.html",
+      "destination": "/guides/typing-beginner.html",
+      "permanent": true
+    },
+    {
+      "source": "/guides/daily-typing-practice.html",
+      "destination": "/guides/typing-beginner.html",
+      "permanent": true
+    },
+    {
+      "source": "/guides/typing-speed-average.html",
+      "destination": "/guides/kpm-wpm-guide.html",
+      "permanent": true
+    },
+    {
       "source": "/guides/index.html",
       "destination": "/guides",
       "permanent": true

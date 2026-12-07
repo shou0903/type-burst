@@ -36,7 +36,7 @@ export interface Advice {
   linkLabel: string;
 }
 
-const ROMAJI_LINK = { href: "/guides/romaji-typing-practice.html", label: "ローマ字入力の練習方法を見る" };
+const ROMAJI_LINK = { href: "/guides/typing-beginner.html#romaji", label: "ローマ字入力の練習方法を見る" };
 const SPEED_LINK = { href: "/tools/typing-speed-test.html", label: "まず今の速度を測る" };
 const WEAK_LINK = { href: "/tools/weak-key-practice.html", label: "苦手キーを練習する" };
 

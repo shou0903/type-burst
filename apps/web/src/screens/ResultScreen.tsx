@@ -7,6 +7,7 @@ import {
   getStoredResultRuleset,
   loadNickname,
   saveNickname,
+  suggestNickname,
   SURVIVAL_RULESET,
   type DuelRecord,
   type StoredResult,
@@ -624,7 +625,7 @@ function DailyRankingBox({
   onViewer: (viewer: DailyLeaderboardResponse["viewer"]) => void;
 }): JSX.Element {
   const [savedNickname, setSavedNickname] = useState(loadNickname());
-  const [nickname, setNickname] = useState(savedNickname ?? "");
+  const [nickname, setNickname] = useState(() => savedNickname ?? suggestNickname());
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [ranking, setRanking] = useState<DailyLeaderboardResponse | null>(null);
@@ -743,7 +744,7 @@ function DailyRankingBox({
       <div className="fr-board-body">
         {ranked && !savedNickname && (
           <>
-            <p className="fr-board-note">ニックネームを登録すると、今回の記録が本日のランキングに反映されます。</p>
+            <p className="fr-board-note">仮の名前のまま「登録」を押すと、今回の記録が本日のランキングに載ります。名前は書き換えられます。</p>
             <div className="fr-name-row">
               <input
                 className="fr-input"
@@ -751,6 +752,7 @@ function DailyRankingBox({
                 value={nickname}
                 placeholder="ニックネーム"
                 aria-label="ニックネーム"
+                onFocus={(event) => event.currentTarget.select()}
                 onChange={(event) => setNickname(event.target.value)}
               />
               <button className="f-btn fr-name-submit" disabled={!nickname.trim()} onClick={submit}>
@@ -863,7 +865,7 @@ function markRankingSubmitted(summary: SurvivalSummary): void {
 /** サバイバル結果を世界ランキングへ送信する。未入力ならスキップ可能(登録は任意) */
 function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Element | null {
   const [savedNickname, setSavedNickname] = useState(loadNickname());
-  const [nickname, setNickname] = useState(savedNickname ?? "");
+  const [nickname, setNickname] = useState(() => savedNickname ?? suggestNickname());
   const [status, setStatus] = useState<SubmitStatus>(() =>
     wasRankingSubmitted(summary) ? "done" : "idle",
   );
@@ -1041,7 +1043,7 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
 
   return (
     <RankingBoard>
-      <p className="fr-board-note">ニックネームを入れると、今回の記録をランキングに登録できます（任意）。</p>
+      <p className="fr-board-note">仮の名前のまま「登録」を押すと、今回の記録がランキングに載ります。名前は書き換えられます（登録は任意）。</p>
       <div className="fr-name-row">
         <input
           className="fr-input"
@@ -1050,6 +1052,7 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
           aria-label="ニックネーム"
           maxLength={12}
           value={nickname}
+          onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setNickname(e.target.value)}
           disabled={status === "submitting"}
         />
@@ -1234,7 +1237,7 @@ function ChallengeBoardBox({
   summary: SurvivalSummary;
 }): JSX.Element {
   const [savedNickname, setSavedNickname] = useState(loadNickname());
-  const [nickname, setNickname] = useState(savedNickname ?? "");
+  const [nickname, setNickname] = useState(() => savedNickname ?? suggestNickname());
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error" | "missing">("idle");
   const [board, setBoard] = useState<ChallengeBoard | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
@@ -1287,7 +1290,7 @@ function ChallengeBoardBox({
       <div className="fr-board-body">
         {!savedNickname && summary.score > 0 && (
           <>
-            <p className="fr-board-note">ニックネームを入れると、この勝負の順位表に載ります。本名は入れないでください。</p>
+            <p className="fr-board-note">「登録」を押すと、この勝負の順位表に載ります。仮の名前は書き換えられます。本名は入れないでください。</p>
             <div className="fr-name-row">
               <input
                 className="fr-input"
@@ -1295,6 +1298,7 @@ function ChallengeBoardBox({
                 value={nickname}
                 placeholder="ニックネーム"
                 aria-label="ニックネーム"
+                onFocus={(event) => event.currentTarget.select()}
                 onChange={(event) => setNickname(event.target.value)}
               />
               <button className="f-btn fr-name-submit" disabled={!nickname.trim()} onClick={submit}>

@@ -333,6 +333,31 @@ export function loadNickname(): string | null {
   }
 }
 
+const NICKNAME_SUGGESTION_KEY = "typeblast.nickname-suggestion.v1";
+const NICKNAME_SUGGESTION_PATTERN = /^プレイヤー\d{4}$/;
+
+/**
+ * 名前がまだない人の入力欄に最初から入れておく仮の名前。押すだけで登録できるようにする。
+ * 自動では送らない(登録は「登録」を押したときだけ)。同じ端末では毎回同じ名前を出す。
+ */
+export function suggestNickname(): string {
+  try {
+    const stored = localStorage.getItem(NICKNAME_SUGGESTION_KEY);
+    if (stored && NICKNAME_SUGGESTION_PATTERN.test(stored)) return stored;
+  } catch {
+    // 保存できない環境でも、その場の仮の名前は出す
+  }
+  const value = new Uint16Array(1);
+  globalThis.crypto.getRandomValues(value);
+  const suggestion = `プレイヤー${1000 + ((value[0] ?? 0) % 9000)}`;
+  try {
+    localStorage.setItem(NICKNAME_SUGGESTION_KEY, suggestion);
+  } catch {
+    // 保存失敗は無視
+  }
+  return suggestion;
+}
+
 export function saveNickname(nickname: string): void {
   try {
     localStorage.setItem(NICKNAME_KEY, nickname.trim().slice(0, 12));

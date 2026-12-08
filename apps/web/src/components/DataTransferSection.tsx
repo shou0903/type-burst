@@ -9,6 +9,7 @@ import {
   previewRestore,
   replaceLocalPlayerData,
   restoreFromCode,
+  syncInsightsPreference,
   type PlayerSnapshot,
 } from "../playerData";
 import {
@@ -290,12 +291,15 @@ export function DataTransferSection(): JSX.Element {
             const enabled = event.target.checked;
             setTelemetryEnabled(enabled);
             setBehaviorTelemetryEnabled(enabled);
+            // クラウドに記録がある人だけ、運営者の確認から外す印をすぐ送り直す。
+            // 削除済みの人の記録を作り直さないよう、未保存なら送らない。
+            if (loadLastSnapshotUploadAt() !== null) syncInsightsPreference();
           }}
         />
         匿名の利用状況計測に協力する
       </label>
       <p className="data-transfer-telemetry-note">
-        ゲーム改善のため、画面表示や機能利用を匿名で集計します。入力内容・名前・正確なスコアは送信せず、成績は大まかな範囲だけを集計します。
+        ゲーム改善のため、画面表示や機能利用を匿名で集計します。入力内容・名前・正確なスコアは送信せず、成績は大まかな範囲だけを集計します。オフにすると、クラウドに保存した記録も運営者による利用状況の確認には使いません。
       </p>
       {message && <p className="data-transfer-message" role="status">{message}</p>}
 

@@ -43,6 +43,18 @@ function redis(): Redis {
   return client;
 }
 
+/** 管理画面のプレイヤー別インサイト(D-130)から外してほしい人の印。api/admin/players.tsと同じ接頭辞。 */
+const INSIGHTS_OPTOUT_PREFIX = "player-insights-optout:v1:";
+
+function insightsOptOutKey(playerId: string): string {
+  return `${INSIGHTS_OPTOUT_PREFIX}${playerId}`;
+}
+
+/** true/falseだけを受け取る。旧クライアントが送らない場合は印を変えない。 */
+function parseInsights(value: unknown): boolean | undefined {
+  return typeof value === "boolean" ? value : undefined;
+}
+
 function snapshotKey(playerId: string): string {
   return `player-snapshot:v1:${playerId}`;
 }
@@ -72,11 +84,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const playerId = sanitizePlayerId(body.playerId);
 
     if (action === "snapshot") {
-      await saveSnapshot(res, req, playerId, body.snapshot);
+      await saveSnapshot(res, req, playerId, body.snapshot, parseInsights(body.insights));
       return;
     }
     if (action === "issue") {
-      await issueCode(res, req, playerId, body.snapshot);
+      await issueCode(res, req, playerId, body.snapshot, parseInsights(body.insights));
       return;
     }
     if (action === "lookup" || action === "restore") {
@@ -99,6 +111,7 @@ async function saveSnapshot(
   req: VercelRequest,
   playerId: string | null,
   rawSnapshot: unknown,
+  insights?: boolean,
 ): Promise<void> {
   const snapshot = serializeSnapshot(rawSnapshot);
   if (!playerId || snapshot === null) {
@@ -110,7 +123,7 @@ async function saveSnapshot(
     res.status(429).json({ error: "Too many requests" });
     return;
   }
-  await storeSnapshot(store, playerId, snapshot);
+  await storeSnapshot(store, playerId, snapshot, insights);
   // playerId はレスポンスに含めない。
   res.status(200).json({ ok: true });
 }
@@ -120,6 +133,7 @@ async function issueCode(
   req: VercelRequest,
   playerId: string | null,
   rawSnapshot: unknown,
+  insights?: boolean,
 ): Promise<void> {
   const snapshot = serializeSnapshot(rawSnapshot);
   if (!playerId || snapshot === null) {
@@ -132,7 +146,7 @@ async function issueCode(
     res.status(429).json({ error: "Too many requests" });
     return;
   }
-  await storeSnapshot(store, playerId, snapshot);
+  await storeSnapshot(store, playerId, snapshot, insights);
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = makeCode();
@@ -192,13 +206,16 @@ async function deleteSnapshot(res: VercelResponse, playerId: string | null): Pro
     playerCodeKey(playerId),
     TRANSFER_CODE_KEY_PREFIX,
   );
+  await store.del(insightsOptOutKey(playerId));
   res.status(200).json({ ok: true });
 }
 
-async function storeSnapshot(store: Redis, playerId: string, snapshot: string): Promise<void> {
+async function storeSnapshot(store: Redis, playerId: string, snapshot: string, insights?: boolean): Promise<void> {
   const currentCodeHash = await store.get(playerCodeKey(playerId));
   const pipeline = store.pipeline();
   pipeline.set(snapshotKey(playerId), snapshot, "EX", RETENTION_SECONDS);
+  if (insights === false) pipeline.set(insightsOptOutKey(playerId), "1", "EX", RETENTION_SECONDS);
+  else if (insights === true) pipeline.del(insightsOptOutKey(playerId));
   if (currentCodeHash) {
     pipeline.expire(playerCodeKey(playerId), RETENTION_SECONDS);
     pipeline.expire(codeKey(currentCodeHash), RETENTION_SECONDS);

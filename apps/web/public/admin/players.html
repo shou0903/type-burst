@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>プレイヤー別インサイト（非公開）</title>
+    <meta name="description" content="TYPE BURST 運営者専用のプレイヤー別インサイトページ。" />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="canonical" href="https://type-burst.com/admin/players.html" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <style>
+      :root {
+        --ink: #1d2430; --muted: #5d6675; --faint: #8b93a1; --line: #dfe3ea; --soft: #f4f6f9;
+        --paper: #ffffff; --accent: #2b59ff; --lime: #b6e23a; --warn: #c2410c;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif; color: var(--ink); background: var(--soft); font-size: 14px; }
+      .shell { max-width: 1280px; margin: 0 auto; padding: 24px 20px 60px; }
+      h1 { font-size: 22px; margin: 0 0 4px; }
+      h2 { font-size: 16px; margin: 0 0 12px; }
+      .muted { color: var(--muted); }
+      .faint { color: var(--faint); font-size: 12px; }
+      .hidden { display: none !important; }
+      .gate { max-width: 440px; margin: 80px auto; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 28px; }
+      .gate form { display: flex; gap: 8px; margin-top: 16px; }
+      input[type="password"], input[type="search"], select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+      input[type="password"] { flex: 1; }
+      button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+      button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+      .error { color: var(--warn); min-height: 1.4em; margin: 10px 0 0; }
+      header.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+      .kpi { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+      .kpi b { display: block; font-size: 24px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+      .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+      .grid2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+      @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+      .bars { display: flex; align-items: flex-end; gap: 3px; height: 140px; padding-top: 8px; }
+      .bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; min-width: 0; position: relative; }
+      .bar span { display: block; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 1px; }
+      .bar span.new { background: var(--lime); border-radius: 0; }
+      .bar-labels { display: flex; gap: 3px; margin-top: 4px; }
+      .bar-labels span { flex: 1; text-align: center; font-size: 10px; color: var(--faint); min-width: 0; overflow: hidden; }
+      .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+      .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+      .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+      .toolbar input[type="search"] { min-width: 220px; }
+      .table-wrap { overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+      th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+      th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--soft); position: sticky; top: 0; }
+      td.num, th.num { text-align: right; }
+      tr.player-row { cursor: pointer; }
+      tr.player-row:hover { background: #f7f9ff; }
+      tr.detail-row td { background: #fafbfd; white-space: normal; }
+      .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); color: var(--muted); }
+      .tag.new { background: #f2fbdc; border-color: #cfe98a; color: #47600a; }
+      .label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--faint); }
+      .scroll { max-height: 560px; overflow-y: auto; }
+      .note { font-size: 12px; color: var(--muted); line-height: 1.7; }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div id="gate" class="gate">
+        <p class="faint">TYPE BURST / PRIVATE</p>
+        <h1>プレイヤー別インサイト</h1>
+        <p class="muted">運営者専用ページです。管理用トークン（ADMIN_STATS_TOKEN）を入力してください。タブを閉じると消えます。</p>
+        <form id="login">
+          <input id="token" type="password" autocomplete="current-password" placeholder="管理用トークン" required />
+          <button class="primary" type="submit">表示</button>
+        </form>
+        <p id="gate-error" class="error" role="alert"></p>
+      </div>
+
+      <div id="app" class="hidden">
+        <header class="top">
+          <div>
+            <h1>プレイヤー別インサイト</h1>
+            <p class="faint" id="generated">-</p>
+          </div>
+          <div class="actions">
+            <a href="/admin/stats.html"><button type="button">全体の統計へ</button></a>
+            <button id="refresh" type="button">更新</button>
+            <button id="logout" type="button">閉じる</button>
+          </div>
+        </header>
+
+        <section class="kpis" id="kpis"></section>
+
+        <div class="grid2">
+          <section class="panel">
+            <h2>日別（直近30日・日本時間）</h2>
+            <div class="bars" id="daily-bars"></div>
+            <div class="bar-labels" id="daily-labels"></div>
+            <div class="legend"><span><i style="background: var(--accent)"></i>遊んだ人</span><span><i style="background: var(--lime)"></i>うち初めての人</span><span id="daily-max" class="faint"></span></div>
+          </section>
+          <section class="panel">
+            <h2>時間帯（直近30日のプレイ数）</h2>
+            <div class="bars" id="hour-bars"></div>
+            <div class="bar-labels" id="hour-labels"></div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <h2>プレイヤー一覧</h2>
+          <div class="toolbar">
+            <input id="player-search" type="search" placeholder="ニックネーム・札で絞り込み" />
+            <select id="player-filter">
+              <option value="all">すべて</option>
+              <option value="1d">24時間以内に遊んだ</option>
+              <option value="7d">7日以内に遊んだ</option>
+              <option value="30d">30日以内に遊んだ</option>
+              <option value="dormant">30日以上遊んでいない</option>
+            </select>
+            <select id="player-sort">
+              <option value="recent">最近遊んだ順</option>
+              <option value="games">総プレイ数順</option>
+              <option value="plays30d">30日のプレイ数順</option>
+              <option value="best">ベストスコア順</option>
+              <option value="first">最初のプレイが新しい順</option>
+            </select>
+            <span class="faint" id="player-count"></span>
+          </div>
+          <div class="table-wrap scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>プレイヤー</th><th>最後のプレイ</th><th>最初のプレイ</th>
+                  <th class="num">総プレイ</th><th class="num">7日</th><th class="num">30日</th><th class="num">遊んだ日</th>
+                  <th class="num">ベスト</th><th class="num">最高KPM</th><th class="num">最高正確率</th><th class="num">総時間</th>
+                  <th>よく遊ぶ</th><th class="num">デイリー連続</th><th class="num">CPU戦</th>
+                </tr>
+              </thead>
+              <tbody id="players"></tbody>
+            </table>
+          </div>
+          <p class="note">行をクリックすると、その人の直近のプレイ（最大30件）を開きます。</p>
+        </section>
+
+        <section class="panel">
+          <h2>最近のプレイ（直近30日）</h2>
+          <div class="toolbar">
+            <input id="timeline-search" type="search" placeholder="ニックネーム・札で絞り込み" />
+            <span class="faint" id="timeline-count"></span>
+          </div>
+          <div class="table-wrap scroll">
+            <table>
+              <thead>
+                <tr><th>日時</th><th>プレイヤー</th><th>モード</th><th class="num">スコア</th><th class="num">KPM</th><th class="num">正確率</th><th class="num">連鎖</th><th class="num">時間</th></tr>
+              </thead>
+              <tbody id="timeline"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel note">
+          <h2>このページのデータについて</h2>
+          <p>
+            記録の引き継ぎのためにサーバーへ保存しているプレイ記録（最後の保存から1年）を読んで並べています。新しくデータを集めてはいません。
+            プレイヤーは匿名IDから作った札（P-xxxxxxxx）で区別し、匿名IDそのものは表示しません。ニックネームは本人が入れた場合だけ出ます。
+          </p>
+          <p>
+            端末に残る直近の結果は1人60件までなので、よく遊ぶ人の古いプレイは「最近のプレイ」と日別の数に入りません。
+            「最初のプレイ」は全プレイが60件に収まっている人だけ確かで、それ以外は「〜以前」と表示します。
+            設定で「匿名の利用状況計測に協力する」をオフにした人は一覧に出さず、人数だけ数えます。CPU対戦は勝敗数だけで、1回ごとの記録はありません。保存は遊び終えたとき（30秒に1回まで）に行うので、最後の数プレイが次に遊ぶまで反映されないことがあります。
+          </p>
+        </section>
+      </div>
+    </div>
+    <script src="/admin/players.js"></script>
+  </body>
+</html>

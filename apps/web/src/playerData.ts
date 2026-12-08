@@ -1,5 +1,6 @@
 import type { DailyProgress } from "./daily";
 import { loadDailyProgress, replaceDailyProgress } from "./daily";
+import { isBehaviorTelemetryEnabled } from "./behaviorTelemetry";
 import { loadPlayerId } from "./playerId";
 import {
   loadDuelRecord,
@@ -83,7 +84,7 @@ export function queueSnapshotUpload(): void {
   const now = Date.now();
   if (now - lastSnapshotUploadAt < SNAPSHOT_THROTTLE_MS) return;
   lastSnapshotUploadAt = now;
-  void request("snapshot", { snapshot: buildPlayerSnapshot() })
+  void request("snapshot", { snapshot: buildPlayerSnapshot(), insights: isBehaviorTelemetryEnabled() })
     .then(() => {
       try {
         localStorage.setItem(LAST_SNAPSHOT_UPLOAD_KEY, String(now));
@@ -93,6 +94,12 @@ export function queueSnapshotUpload(): void {
       }
     })
     .catch(() => undefined);
+}
+
+/** 「匿名の利用状況を送信する」を切り替えたとき、管理画面の表示可否をすぐ反映する。 */
+export function syncInsightsPreference(): void {
+  lastSnapshotUploadAt = 0;
+  queueSnapshotUpload();
 }
 
 export function loadLastSnapshotUploadAt(): number | null {
@@ -114,7 +121,7 @@ export function clearLastSnapshotUploadAt(): void {
 }
 
 export async function issueTransferCode(): Promise<string> {
-  const response = await request("issue", { snapshot: buildPlayerSnapshot() });
+  const response = await request("issue", { snapshot: buildPlayerSnapshot(), insights: isBehaviorTelemetryEnabled() });
   if (!response || typeof response.code !== "string") throw new Error("issue transfer code failed");
   return response.code;
 }

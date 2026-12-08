@@ -25,7 +25,15 @@ const TOP_LIMIT_MAX = 100;
 const MAX_PLAUSIBLE_SCORE = 1_000_000;
 const MAX_PLAUSIBLE_CHAIN = 60;
 const MAX_PLAUSIBLE_SURVIVED_MS = 6 * 60 * 60 * 1000; // 6時間
-const RATE_LIMIT_WINDOW_SEC = 5;
+/**
+ * 送信の回数制限。以前は「同じIPから5秒に1回」だったため、学校・家庭のWi-Fiや
+ * 携帯回線のように多くの人が同じIPを共有する環境では、ほぼ同時に終えた人の
+ * 送信が429になっていた。連打の防止はプレイヤーIDごとに行い、IPには
+ * 1クラスが同時に終えても収まる上限だけを置く。
+ */
+const PLAYER_RATE_LIMIT_WINDOW_SEC = 3;
+const IP_RATE_LIMIT = 60;
+const IP_RATE_LIMIT_WINDOW_SEC = 60;
 const NICKNAME_MAX_LENGTH = 12;
 const PLAYER_PATTERN = /^[A-Za-z0-9-]{8,80}$/;
 const PLAYER_MEMBER_PREFIX = "player:";
@@ -328,16 +336,12 @@ async function handlePost(req: VercelRequest, res: VercelResponse): Promise<void
     return;
   }
   const redis = getRedis();
-  const ip = getClientIp(req);
-  const rateLimitKey = `ratelimit:scores:${ip}`;
-  // GET→SETでは同時送信がすり抜けるため、RedisのNXを使って原子的に予約する。
-  const accepted = await redis.set(rateLimitKey, "1", "EX", RATE_LIMIT_WINDOW_SEC, "NX");
-  if (accepted !== "OK") {
+  const playerId = sanitizePlayerId(body.playerId);
+  if (playerId && !(await reserveScoreSubmission(redis, getClientIp(req), playerId))) {
     res.status(429).json({ error: "Too many requests" });
     return;
   }
 
-  const playerId = sanitizePlayerId(body.playerId);
   const nickname = sanitizeNickname(body.nickname);
   const score = Number(body.score);
   const maxChain = Number(body.maxChain);
@@ -390,6 +394,32 @@ async function handlePost(req: VercelRequest, res: VercelResponse): Promise<void
   );
 
   res.status(200).json({ ok: true, updated, ruleset });
+}
+
+/**
+ * 送信枠を予約する。プレイヤーIDごとの連打はSET NXで原子的に弾き、
+ * IPごとは時間窓内の件数で数える。同じIPの別のプレイヤーは互いに妨げない。
+ */
+export async function reserveScoreSubmission(
+  redis: Pick<Redis, "set" | "incr" | "expire" | "ttl">,
+  ip: string,
+  playerId: string,
+): Promise<boolean> {
+  const playerAccepted = await redis.set(
+    `ratelimit:scores:player:${playerId}`,
+    "1",
+    "EX",
+    PLAYER_RATE_LIMIT_WINDOW_SEC,
+    "NX",
+  );
+  if (playerAccepted !== "OK") return false;
+  const ipKey = `ratelimit:scores:ip:${ip}`;
+  const count = await redis.incr(ipKey);
+  // 期限の設定に失敗したキーが残り、そのIPを永久に止めることがないようにする。
+  if (count === 1 || (await redis.ttl(ipKey)) < 0) {
+    await redis.expire(ipKey, IP_RATE_LIMIT_WINDOW_SEC);
+  }
+  return count <= IP_RATE_LIMIT;
 }
 
 /**

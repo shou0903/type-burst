@@ -979,7 +979,7 @@ function RankingSubmitBox({ summary }: { summary: SurvivalSummary }): JSX.Elemen
         )}
         {status === "error" && (
           <div className="fr-board-status fr-board-error" role="alert">
-            <p>ランキングへの送信に失敗しました（スコアは手元に保存済みです）</p>
+            <p>ランキングへの送信に失敗しました。スコアは手元に保存してあり、このページを開いている間は自動で送り直します。</p>
             <button
               type="button"
               className="f-btn"

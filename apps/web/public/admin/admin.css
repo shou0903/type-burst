@@ -167,6 +167,164 @@ body {
   min-height: 1.4em;
 }
 
+.pd-gate-kicker,
+.pd-modal-kicker {
+  margin: 0 0 6px;
+  color: var(--pd-faint);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+}
+
+.pd-gate .pd-gate-kicker {
+  margin-bottom: 6px;
+  color: var(--pd-faint);
+  font-size: 11px;
+}
+
+.pd-gate-form {
+  text-align: left;
+}
+
+.pd-field-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--pd-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pd-gate .pd-gate-help {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.pd-gate .pd-gate-error {
+  margin: 10px 0 0;
+}
+
+/* ---------- パスワード変更(D-131) ---------- */
+
+body.pd-modal-open {
+  overflow: hidden;
+}
+
+.pd-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.pd-modal.pd-hidden {
+  display: none;
+}
+
+.pd-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 5, 10, 0.72);
+}
+
+.pd-modal-card {
+  position: relative;
+  width: min(460px, 100%);
+  padding: 26px;
+  border-radius: 16px;
+  border: 1px solid var(--pd-border);
+  background: var(--pd-panel);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+}
+
+.pd-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pd-modal-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.pd-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--pd-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--pd-ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pd-modal-description {
+  margin: 10px 0 18px;
+  color: var(--pd-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.pd-field-group {
+  margin-bottom: 14px;
+}
+
+.pd-text-input {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--pd-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--pd-ink);
+  font-size: 14px;
+}
+
+.pd-text-input:focus {
+  outline: none;
+  border-color: rgba(255, 138, 112, 0.5);
+}
+
+.pd-field-help {
+  margin: 6px 0 0;
+  color: var(--pd-faint);
+  font-size: 12px;
+}
+
+.pd-form-message {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.pd-form-message:empty {
+  display: none;
+}
+
+.pd-form-message-error {
+  color: var(--pd-god);
+}
+
+.pd-form-message-success {
+  color: var(--pd-easy);
+}
+
+.pd-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.pd-btn[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 /* ---------- KPIカード ---------- */
 
 .pd-kpi-row {

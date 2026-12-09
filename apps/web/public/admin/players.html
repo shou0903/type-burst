@@ -63,15 +63,16 @@
   </head>
   <body>
     <div class="shell">
-      <div id="gate" class="gate">
+      <div id="gate" class="gate hidden">
         <p class="faint">TYPE BURST / PRIVATE</p>
         <h1>プレイヤー別インサイト</h1>
-        <p class="muted">運営者専用ページです。管理用トークン（ADMIN_STATS_TOKEN）を入力してください。タブを閉じると消えます。</p>
+        <p class="muted">運営者専用ページです。管理パスワードでログインしてください。</p>
         <form id="login">
-          <input id="token" type="password" autocomplete="current-password" placeholder="管理用トークン" required />
-          <button class="primary" type="submit">表示</button>
+          <input id="token" type="password" autocomplete="current-password" placeholder="管理パスワード" aria-label="管理パスワード" required />
+          <button class="primary" type="submit" id="login-submit">ログイン</button>
         </form>
         <p id="gate-error" class="error" role="alert"></p>
+        <p class="note">初めてのときやパスワードを忘れたときは、Vercel に保存してある管理用トークン（ADMIN_STATS_TOKEN）を入れてください。ログインしたあと、<a href="/admin/stats.html">全体の統計</a>の「パスワード変更」で新しいパスワードを決められます。</p>
       </div>
 
       <div id="app" class="hidden">
@@ -83,9 +84,10 @@
           <div class="actions">
             <a href="/admin/stats.html"><button type="button">全体の統計へ</button></a>
             <button id="refresh" type="button">更新</button>
-            <button id="logout" type="button">閉じる</button>
+            <button id="logout" type="button">ログアウト</button>
           </div>
         </header>
+        <p id="setup-note" class="panel note hidden">管理パスワードがまだ設定されていません。<a href="/admin/stats.html">全体の統計</a>の「パスワード変更」で決めておくと、次回からはパスワードだけで入れます。</p>
 
         <section class="kpis" id="kpis"></section>
 

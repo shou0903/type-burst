@@ -1,12 +1,10 @@
 /**
  * 管理者統計ダッシュボード(D-094, D-095で拡張)のクライアントロジック。
- * トークンは sessionStorage に保存する(タブを閉じれば消える)。
- * 共有端末での残留リスクを抑えるため、localStorageには保存しない。
+ * 認証情報は保存せず、/api/admin/auth のログインで発行される HttpOnly Cookie セッションだけを使う(D-131)。
  */
 (function () {
   "use strict";
 
-  const TOKEN_KEY = "typeburst.admin-token.v1";
   const DIFFICULTY_COLORS = { easy: "#5fe8b6", normal: "#6fc0ff", hard: "#ffdf70", god: "#ff8a70" };
   const DIFFICULTY_GLYPHS = { easy: "◆", normal: "●", hard: "★", god: "▲" };
   const DIFFICULTY_LABELS = { easy: "初級", normal: "中級", hard: "上級", god: "神級" };
@@ -15,6 +13,7 @@
 
   const byId = (id) => document.getElementById(id);
   const gate = byId("pd-gate");
+  const loginForm = byId("pd-login-form");
   const gateInput = byId("pd-token-input");
   const gateButton = byId("pd-token-submit");
   const gateError = byId("pd-gate-error");
@@ -22,31 +21,29 @@
   const refreshButton = byId("pd-refresh");
   const logoutButton = byId("pd-logout");
   const exportButton = byId("pd-export");
+  const passwordChangeButton = byId("pd-password-change");
+  const passwordModal = byId("pd-password-modal");
+  const passwordForm = byId("pd-password-form");
+  const passwordCloseButton = byId("pd-password-close");
+  const passwordCancelButton = byId("pd-password-cancel");
+  const passwordSubmitButton = byId("pd-password-submit");
+  const currentCredentialInput = byId("pd-current-credential");
+  const newPasswordInput = byId("pd-new-password");
+  const passwordConfirmInput = byId("pd-password-confirm");
+  const passwordError = byId("pd-password-error");
+  const passwordStatus = byId("pd-password-status");
   const generatedAtNode = byId("pd-generated-at");
 
-  function getToken() {
-    try {
-      return sessionStorage.getItem(TOKEN_KEY);
-    } catch {
-      return null;
-    }
-  }
-
-  function setToken(token) {
-    try {
-      sessionStorage.setItem(TOKEN_KEY, token);
-    } catch {
-      // sessionStorageが使えない環境では毎回入力し直す運用になる
-    }
-  }
-
-  function clearToken() {
-    try {
-      sessionStorage.removeItem(TOKEN_KEY);
-    } catch {
-      // 無視
-    }
-  }
+  const CSRF_HEADERS = { "Content-Type": "application/json", "X-TB-CSRF": "1" };
+  const LOGIN_LABEL = "ログイン";
+  const LOGIN_BUSY_LABEL = "確認中…";
+  const PASSWORD_SUBMIT_LABEL = "変更する";
+  const PASSWORD_BUSY_LABEL = "変更中…";
+  let loadInFlight = false;
+  let loginInFlight = false;
+  let logoutInFlight = false;
+  let passwordChangeInFlight = false;
+  let modalReturnFocus = null;
 
   function showGate(message) {
     dashboard.classList.add("pd-hidden");
@@ -60,9 +57,27 @@
     dashboard.classList.remove("pd-hidden");
   }
 
-  async function fetchStats(token) {
+  function setButtonBusy(button, busy, busyLabel) {
+    if (!button) return;
+    if (busy) {
+      if (!button.dataset.idleLabel) button.dataset.idleLabel = button.textContent || "";
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      if (busyLabel) button.textContent = busyLabel;
+    } else {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+      if (button.dataset.idleLabel !== undefined) {
+        button.textContent = button.dataset.idleLabel;
+        delete button.dataset.idleLabel;
+      }
+    }
+  }
+
+  async function fetchStats() {
     const res = await fetch("/api/admin/stats", {
-      headers: { Authorization: "Bearer " + token },
+      credentials: "same-origin",
+      cache: "no-store",
     });
     if (res.status === 401) {
       throw new Error("UNAUTHORIZED");
@@ -73,18 +88,177 @@
     return res.json();
   }
 
-  async function load(token) {
+  async function load(options) {
+    if (loadInFlight) return false;
+    loadInFlight = true;
     try {
-      const data = await fetchStats(token);
+      const data = await fetchStats();
       showDashboard();
       render(data);
+      return true;
     } catch (error) {
       if (error && error.message === "UNAUTHORIZED") {
-        clearToken();
-        showGate("トークンが正しくありません。");
+        showGate(options && options.initial ? "" : "ログインが切れました。管理パスワードでログインしてください。");
         return;
       }
       showGate("統計の取得に失敗しました。しばらくしてから再度お試しください。");
+    } finally {
+      loadInFlight = false;
+    }
+    return false;
+  }
+
+  async function login(credential) {
+    if (loginInFlight) return;
+    loginInFlight = true;
+    gateError.textContent = "";
+    setButtonBusy(gateButton, true, LOGIN_BUSY_LABEL);
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: CSRF_HEADERS,
+        body: JSON.stringify({ action: "login", credential }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        gateError.textContent = "管理パスワードまたは復旧トークンが正しくありません。";
+        gateInput.focus();
+        return;
+      }
+      if (res.status === 429) {
+        gateError.textContent = "試行回数が多すぎます。しばらく待ってから再度お試しください。";
+        return;
+      }
+      if (!res.ok) {
+        gateError.textContent = "ログインに失敗しました。しばらくしてから再度お試しください。";
+        return;
+      }
+      const result = await res.json().catch(() => ({}));
+      gateInput.value = "";
+      const loaded = await load();
+      if (loaded && result && result.passwordSet === false) {
+        // 初回は復旧トークンでログインしているので、そのまま管理パスワードを決めてもらう
+        openPasswordModal();
+        currentCredentialInput.value = credential;
+        passwordStatus.textContent = "まだ管理パスワードが設定されていません。次回からはこのパスワードだけでログインできます。";
+        window.setTimeout(() => newPasswordInput.focus(), 0);
+      }
+    } catch {
+      gateError.textContent = "ログインに失敗しました。ネットワーク接続を確認してください。";
+    } finally {
+      loginInFlight = false;
+      setButtonBusy(gateButton, false, LOGIN_LABEL);
+    }
+  }
+
+  function clearPasswordMessages() {
+    passwordError.textContent = "";
+    passwordStatus.textContent = "";
+  }
+
+  function focusableModalElements() {
+    return Array.from(
+      passwordModal.querySelectorAll(
+        "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])",
+      ),
+    ).filter((element) => element.getAttribute("aria-hidden") !== "true");
+  }
+
+  function closePasswordModal() {
+    if (passwordChangeInFlight) return;
+    passwordModal.classList.add("pd-hidden");
+    passwordModal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("pd-modal-open");
+    clearPasswordMessages();
+    passwordForm.reset();
+    const returnFocus = modalReturnFocus;
+    modalReturnFocus = null;
+    if (returnFocus && typeof returnFocus.focus === "function" && document.contains(returnFocus)) returnFocus.focus();
+  }
+
+  function openPasswordModal() {
+    if (passwordModal.classList.contains("pd-hidden")) {
+      modalReturnFocus = document.activeElement;
+      clearPasswordMessages();
+      passwordForm.reset();
+      passwordModal.classList.remove("pd-hidden");
+      passwordModal.setAttribute("aria-hidden", "false");
+      document.body.classList.add("pd-modal-open");
+      window.setTimeout(() => currentCredentialInput.focus(), 0);
+    }
+  }
+
+  function handlePasswordModalKeydown(event) {
+    if (passwordModal.classList.contains("pd-hidden")) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closePasswordModal();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const elements = focusableModalElements();
+    if (elements.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = elements[0];
+    const last = elements[elements.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function passwordValidationError(currentCredential, newPassword, confirmation) {
+    if (!currentCredential) return "現在のパスワードまたは復旧トークンを入力してください。";
+    if (!newPassword) return "新しい管理パスワードを入力してください。";
+    if (newPassword.length < 12) return "新しい管理パスワードは12文字以上で設定してください。";
+    if (!confirmation) return "確認用のパスワードを入力してください。";
+    if (newPassword !== confirmation) return "新しい管理パスワードが一致しません。";
+    return "";
+  }
+
+  async function changePassword(currentCredential, newPassword) {
+    if (passwordChangeInFlight) return;
+    passwordChangeInFlight = true;
+    clearPasswordMessages();
+    setButtonBusy(passwordSubmitButton, true, PASSWORD_BUSY_LABEL);
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: CSRF_HEADERS,
+        body: JSON.stringify({ action: "password", currentCredential, newPassword }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        passwordError.textContent = "現在のパスワードまたは復旧トークンが正しくありません。";
+        currentCredentialInput.focus();
+        return;
+      }
+      if (res.status === 429) {
+        passwordError.textContent = "試行回数が多すぎます。しばらく待ってから再度お試しください。";
+        return;
+      }
+      if (res.status === 400) {
+        passwordError.textContent = "新しい管理パスワードを確認してください（12文字以上）。";
+        newPasswordInput.focus();
+        return;
+      }
+      if (!res.ok) {
+        passwordError.textContent = "パスワード変更に失敗しました。しばらくしてから再度お試しください。";
+        return;
+      }
+      passwordForm.reset();
+      passwordStatus.textContent = "管理パスワードを設定しました。次回からはこのパスワードでログインできます。";
+      passwordCloseButton.focus();
+    } catch {
+      passwordError.textContent = "パスワード変更に失敗しました。ネットワーク接続を確認してください。";
+    } finally {
+      passwordChangeInFlight = false;
+      setButtonBusy(passwordSubmitButton, false, PASSWORD_SUBMIT_LABEL);
     }
   }
 
@@ -1381,25 +1555,63 @@
   // イベント配線
   // ------------------------------------------------------------------
 
-  gateButton.addEventListener("click", () => {
-    const token = gateInput.value.trim();
-    if (!token) return;
-    setToken(token);
-    load(token);
-  });
-  gateInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") gateButton.click();
+  async function logout() {
+    if (logoutInFlight) return;
+    logoutInFlight = true;
+    setButtonBusy(logoutButton, true, "ログアウト中…");
+    try {
+      await fetch("/api/admin/auth", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: CSRF_HEADERS,
+        body: JSON.stringify({ action: "logout" }),
+      });
+    } catch {
+      // 通信できなくても画面は閉じる。Cookie は期限で切れる
+    } finally {
+      logoutInFlight = false;
+      setButtonBusy(logoutButton, false);
+      latestData = null;
+      gateInput.value = "";
+      showGate("ログアウトしました。");
+    }
+  }
+
+  loginForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const credential = gateInput.value;
+    if (!credential) {
+      gateError.textContent = "管理パスワードを入力してください。";
+      return;
+    }
+    login(credential);
   });
 
   refreshButton.addEventListener("click", () => {
-    const token = getToken();
-    if (token) load(token);
+    load();
   });
 
-  logoutButton.addEventListener("click", () => {
-    clearToken();
-    gateInput.value = "";
-    showGate("");
+  logoutButton.addEventListener("click", logout);
+
+  passwordChangeButton.addEventListener("click", openPasswordModal);
+  passwordCloseButton.addEventListener("click", closePasswordModal);
+  passwordCancelButton.addEventListener("click", closePasswordModal);
+  passwordModal.addEventListener("click", (event) => {
+    if (event.target && event.target.dataset && event.target.dataset.modalClose === "true") closePasswordModal();
+  });
+  document.addEventListener("keydown", handlePasswordModalKeydown);
+  passwordForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const currentCredential = currentCredentialInput.value;
+    const newPassword = newPasswordInput.value;
+    const confirmation = passwordConfirmInput.value;
+    const problem = passwordValidationError(currentCredential, newPassword, confirmation);
+    if (problem) {
+      clearPasswordMessages();
+      passwordError.textContent = problem;
+      return;
+    }
+    changePassword(currentCredential, newPassword);
   });
 
   exportButton.addEventListener("click", exportJson);
@@ -1416,10 +1628,5 @@
     }, 150);
   });
 
-  const existingToken = getToken();
-  if (existingToken) {
-    load(existingToken);
-  } else {
-    showGate("");
-  }
+  load({ initial: true });
 })();

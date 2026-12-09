@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Redis from "ioredis";
-import { isAuthorizedAdmin } from "../_shared/adminAuth.js";
+import { isAuthorizedAdminRequest } from "../_shared/adminAuth.js";
 import { histogram, summarize } from "../_shared/statsMath.js";
 import { readTelemetryStats, telemetryHashSecretConfigured } from "../_shared/telemetryStore.js";
 import { ensureRankingIndexes, playerLeaderboardKey } from "../scores.js";
@@ -49,13 +49,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     res.status(405).json({ error: "Method not allowed" });
     return;
   }
-  if (!isAuthorizedAdmin(req)) {
+  let redis: Redis;
+  try {
+    redis = getRedis();
+  } catch {
+    res.status(500).json({ error: "Stats unavailable" });
+    return;
+  }
+  if (!(await isAuthorizedAdminRequest(req, redis))) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
   try {
-    const redis = getRedis();
     const [survivalResult, daily, shares, behavior] = await Promise.all([
       buildSurvivalStats(redis),
       buildDailyStats(redis),

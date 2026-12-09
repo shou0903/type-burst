@@ -1,26 +1,25 @@
 /*
  * プレイヤー別インサイト(D-130)。運営者専用。
- * - トークンは sessionStorage にだけ置く(タブを閉じれば消える)。
+ * - ログインは /api/admin/auth の HttpOnly Cookie セッション(D-131)。パスワードもトークンも保存しない。
  * - ニックネームは利用者の入力なので、DOMへは必ず textContent で入れる(innerHTMLは使わない)。
  */
 (function () {
   "use strict";
 
-  var TOKEN_KEY = "typeburst.admin-players-token.v1";
+  var CSRF_HEADERS = { "Content-Type": "application/json", "X-TB-CSRF": "1" };
   var DIFFICULTY = { easy: "かんたん", normal: "ふつう", hard: "むずかしい", god: "神" };
   var data = null;
   var openLabel = null;
 
   function $(id) { return document.getElementById(id); }
 
-  function getToken() {
-    try { return sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
-  }
-  function setToken(token) {
-    try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) { /* 毎回入力する */ }
-  }
-  function clearToken() {
-    try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* noop */ }
+  function postAuth(payload) {
+    return fetch("/api/admin/auth", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: CSRF_HEADERS,
+      body: JSON.stringify(payload),
+    });
   }
 
   function el(tag, text, className) {
@@ -67,17 +66,17 @@
   }
   function playerName(p) { return p.nickname ? p.nickname : "（名前なし）"; }
 
-  async function load() {
-    var token = getToken();
-    if (!token) { showGate(""); return; }
+  async function load(initial) {
     $("refresh").disabled = true;
     try {
       var res = await fetch("/api/admin/players", {
-        headers: { Authorization: "Bearer " + token },
         credentials: "same-origin",
         cache: "no-store",
       });
-      if (res.status === 401) { clearToken(); showGate("トークンが違います。"); return; }
+      if (res.status === 401) {
+        showGate(initial === true ? "" : "ログインが切れました。もう一度ログインしてください。");
+        return;
+      }
       if (!res.ok) throw new Error("HTTP " + res.status);
       data = await res.json();
       $("gate").classList.add("hidden");
@@ -94,6 +93,7 @@
     $("app").classList.add("hidden");
     $("gate").classList.remove("hidden");
     $("gate-error").textContent = message;
+    $("token").focus();
   }
 
   function render() {
@@ -267,20 +267,38 @@
     });
   }
 
-  $("login").addEventListener("submit", function (event) {
+  $("login").addEventListener("submit", async function (event) {
     event.preventDefault();
-    var token = $("token").value.trim();
-    if (!token) return;
-    setToken(token);
-    $("token").value = "";
-    load();
+    var credential = $("token").value;
+    if (!credential) return;
+    var button = $("login-submit");
+    button.disabled = true;
+    $("gate-error").textContent = "";
+    try {
+      var res = await postAuth({ action: "login", credential: credential });
+      if (res.status === 401) { $("gate-error").textContent = "パスワードが違います。"; return; }
+      if (res.status === 429) { $("gate-error").textContent = "試した回数が多すぎます。15分ほど待ってからもう一度どうぞ。"; return; }
+      if (!res.ok) { $("gate-error").textContent = "ログインできませんでした（HTTP " + res.status + "）。"; return; }
+      var result = await res.json().catch(function () { return {}; });
+      $("token").value = "";
+      $("setup-note").classList.toggle("hidden", !(result && result.passwordSet === false));
+      await load();
+    } catch (e) {
+      $("gate-error").textContent = "通信できませんでした。";
+    } finally {
+      button.disabled = false;
+    }
   });
-  $("refresh").addEventListener("click", load);
-  $("logout").addEventListener("click", function () { clearToken(); data = null; showGate(""); });
+  $("refresh").addEventListener("click", function () { load(); });
+  $("logout").addEventListener("click", async function () {
+    try { await postAuth({ action: "logout" }); } catch (e) { /* Cookie は期限で切れる */ }
+    data = null;
+    showGate("ログアウトしました。");
+  });
   ["player-search", "player-filter", "player-sort"].forEach(function (id) {
     $(id).addEventListener("input", function () { if (data) renderPlayers(); });
   });
   $("timeline-search").addEventListener("input", function () { if (data) renderTimeline(); });
 
-  if (getToken()) load();
+  load(true);
 })();

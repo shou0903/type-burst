@@ -13,13 +13,18 @@
   <body>
     <div class="pd-shell">
       <div id="pd-gate" class="pd-gate">
+        <p class="pd-gate-kicker">TYPE BURST / PRIVATE</p>
         <h1>プレイデータ統計</h1>
-        <p>運営者専用ページです。トークンを入力してください。</p>
-        <div class="pd-gate-row">
-          <input id="pd-token-input" type="password" autocomplete="off" placeholder="トークン" />
-          <button id="pd-token-submit" class="pd-btn pd-btn-accent" type="button">表示</button>
-        </div>
-        <p id="pd-gate-error" class="pd-gate-error"></p>
+        <p>運営者専用ページです。管理パスワードを入力してください。</p>
+        <form id="pd-login-form" class="pd-gate-form" novalidate>
+          <label class="pd-field-label" for="pd-token-input">管理パスワードまたは復旧トークン</label>
+          <div class="pd-gate-row">
+            <input id="pd-token-input" type="password" autocomplete="current-password" placeholder="管理パスワードを入力" required />
+            <button id="pd-token-submit" class="pd-btn pd-btn-accent" type="submit">ログイン</button>
+          </div>
+          <p class="pd-gate-help">初めてのときやパスワードを忘れたときは、Vercel に保存してある管理用トークン(ADMIN_STATS_TOKEN)をこの欄に入れてください。ログインしたあと、新しいパスワードを決められます。</p>
+          <p id="pd-gate-error" class="pd-gate-error" role="alert" aria-live="polite"></p>
+        </form>
       </div>
 
       <div id="pd-dashboard" class="pd-hidden">
@@ -32,6 +37,7 @@
           <div class="pd-actions">
             <button id="pd-export" class="pd-btn" type="button">JSONで書き出す</button>
             <button id="pd-refresh" class="pd-btn" type="button">更新</button>
+            <button id="pd-password-change" class="pd-btn" type="button">パスワード変更</button>
             <button id="pd-logout" class="pd-btn" type="button">ログアウト</button>
           </div>
         </header>
@@ -348,6 +354,41 @@
             <strong>収集しない情報：</strong>実際の打鍵・入力文字・出題語句・ニックネーム・正確なスコアやKPM・苦手キーの内容は行動計測へ送信しません。成績は固定の範囲別、CPU対戦は勝敗の分類だけを集計します。
           </div>
         </div>
+      </div>
+
+      <div id="pd-password-modal" class="pd-modal pd-hidden" role="dialog" aria-modal="true" aria-labelledby="pd-password-title" aria-describedby="pd-password-description">
+        <div class="pd-modal-backdrop" data-modal-close="true"></div>
+        <section class="pd-modal-card" role="document">
+          <div class="pd-modal-head">
+            <div>
+              <p class="pd-modal-kicker">SECURITY</p>
+              <h2 id="pd-password-title">管理パスワードを変更</h2>
+            </div>
+            <button id="pd-password-close" class="pd-icon-btn" type="button" aria-label="パスワード変更を閉じる">×</button>
+          </div>
+          <p id="pd-password-description" class="pd-modal-description">現在のパスワード（または復旧トークン）を確認してから、新しい管理パスワードへ変更します。</p>
+          <form id="pd-password-form" class="pd-password-form" novalidate>
+            <div class="pd-field-group">
+              <label class="pd-field-label" for="pd-current-credential">現在のパスワードまたは復旧トークン</label>
+              <input id="pd-current-credential" class="pd-text-input" type="password" autocomplete="current-password" required />
+            </div>
+            <div class="pd-field-group">
+              <label class="pd-field-label" for="pd-new-password">新しい管理パスワード</label>
+              <input id="pd-new-password" class="pd-text-input" type="password" autocomplete="new-password" minlength="12" required aria-describedby="pd-password-requirement" />
+              <p id="pd-password-requirement" class="pd-field-help">12文字以上。推測されにくいパスワードを設定してください。</p>
+            </div>
+            <div class="pd-field-group">
+              <label class="pd-field-label" for="pd-password-confirm">新しい管理パスワード（確認）</label>
+              <input id="pd-password-confirm" class="pd-text-input" type="password" autocomplete="new-password" minlength="12" required />
+            </div>
+            <p id="pd-password-error" class="pd-form-message pd-form-message-error" role="alert" aria-live="polite"></p>
+            <p id="pd-password-status" class="pd-form-message pd-form-message-success" role="status" aria-live="polite"></p>
+            <div class="pd-modal-actions">
+              <button id="pd-password-cancel" class="pd-btn" type="button">キャンセル</button>
+              <button id="pd-password-submit" class="pd-btn pd-btn-accent" type="submit">変更する</button>
+            </div>
+          </form>
+        </section>
       </div>
     </div>
     <script src="/admin/stats.js"></script>

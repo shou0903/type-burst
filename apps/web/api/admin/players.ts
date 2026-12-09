@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Redis from "ioredis";
-import { isAuthorizedAdmin } from "../_shared/adminAuth.js";
+import { isAuthorizedAdminRequest } from "../_shared/adminAuth.js";
 
 /**
  * 運営者だけが見るプレイヤー別インサイト(D-130)。
@@ -101,12 +101,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     res.status(405).json({ error: "Method not allowed" });
     return;
   }
-  if (!isAuthorizedAdmin(req)) {
+  let redis: Redis;
+  try {
+    redis = getRedis();
+  } catch {
+    res.status(500).json({ error: "Player insights unavailable" });
+    return;
+  }
+  if (!(await isAuthorizedAdminRequest(req, redis))) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
   try {
-    const { rows, truncated } = await readSnapshotRows(getRedis());
+    const { rows, truncated } = await readSnapshotRows(redis);
     res.status(200).json(buildPlayerInsights(rows, Date.now(), truncated));
   } catch {
     res.status(500).json({ error: "Player insights unavailable" });

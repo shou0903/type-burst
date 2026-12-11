@@ -1,6 +1,7 @@
 import { TypingAutomaton } from "@type-burst/typing-engine";
 import {
   promptsForLevel,
+  shufflePrompts,
   type SentencePracticeLevel,
   type SentencePracticePrompt,
 } from "./sentencePrompts";
@@ -63,15 +64,20 @@ function clearTimer(): void {
   timer = null;
 }
 
+const TYPED_TAIL = 40;
+
 function renderPrompt(): void {
-  japaneseNode.textContent = currentPrompt().ja;
+  const prompt = currentPrompt();
+  japaneseNode.textContent = prompt.ja;
+  japaneseNode.classList.toggle("is-long", prompt.ja.length > 50);
   romanNode.textContent = "";
 
   const typed = automaton.getTypedRomaji();
   if (typed) {
     const done = document.createElement("span");
     done.className = "done";
-    done.textContent = typed;
+    // 長文では打ち終えたローマ字が何行にもなるので、直近の部分だけ見せる
+    done.textContent = typed.length > TYPED_TAIL ? `…${typed.slice(-TYPED_TAIL)}` : typed;
     romanNode.appendChild(done);
   }
 
@@ -108,8 +114,8 @@ function finish(): void {
   resultNode.hidden = false;
   progressNode.textContent = `${targetCount} / ${targetCount}`;
   elapsedNode.textContent = format(totalSeconds, 1);
-  messageNode.textContent = "練習完了。同じレベルで再挑戦すると、速度と正確率を同じ条件で比べられます。";
-  startButton.textContent = "同じ条件でもう一度";
+  messageNode.textContent = "練習完了。同じ文章でもう一度打つと、止まる場所が減ったかを比べられます。「別の文章にする」でお題が入れ替わります。";
+  startButton.textContent = "同じ文章でもう一度";
   trackBehaviorEvent("tool_action", { tool: "sentence", action: "complete" });
 }
 
@@ -117,8 +123,7 @@ function start(): void {
   if (running) trackBehaviorEvent("tool_action", { tool: "sentence", action: "exit" });
   trackBehaviorEvent("tool_action", { tool: "sentence", action: "start" });
   clearTimer();
-  const level = levelSelect.value as SentencePracticeLevel;
-  prompts = promptsForLevel(level);
+  // お題の並びは reset() で決める。ここでは入れ替えないので、再挑戦は同じ文章になる
   targetCount = Math.min(Number(countSelect.value), prompts.length);
   promptIndex = 0;
   correct = 0;
@@ -138,7 +143,7 @@ function start(): void {
 function reset(): void {
   clearTimer();
   running = false;
-  prompts = promptsForLevel(levelSelect.value as SentencePracticeLevel);
+  prompts = shufflePrompts(promptsForLevel(levelSelect.value as SentencePracticeLevel));
   targetCount = Math.min(Number(countSelect.value), prompts.length);
   promptIndex = 0;
   correct = 0;

@@ -41,7 +41,7 @@
             "applicationCategory": "EducationalApplication",
             "operatingSystem": "Web",
             "browserRequirements": "JavaScript対応のブラウザとキーボード",
-            "dateModified": "2026-09-07",
+            "dateModified": "2026-12-12",
             "inLanguage": "ja",
             "isAccessibleForFree": true,
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "JPY" },
@@ -75,7 +75,7 @@
         <div class="hero-inner">
           <p class="eyebrow">JAPANESE SENTENCE PRACTICE</p>
           <h1>日本語の短文・長文を、<br />自分のペースで正確に。</h1>
-          <p class="hero-lead">短文・標準文・長めの文章から選べる、無料のローマ字タイピング練習です。制限時間に追われず、入力の流れと正確率を確かめられます。</p>
+          <p class="hero-lead">短文・標準文・長めの文章・長文(段落)の4段階から選べる、無料のローマ字タイピング練習です。お題は全部で68種類あり、毎回入れ替わります。制限時間に追われず、入力の流れと正確率を確かめられます。</p>
         </div>
       </section>
       <div class="tool-main">
@@ -92,6 +92,7 @@
                 <option value="beginner">短文・初心者向け</option>
                 <option value="standard">標準文</option>
                 <option value="long">長めの文章</option>
+                <option value="paragraph">長文(3文ほどの段落)</option>
               </select>
             </label>
             <label class="field" for="sentence-count">
@@ -100,6 +101,7 @@
                 <option value="3">3文</option>
                 <option value="5" selected>5文</option>
                 <option value="6">6文</option>
+                <option value="10">10文</option>
               </select>
             </label>
           </div>
@@ -117,7 +119,7 @@
 
           <div class="tool-actions">
             <button id="sentence-start" class="primary-button" type="button">文章練習を始める</button>
-            <button id="sentence-reset" class="secondary-button" type="button">リセット</button>
+            <button id="sentence-reset" class="secondary-button" type="button">別の文章にする</button>
           </div>
 
           <div id="sentence-result" class="result-box" hidden aria-live="polite">
@@ -144,10 +146,10 @@
 
           <h2>文章入力タイピング練習の使い方</h2>
           <ol>
-            <li>「文章の長さ」で短文・標準文・長めの文章から選び、「練習する文数」を決めます。</li>
+            <li>「文章の長さ」で短文・標準文・長めの文章・長文(段落)から選び、「練習する文数」を決めます。お題は練習のたびに入れ替わります。</li>
             <li>「文章練習を始める」を押し、IMEをOFF（半角英数）にして画面の日本語をローマ字で入力します。</li>
             <li>ミスをしても入力済みの文字は消えません。現在位置の正しいキーを打ち直して、文の最後まで続けます。</li>
-            <li>完了後に時間・KPM・正確率・ミス数を確認し、同じ長さでもう一度練習して変化を比べます。</li>
+            <li>完了後に時間・KPM・正確率・ミス数を確認します。「同じ文章でもう一度」で同じお題を打ち直すと変化を比べやすく、「別の文章にする」で新しいお題に替わります。</li>
           </ol>
 
           <h2>文章の長さはどう選ぶ？</h2>
@@ -158,6 +160,7 @@
                 <tr><td>短文</td><td>キー位置やローマ字を覚えている途中</td><td>止まらず一文を終えられるか</td></tr>
                 <tr><td>標準文</td><td>短い言葉なら安定して打てる</td><td>意味のまとまりで先読みできるか</td></tr>
                 <tr><td>長めの文章</td><td>後半の失速やミスを確認したい</td><td>同じリズムと姿勢を保てるか</td></tr>
+                <tr><td>長文(段落)</td><td>長い文章を通して打つ練習をしたい</td><td>読点や文の切れ目で止まらず、最後まで集中が続くか</td></tr>
               </tbody>
             </table>
           </div>
@@ -199,6 +202,14 @@
           <details>
             <summary>最初は何文から始めればよいですか？</summary>
             <p>初心者は短文3文から始め、正確率を保てたら5文へ増やしてください。長さよりも、同じ条件で再現できることを優先します。</p>
+          </details>
+          <details>
+            <summary>長文はどのくらいの長さですか？</summary>
+            <p>「長文(段落)」は、3文ほどがつながった、読みがなで100〜130字前後の文章です。1つで200〜280打ほどになります。「、」「。」は打たずに、読みの部分だけを入力します。</p>
+          </details>
+          <details>
+            <summary>毎回同じ文章が出ますか？</summary>
+            <p>練習を始めるたびに、お題の順番が入れ替わります。短文・標準文・長めの文章は各20文、長文は8つあります。同じ文章で比べたいときは、終わったあとに「同じ文章でもう一度」を押してください。</p>
           </details>
 
           <div class="cta">

@@ -1614,3 +1614,5 @@ body:has(.cta-button[href*="#play"]) .article-cta .cta-button[href^="/tools"] {
   .ws-grouped .ws-group{margin:2px 0 -8px}
   .ws-ans{font-size:13px}
 }
+
+.ws-preview{max-width:360px}

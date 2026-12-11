@@ -17,7 +17,7 @@
   </url>
   <url>
     <loc>https://type-burst.com/guides/blind-touch-practice.html</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://type-burst.com/guides/classroom-typing-tournament.html</loc>
@@ -33,7 +33,7 @@
   </url>
   <url>
     <loc>https://type-burst.com/guides/finger-key-chart.html</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://type-burst.com/guides/free-typing-game.html</loc>
@@ -80,6 +80,9 @@
   <url>
     <loc>https://type-burst.com/guides/romaji-worksheet.html</loc>
     <lastmod>2026-12-12</lastmod>
+    <image:image>
+      <image:loc>https://type-burst.com/guides/images/romaji-worksheet-1.png</image:loc>
+    </image:image>
   </url>
   <url>
     <loc>https://type-burst.com/guides/student-typing-average.html</loc>
@@ -95,7 +98,7 @@
   </url>
   <url>
     <loc>https://type-burst.com/guides/typing-beginner.html</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://type-burst.com/guides/typing-chars-per-minute.html</loc>
@@ -123,14 +126,14 @@
   </url>
   <url>
     <loc>https://type-burst.com/guides/typing-result-analysis.html</loc>
-    <lastmod>2026-08-07</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <image:image>
       <image:loc>https://type-burst.com/screenshots/typing-analysis.png</image:loc>
     </image:image>
   </url>
   <url>
     <loc>https://type-burst.com/guides/typing-slow-adult.html</loc>
-    <lastmod>2026-08-07</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://type-burst.com/press.html</loc>
@@ -188,7 +191,7 @@
   </url>
   <url>
     <loc>https://type-burst.com/tools/sentence-typing-practice.html</loc>
-    <lastmod>2026-09-07</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://type-burst.com/tools/typing-accuracy-check.html</loc>

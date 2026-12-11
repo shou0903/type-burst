@@ -43,7 +43,7 @@ function redis(): Redis {
   return client;
 }
 
-/** 管理画面のプレイヤー別インサイト(D-130)から外してほしい人の印。api/admin/players.tsと同じ接頭辞。 */
+/** 管理画面のプレイヤー別インサイト(D-130)から外してほしい人の印。api/_admin/players.tsと同じ接頭辞。 */
 const INSIGHTS_OPTOUT_PREFIX = "player-insights-optout:v1:";
 
 function insightsOptOutKey(playerId: string): string {

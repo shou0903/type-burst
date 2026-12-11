@@ -279,6 +279,7 @@ curl -s https://type-burst.com/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js'
 | `docs/IMPLEMENTATION_PLAN.md` | Phase別の進捗表 | 古い(Phase 3.7以降が反映されていない) |
 | `docs/NETWORK_PROTOCOL.md` | Phase 5(オンライン対戦)の設計 | 未実装のまま設計のみ |
 | `docs/PERFORMANCE_BUDGET.md` | 性能目標値 | 有効 |
+| `docs/SCHOOL_PLAN.md` | 学校・教室向けプラン(収益の柱)の設計書。段階・判断基準・料金・法務の漏れ確認 | 最新(D-132) |
 | `TYPE_BURST_Coding_AI_Starter_Prompt.md` | 最初期のAI向け指示書 | 歴史的記録(第1章の絶対ルールに集約済み) |
 
 **古いと分類した文書も、内容が間違っているわけではなく「その後の変更が反映されていない」
@@ -289,6 +290,7 @@ curl -s https://type-burst.com/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js'
 
 ## 10. 次にやるべきこと候補
 
+- **学校・教室向けプラン(D-132):** `docs/SCHOOL_PLAN.md` の段階どおりに進める。いまは Phase 0(需要の確認)。申込は管理画面 `/admin/inquiries.html` に届くので、原則3営業日以内に返信する。**Vercel の関数は12本が上限で、今は10本**(D-133)。新しい `api/*.ts` を足すときは残り枠を確かめ、足りなければ既存の関数にまとめる
 - Firefox・Safari実機での最終確認(D-024で未検証と明記されたまま)
 - 語彙数のさらなる拡充(D-047時点でユーザーが「あと5倍」を要望、現在676件)
 - Phase 5(オンライン1対1対戦)は設計のみで未着手

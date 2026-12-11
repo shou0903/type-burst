@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPlayerInsights, playerLabel, type SnapshotRow } from "../../api/admin/players";
+import { buildPlayerInsights, playerLabel, type SnapshotRow } from "../../api/_admin/players";
 
 const NOW = Date.parse("2026-12-09T03:00:00.000Z"); // 日本時間 12:00
 const YEAR = 365 * 24 * 60 * 60;

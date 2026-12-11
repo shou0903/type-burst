@@ -79,6 +79,11 @@
       "permanent": true
     },
     {
+      "source": "/school/index.html",
+      "destination": "/school",
+      "permanent": true
+    },
+    {
       "source": "/romaji/index.html",
       "destination": "/romaji",
       "permanent": true

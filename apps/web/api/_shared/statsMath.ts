@@ -1,6 +1,6 @@
 /**
  * 管理者統計ダッシュボード(D-093)向けの純粋な集計関数。
- * Redisアクセスを含まないため、api/admin/stats.ts から分離してテスト可能にしている。
+ * Redisアクセスを含まないため、api/_admin/stats.ts から分離してテスト可能にしている。
  */
 
 export interface NumericSummary {

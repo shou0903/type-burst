@@ -246,6 +246,7 @@ export function MobileLanding(): JSX.Element {
         <a href="/guides">練習ガイド</a>
         <a href="/tools">無料タイピング測定</a>
         <a href="/guides/editorial-policy.html">記事制作方針</a>
+        <a href="/school">学校・教室向け</a>
         <a href="/contact.html">お問い合わせ</a>
         <a href="/press.html">報道関係者向け</a>
         <a href="/terms.html" target="_blank" rel="noreferrer">

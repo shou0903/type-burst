@@ -75,6 +75,7 @@ for (const path of htmlFiles) {
     bundledAppPaths.has(path) ||
     publicPath === "about.html" ||
     publicPath === "press.html" ||
+    publicPath === "school/index.html" ||
     publicPath.startsWith("guides/") ||
     publicPath.startsWith("tools/");
   const monetizedPage =

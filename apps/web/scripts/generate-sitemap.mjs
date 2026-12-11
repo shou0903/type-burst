@@ -75,6 +75,7 @@ const searchLandingFiles = publicHtml.filter((path) => {
   return (
     pathFromPublic === "about.html" ||
     pathFromPublic === "press.html" ||
+    pathFromPublic === "school/index.html" ||
     pathFromPublic.startsWith("guides/") ||
     pathFromPublic.startsWith("tools/")
   );

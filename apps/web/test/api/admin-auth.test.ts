@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import type Redis from "ioredis";
-import { handleAdminAuth, isTrustedPost } from "../../api/admin/auth";
+import { handleAdminAuth, isTrustedPost } from "../../api/_admin/auth";
 import { ADMIN_SESSION_COOKIE, isAuthorizedAdminRequest } from "../../api/_shared/adminAuth";
 import { ADMIN_LOGIN_RATE_LIMIT } from "../../api/_shared/adminAuthStore";
 

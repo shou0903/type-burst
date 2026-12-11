@@ -279,6 +279,13 @@ for (const path of htmlFiles) {
       for (const property of ["contentUrl", "license", "acquireLicensePage", "creator"]) {
         if (!image[property]) failures.push(`${label}: ImageObject.${property} がありません`);
       }
+      // Googleの画像メタデータは他ページの@idを辿らないため、同じページ内に型付きで定義する
+      const creator = image.creator;
+      const creatorType = creator?.["@type"]
+        ?? structuredItems.find((item) => item?.["@id"] && item["@id"] === creator?.["@id"])?.["@type"];
+      if (creator && !["Organization", "Person"].includes(creatorType)) {
+        failures.push(`${label}: ImageObject.creator の種類(Organization/Person)がこのページ内で分かりません`);
+      }
     }
   }
   if (ogImage) {

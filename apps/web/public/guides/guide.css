@@ -532,6 +532,16 @@ h1 {
   overflow-x: auto;
 }
 
+.article-body .table-wrap + .table-caption {
+  margin-top: -18px;
+}
+
+.article-body .table-caption {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;

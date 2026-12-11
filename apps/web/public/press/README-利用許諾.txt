@@ -4,7 +4,7 @@ TYPE BURST 報道関係者向け素材
 事前連絡や使用許諾の申請は不要です。トリミング、縮小など記事編集に必要な改変も可能です。クレジット表記は任意です。
 
 サービスURL: https://type-burst.com/
-連絡先: typeblast.official@outlook.jp
+連絡先: contact@type-burst.com
 
 素材:
 - logos/type-burst-key-visual-1920x1080.png: 背景入りのロゴキービジュアル。記事のアイキャッチやサムネイル向け。

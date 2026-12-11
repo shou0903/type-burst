@@ -109,7 +109,7 @@ for (const required of [
 ]) {
   if (!privacyHtml.includes(required)) failures.push(`public/privacy.html: ${required} の開示がありません`);
 }
-if (!privacyHtml.includes("mailto:typeblast.official@outlook.jp")) failures.push("public/privacy.html: 連絡先がありません");
+if (!privacyHtml.includes("mailto:contact@type-burst.com")) failures.push("public/privacy.html: 連絡先がありません");
 if (!/noindex,follow/i.test(contactHtml)) failures.push("public/contact.html: noindex,follow が必要です");
 if (contactHtml.includes("pagead2.googlesyndication.com")) failures.push("public/contact.html: 操作・連絡ページに広告コードを置かないでください");
 if (appRootSource.includes("<AdSlots")) failures.push("src/AppRoot.tsx: 広告枠が全ゲーム画面へ常駐しています");

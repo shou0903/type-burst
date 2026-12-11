@@ -282,3 +282,53 @@
   border-radius: 0;
   box-shadow: none;
 }
+
+/* 遊べないスマホでも、ゲームの説明と読めるページを見せる(検索エンジンもこの表示を読む) */
+.fm-about,
+.fm-reads {
+  display: grid;
+  gap: 10px;
+}
+
+.fm-about h2,
+.fm-reads h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.fm-about p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.85;
+}
+
+.fm-reads ul {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--f-line);
+  box-shadow: 0 0 0 1px var(--f-line);
+}
+
+.fm-reads a {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  background: #fff;
+  color: var(--f-ink);
+  text-decoration: none;
+}
+
+.fm-reads a b {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--f-cobalt);
+}
+
+.fm-reads a span {
+  font-size: 12px;
+  color: var(--f-muted, #5b6679);
+}

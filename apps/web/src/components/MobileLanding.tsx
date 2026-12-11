@@ -7,6 +7,19 @@ import "./MobileLanding.css";
 
 type CopyState = "idle" | "copied" | "error";
 
+/** スマホでは遊べないため、読んで役に立つページへつなぐ(検索エンジンもスマホ表示でリンクをたどる) */
+const MOBILE_READS: ReadonlyArray<{ href: string; title: string; note: string }> = [
+  { href: "/guides/romaji-chart.html", title: "ローマ字表(新しいつづり方・印刷用)", note: "2025年改定に対応。A4で印刷できます" },
+  { href: "/guides/romaji-worksheet.html", title: "ローマ字練習プリント", note: "小学生向け・答えつきで無料印刷" },
+  { href: "/guides/romaji-n-input.html", title: "「ん」のローマ字は n？nn？", note: "書くときと打つときの違い" },
+  { href: "/guides/romaji-spelling-revision.html", title: "ローマ字のつづり方が変わった", note: "2025年の改定で何が変わったか" },
+  { href: "/guides/keyboard-symbols.html", title: "キーボードの記号の打ち方一覧", note: "読み方と出し方、ずれるときの直し方" },
+  { href: "/guides/typing-chars-per-minute.html", title: "タイピングは1分間に何文字で速い？", note: "検定の合格ラインと学生の平均" },
+  { href: "/guides/student-typing-average.html", title: "小学生・中学生のタイピング平均", note: "文部科学省の最新調査から" },
+  { href: "/guides/typing-battle-with-friends.html", title: "友達とタイピングで対戦する方法", note: "同じ問題でスコア勝負" },
+  { href: "/guides/blind-touch-practice.html", title: "ブラインドタッチの練習法", note: "手元を見ずに打てるまでの手順" },
+];
+
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -240,6 +253,35 @@ export function MobileLanding(): JSX.Element {
       >
         {rankingOpen ? "上位3件だけ表示する" : "ランキングを上位10件まで見る"}
       </button>
+
+      <section className="fm-about" aria-labelledby="mobile-about-title">
+        <h2 id="mobile-about-title">TYPE BURSTはこんなゲーム</h2>
+        <p>
+          画面に並んだ日本語のブロックをローマ字で打つと、ブロックが爆発します。同じ色がつながるとまとめて消えるので、
+          速く打つだけでなく、どこから消せば連鎖が起きるかを考えるパズルタイピングです。
+        </p>
+        <p>
+          難易度は単語だけの初級から長文だけの神級まで4段階。CPU対戦、毎日同じ問題で競う2分間の「今日のTYPE BURST」、
+          友達と同じ盤面でスコアを競う勝負リンクもあります。無料・登録不要で、PCのブラウザとキーボードがあればすぐ遊べます。
+        </p>
+      </section>
+
+      <nav className="fm-reads" aria-labelledby="mobile-reads-title">
+        <h2 id="mobile-reads-title">スマホでも読める練習ガイド</h2>
+        <ul>
+          {MOBILE_READS.map((item) => (
+            <li key={item.href}>
+              <a
+                href={item.href}
+                onClick={() => trackBehaviorEvent("mobile_handoff", { action: "nav", availability: handoffAvailability, status: "success" })}
+              >
+                <b>{item.title}</b>
+                <span>{item.note}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <footer className="fm-footer">
         <a href="/about.html">TYPE BURST（タイプバースト）とは</a>

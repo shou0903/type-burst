@@ -55,7 +55,8 @@ function indexableImagesFrom(html) {
     if (
       !url.pathname.startsWith("/screenshots/") &&
       !url.pathname.startsWith("/press/images/") &&
-      !url.pathname.startsWith("/press/logos/")
+      !url.pathname.startsWith("/press/logos/") &&
+      !url.pathname.startsWith("/guides/images/")
     ) {
       continue;
     }

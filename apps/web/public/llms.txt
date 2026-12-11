@@ -41,7 +41,9 @@ TYPE BURSTは、入力速度だけでなく、どのブロックを消して連�
 - 小学生・中学生・高校生のタイピング平均（文部科学省 令和6年度調査）: https://type-burst.com/guides/student-typing-average.html
 - クラスでタイピング大会を開く方法（ルール例・部門・進行表）: https://type-burst.com/guides/classroom-typing-tournament.html
 - ローマ字のつづり方の改定（令和7年内閣告示第4号、2025年12月）で変わった点とローマ字入力への影響: https://type-burst.com/guides/romaji-spelling-revision.html
-- ローマ字表（新しいつづり方・A4印刷用）: https://type-burst.com/guides/romaji-chart.html
+- ローマ字表（新しいつづり方・A4印刷用、PDF・画像あり）: https://type-burst.com/guides/romaji-chart.html
+- ローマ字練習プリント（小学生向け・答えつき・新しいつづり方）: https://type-burst.com/guides/romaji-worksheet.html
+- ローマ字入力できない・かな入力になった・大文字や全角になるときの直し方: https://type-burst.com/guides/romaji-input-trouble.html
 - 「ん」のローマ字（書くときは n、打つときは nn が必要な場面）: https://type-burst.com/guides/romaji-n-input.html
 - キーボードの記号の打ち方一覧と、記号がずれる・打てないときの直し方: https://type-burst.com/guides/keyboard-symbols.html
 - タイピングは1分間に何文字で速いか（検定の合格ラインと学生の平均）: https://type-burst.com/guides/typing-chars-per-minute.html

@@ -310,7 +310,8 @@ for (const path of htmlFiles) {
       imageUrl.origin === origin &&
       (imageUrl.pathname.startsWith("/screenshots/") ||
         imageUrl.pathname.startsWith("/press/images/") ||
-        imageUrl.pathname.startsWith("/press/logos/"))
+        imageUrl.pathname.startsWith("/press/logos/") ||
+        imageUrl.pathname.startsWith("/guides/images/"))
     ) {
       imageUrl.hash = "";
       imageUrl.search = "";

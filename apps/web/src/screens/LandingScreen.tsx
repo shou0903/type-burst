@@ -685,6 +685,9 @@ export function LandingScreen({
           <a href="/guides/typing-result-analysis.html">結果画面の数字の見方</a>
           <a href="/romaji">ローマ字入力を調べて試す</a>
           <a href="/about.html">ゲームのルールと全モード</a>
+          <a href="/guides/romaji-chart.html">ローマ字表(印刷用)</a>
+          <a href="/tools/japanese-input-speed.html">1分間に何文字打てるか測る</a>
+          <a href="/guides/typing-battle-with-friends.html">友達とスコアで対戦する</a>
         </nav>
       </section>
 

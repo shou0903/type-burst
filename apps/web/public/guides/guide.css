@@ -1538,7 +1538,8 @@ body:has(.cta-button[href*="#play"]) .article-cta .cta-button[href^="/tools"] {
   .site-header,.breadcrumb,.article-hero,.article-toc,.article-cta,.related,.author-box,.site-footer,.print-bar,.school-cta,.source-note,ins.adsbygoogle,.google-auto-placed{display:none !important}
   .article-layout{display:block;padding:0;margin:0;max-width:none}
   .article-body{max-width:none;padding:0;margin:0;box-shadow:none;border:0}
-  .article-body > :not(.romaji-sheet){display:none !important}
+  /* 印刷用の表やプリントがあるページだけ、それ以外を隠す(ふつうの記事は本文をそのまま印刷できる) */
+  .article-body:has(.romaji-sheet, .worksheet) > :not(.romaji-sheet):not(.worksheet){display:none !important}
   .romaji-sheet h2{font-size:16px;margin:0 0 6px;padding:0;border:0;box-shadow:none}
   .romaji-sheet h2::before{display:none}
   .table-wrap{overflow:visible;box-shadow:none;border:0}
@@ -1561,3 +1562,55 @@ body:has(.cta-button[href*="#play"]) .article-cta .cta-button[href^="/tools"] {
 
 /* ===== キー表示 ===== */
 .article-body kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #b9c0cc;border-bottom-width:2px;background:#fff;font-family:inherit;font-size:.88em;font-weight:700;line-height:1.5;text-align:center;white-space:nowrap;color:var(--text)}
+.download-link{display:inline-block;padding:11px 16px;border:2px solid var(--f-cobalt);color:var(--f-cobalt);font-weight:700;font-size:15px;text-decoration:none;background:#fff}
+.download-link:hover{background:#eef1ff}
+.chart-image{margin:12px 0 28px}
+.chart-image img{display:block;width:100%;height:auto;border:1px solid #dfe4ec}
+.chart-image figcaption{margin-top:8px;font-size:14px;color:var(--muted)}
+
+/* ===== ローマ字練習プリント ===== */
+.worksheet{display:grid;gap:24px;margin:8px 0 36px}
+.ws-page{background:#fff;border:1px solid #cfd5df;padding:28px 30px 18px;color:#111}
+.ws-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:3px solid #111;padding-bottom:8px;margin-bottom:16px}
+.article-body .ws-head h2{margin:0;padding:0;border:0;font-size:22px;box-shadow:none}
+.article-body .ws-head h2::before{display:none}
+.ws-name{display:flex;align-items:flex-end;gap:6px;font-size:14px;font-weight:700;white-space:nowrap}
+.ws-name-line{display:inline-block;width:150px;border-bottom:1px solid #111;height:22px}
+.ws-q{margin:18px 0 10px;font-size:16px;font-weight:700}
+.ws-q b{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:6px;background:#111;color:#fff;font-size:14px}
+.ws-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px 28px;margin:0;padding:0;list-style:none;counter-reset:ws}
+.ws-grid > li{display:grid;grid-template-columns:7.5em 1fr;align-items:end;gap:10px;counter-increment:ws}
+.ws-grid > li:not(.ws-group)::before{content:"(" counter(ws) ")";position:absolute;margin-left:-2.4em;font-size:13px;color:#555}
+.ws-grid > li{position:relative;margin-left:2.4em}
+.ws-kana{font-size:20px;font-weight:700;letter-spacing:.04em}
+.ws-roma{font-size:22px;font-weight:700;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;letter-spacing:.03em}
+.l4{display:block;border-top:1px solid #8a93a3;min-width:0}
+.l4 i{display:block;height:12px;border-bottom:1px dashed #b9c0cc}
+.l4 i:nth-child(2){border-bottom:1.5px solid #333}
+.ws-line{display:block;border-bottom:1.5px solid #333;height:30px}
+.ws-grouped .ws-group{display:block;grid-column:1/-1;margin:6px 0 -6px 0;counter-increment:none}
+.ws-grouped .ws-group b{font-size:14px;color:#1238e8}
+.ws-sentence{display:grid;gap:10px;margin-left:2.4em}
+.ws-sentence .l4{margin-top:4px}
+.ws-sentence .l4 + .l4{margin-top:0}
+.ws-hint{margin:10px 0 0 2.4em;font-size:13px;color:#555}
+.ws-foot{margin:22px 0 0;text-align:right;font-size:11px;color:#777}
+.ws-ans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 18px;margin:0 0 4px;padding-left:1.6em;font-size:15px}
+.ws-ans b{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif}
+.ws-ans-sentence{margin:0 0 0 1.6em;font-size:16px}
+.ws-note{margin:16px 0 0;padding:10px 12px;background:#f3f5f9;font-size:13px;line-height:1.7}
+@media (max-width:640px){
+  .ws-page{padding:20px 16px 14px}
+  .ws-grid{grid-template-columns:1fr}
+  .ws-ans{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ws-name-line{width:90px}
+}
+@media print{
+  .worksheet{display:block;margin:0}
+  .ws-page{border:0;padding:0;break-after:page;page-break-after:always}
+  .ws-page:last-child{break-after:auto;page-break-after:auto}
+  .ws-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 30px}
+  .ws-grouped{gap:13px 30px}
+  .ws-grouped .ws-group{margin:2px 0 -8px}
+  .ws-ans{font-size:13px}
+}

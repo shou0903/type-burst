@@ -36,6 +36,8 @@ TYPE BURSTは、入力速度だけでなく、どのブロックを消して連�
 - ミスタイプが多い原因: https://type-burst.com/guides/typing-mistakes.html
 - タイピングが遅い社会人の練習手順: https://type-burst.com/guides/typing-slow-adult.html
 - KPM・WPM・正確率などタイピング結果の見方: https://type-burst.com/guides/typing-result-analysis.html
-- 小学校のタイピング授業の進め方（文部科学省調査の平均と国の目標）: https://type-burst.com/guides/elementary-typing-lesson.html
+- 小学校のタイピング指導の進め方（45分の指導案例・学年別の計画）: https://type-burst.com/guides/elementary-typing-lesson.html
+- 小学生・中学生・高校生のタイピング平均（文部科学省 令和6年度調査）: https://type-burst.com/guides/student-typing-average.html
+- クラスでタイピング大会を開く方法（ルール例・部門・進行表）: https://type-burst.com/guides/classroom-typing-tournament.html
 
 記事はTYPE BURST運営チームが制作し、制作・更新方針を https://type-burst.com/guides/editorial-policy.html で公開しています。

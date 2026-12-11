@@ -1433,3 +1433,84 @@ body:has(.cta-button[href*="#play"]) .article-cta .cta-button[href^="/tools"] {
   color: #fff !important;
   clip-path: none;
 }
+
+/* ---------- 先生向けの申込導線(学校・教室向けページへ) ---------- */
+/* ライムは「ゲームで遊ぶ」に残し、こちらはコバルトの白い板にする */
+.school-cta {
+  margin: 40px 0;
+  padding: 26px 26px 24px;
+  background: #fff;
+  box-shadow: inset 0 4px 0 var(--f-cobalt), inset 0 0 0 1px var(--line);
+  color: var(--f-ink);
+}
+
+.article-body .school-cta-for {
+  margin: 0 0 6px;
+  color: var(--f-cobalt);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.article-body .school-cta h2 {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  font-size: clamp(20px, 2.4vw, 24px);
+  line-height: 1.45;
+}
+
+.article-body .school-cta h2::before {
+  display: none;
+}
+
+.article-body .school-cta ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.article-body .school-cta li {
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.article-body .school-cta li::before {
+  content: "✓";
+  margin-right: 6px;
+  color: var(--f-cobalt);
+}
+
+.school-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+}
+
+.article-body a.school-cta-button {
+  display: inline-block;
+  padding: 13px 24px;
+  background: var(--f-cobalt);
+  color: #fff;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.article-body a.school-cta-button:hover {
+  background: #0b2bb8;
+}
+
+.article-body a.school-cta-button:focus-visible {
+  outline: 3px solid var(--f-ink);
+  outline-offset: 3px;
+}
+
+.article-body a.school-cta-link {
+  font-weight: 700;
+}

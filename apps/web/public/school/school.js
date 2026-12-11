@@ -49,6 +49,15 @@
       setError("orgType", "");
     });
   });
+  // 記事から ?org=school などで来たら、その区分を選んでおく
+  var orgParam = params.get("org");
+  if (orgParam === "school" || orgParam === "classroom" || orgParam === "other") {
+    var preset = form.querySelector('input[name="orgType"][value="' + orgParam + '"]');
+    if (preset) {
+      preset.checked = true;
+      updateSubmitLabel();
+    }
+  }
   form.querySelectorAll('input[name="orgType"]').forEach(function (radio) {
     radio.addEventListener("change", function () {
       updateSubmitLabel();

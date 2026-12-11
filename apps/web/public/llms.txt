@@ -25,6 +25,7 @@ TYPE BURSTは、入力速度だけでなく、どのブロックを消して連�
 - KPM・WPM換算: https://type-burst.com/tools/kpm-wpm-converter.html
 - タイピング正確率計算: https://type-burst.com/tools/typing-accuracy-check.html
 - ローマ字入力早見表: https://type-burst.com/tools/romaji-table.html
+- 日本語入力の速度測定（漢字変換込みで1分間に何文字打てるか）: https://type-burst.com/tools/japanese-input-speed.html
 
 ## 主な解説
 
@@ -39,5 +40,12 @@ TYPE BURSTは、入力速度だけでなく、どのブロックを消して連�
 - 小学校のタイピング指導の進め方（45分の指導案例・学年別の計画）: https://type-burst.com/guides/elementary-typing-lesson.html
 - 小学生・中学生・高校生のタイピング平均（文部科学省 令和6年度調査）: https://type-burst.com/guides/student-typing-average.html
 - クラスでタイピング大会を開く方法（ルール例・部門・進行表）: https://type-burst.com/guides/classroom-typing-tournament.html
+- ローマ字のつづり方の改定（令和7年内閣告示第4号、2025年12月）で変わった点とローマ字入力への影響: https://type-burst.com/guides/romaji-spelling-revision.html
+- ローマ字表（新しいつづり方・A4印刷用）: https://type-burst.com/guides/romaji-chart.html
+- 「ん」のローマ字（書くときは n、打つときは nn が必要な場面）: https://type-burst.com/guides/romaji-n-input.html
+- キーボードの記号の打ち方一覧と、記号がずれる・打てないときの直し方: https://type-burst.com/guides/keyboard-symbols.html
+- タイピングは1分間に何文字で速いか（検定の合格ラインと学生の平均）: https://type-burst.com/guides/typing-chars-per-minute.html
+- 友達とタイピングで対戦する方法（勝負リンク）: https://type-burst.com/guides/typing-battle-with-friends.html
+- 学校のパソコンでできるタイピングゲームの選び方: https://type-burst.com/guides/typing-game-at-school.html
 
 記事はTYPE BURST運営チームが制作し、制作・更新方針を https://type-burst.com/guides/editorial-policy.html で公開しています。

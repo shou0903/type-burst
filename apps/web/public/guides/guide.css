@@ -1514,3 +1514,50 @@ body:has(.cta-button[href*="#play"]) .article-cta .cta-button[href^="/tools"] {
 .article-body a.school-cta-link {
   font-weight: 700;
 }
+
+/* ===== ローマ字表(印刷用) ===== */
+.print-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 28px}
+.print-bar span{color:var(--muted);font-size:14px}
+.print-button{appearance:none;border:0;background:var(--f-cobalt);color:#fff;font:inherit;font-weight:700;font-size:15px;padding:12px 20px;cursor:pointer}
+.print-button:hover{filter:brightness(1.08)}
+.print-button:focus-visible{outline:3px solid #111;outline-offset:3px}
+.article-body .romaji-chart{border-collapse:collapse;width:100%;min-width:540px;table-layout:fixed}
+.article-body .romaji-chart caption{caption-side:bottom;text-align:left;color:var(--muted);font-size:13px;padding-top:8px}
+.article-body .romaji-chart th,.article-body .romaji-chart td{border:1px solid #c9ced6;padding:6px 2px;text-align:center;vertical-align:middle;background:#fff}
+.article-body .romaji-chart th[scope=row]{width:46px;font-size:13px;color:#fff;font-weight:700}
+.article-body .romaji-chart td.rc-empty{background:#f8f9fa}
+.article-body .romaji-chart td.rc-gap{width:6px;border:0;background:transparent;padding:0}
+.rc-kana{display:block;font-size:12px;color:var(--muted);line-height:1.3}
+.rc-roma{display:block;font-size:19px;font-weight:800;letter-spacing:.02em;line-height:1.3}
+.rc-old{display:block;font-size:11px;color:#6b7280;line-height:1.2}
+.rc-mark{font-size:11px;color:#6b7280;margin-left:1px}
+.article-body .rc-note{font-size:13px;color:var(--muted)}
+@media print{
+  @page{size:A4 portrait;margin:10mm}
+  body{background:#fff}
+  .site-header,.breadcrumb,.article-hero,.article-toc,.article-cta,.related,.author-box,.site-footer,.print-bar,.school-cta,.source-note,ins.adsbygoogle,.google-auto-placed{display:none !important}
+  .article-layout{display:block;padding:0;margin:0;max-width:none}
+  .article-body{max-width:none;padding:0;margin:0;box-shadow:none;border:0}
+  .article-body > :not(.romaji-sheet){display:none !important}
+  .romaji-sheet h2{font-size:16px;margin:0 0 6px;padding:0;border:0;box-shadow:none}
+  .romaji-sheet h2::before{display:none}
+  .table-wrap{overflow:visible;box-shadow:none;border:0}
+  .article-body .romaji-chart{min-width:0}
+  .article-body .romaji-chart th,.article-body .romaji-chart td{padding:3px 1px}
+  .rc-roma{font-size:15px}
+  .rc-kana,.rc-old{font-size:10px}
+  .romaji-sheet table{page-break-inside:avoid;font-size:11px}
+  .romaji-sheet .table-wrap{margin:0 0 8px}
+  .romaji-sheet table th,.romaji-sheet table td{padding:2px 6px;line-height:1.35}
+  .article-body .romaji-chart th,.article-body .romaji-chart td{padding:2px 1px;line-height:1.2}
+  .rc-roma{font-size:14px;line-height:1.15}
+  .rc-kana,.rc-old,.rc-mark{font-size:9px;line-height:1.1}
+  .romaji-chart caption{font-size:10px;padding-top:3px}
+  .article-body .rc-note{font-size:10px;line-height:1.4;margin:4px 0 10px}
+  .romaji-sheet h2 + .table-wrap{margin-top:0}
+  .romaji-sheet th{background:#fff !important;color:#111 !important;border:1px solid #888 !important}
+  .romaji-sheet td{border:1px solid #888 !important}
+}
+
+/* ===== キー表示 ===== */
+.article-body kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #b9c0cc;border-bottom-width:2px;background:#fff;font-family:inherit;font-size:.88em;font-weight:700;line-height:1.5;text-align:center;white-space:nowrap;color:var(--text)}

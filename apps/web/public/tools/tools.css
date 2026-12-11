@@ -1279,3 +1279,14 @@ body:not(:has(.primary-button)) .cta a:hover {
 .error {
   color: var(--f-red);
 }
+
+/* ===== 日本語入力の速度測定 ===== */
+.jis-sample-box{margin:18px 0 14px;padding:16px 18px;background:#fff;border:1px solid #dfe4ec}
+.jis-sample-label{display:block;margin-bottom:8px;font-size:13px;font-weight:700;color:#5b6679}
+.jis-sample{margin:0;font-size:17px;line-height:1.95;letter-spacing:.02em;user-select:none;-webkit-user-select:none}
+.jis-status{margin-bottom:8px}
+.jis-input-label{display:block;margin:6px 0 6px;font-size:14px;font-weight:700}
+.jis-input{width:100%;min-height:170px;font-size:17px;line-height:1.8;padding:12px 14px;resize:vertical}
+.jis-input:disabled{background:#f3f4f6;cursor:not-allowed}
+.jis-place{margin:14px 0 10px;font-weight:700;line-height:1.7}
+.jis-you td{font-weight:800;background:#fff6c8}

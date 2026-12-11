@@ -26,6 +26,7 @@ TYPE BURSTは、入力速度だけでなく、どのブロックを消して連�
 - タイピング正確率計算: https://type-burst.com/tools/typing-accuracy-check.html
 - ローマ字入力早見表: https://type-burst.com/tools/romaji-table.html
 - 日本語入力の速度測定（漢字変換込みで1分間に何文字打てるか）: https://type-burst.com/tools/japanese-input-speed.html
+- ホームポジション練習（F・Jから6段階、次のキーと担当の指を表示）: https://type-burst.com/tools/home-position-practice.html
 
 ## 主な解説
 

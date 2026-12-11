@@ -383,6 +383,7 @@
     workload: "作業時間換算",
     romaji: "ローマ字入力ラボ",
     japanese_input: "日本語入力の速度測定",
+    home_position: "ホームポジション練習",
   };
   const BEHAVIOR_SETTING_LABELS = {
     sound: "サウンド",

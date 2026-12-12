@@ -50,7 +50,7 @@ export const MIXED_PROMPTS: readonly CharPrompt[] = [
   { text: "¥3,980 (税込)", label: "価格表記" },
   { text: "v1.2.3-beta", label: "バージョン番号" },
   { text: "50% OFF!", label: "割引表記" },
-  { text: "shou@type-burst.com", label: "メールアドレス" },
+  { text: "info@example.jp", label: "メールアドレス" },
   { text: "#12345 [済]", label: "チケット番号" },
   { text: "A-1, B-2, C-3", label: "記号つきの一覧" },
   { text: "2024→2026", label: "年の推移" },

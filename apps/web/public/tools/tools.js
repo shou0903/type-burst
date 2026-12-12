@@ -66,9 +66,41 @@ function setupAccuracy() {
     else if (accuracy >= 95) diagnosis = "安定しています。繰り返すミスのキーを1つだけ直すと伸びやすい状態です。";
     else if (accuracy >= 90) diagnosis = "急ぎすぎの可能性があります。5〜10％だけ速度を落として再測定しましょう。";
     headline.textContent = `${format(accuracy, 1)}%`;
-    detail.textContent = `${total.toLocaleString()}打鍵中 ${missCount.toLocaleString()}ミス。${diagnosis}`;
+    detail.textContent = `${total.toLocaleString()}打鍵中 ${missCount.toLocaleString()}ミス(ミスタイプ率 ${format(100 - accuracy, 1)}%)。${diagnosis}`;
     result.hidden = false;
   });
+}
+
+function setupAllowance() {
+  const form = byId("allowance-form");
+  if (!form) return;
+  const total = byId("allowance-total");
+  const target = byId("allowance-target");
+  const result = byId("allowance-result");
+  const headline = byId("allowance-headline");
+  const detail = byId("allowance-detail");
+
+  const calculate = () => {
+    const totalCount = Math.floor(Number(total.value));
+    const targetRate = Number(target.value);
+    if (!Number.isFinite(totalCount) || totalCount <= 0 || !Number.isFinite(targetRate)) {
+      result.hidden = true;
+      return;
+    }
+    // 300×5% が 14.999… にならないよう、わずかに足してから切り捨てる
+    const allowed = Math.floor((totalCount * (100 - targetRate)) / 100 + 1e-9);
+    const rateAt = (missCount) => ((totalCount - missCount) / totalCount) * 100;
+    headline.textContent = `${allowed.toLocaleString()}回まで`;
+    detail.textContent = `${totalCount.toLocaleString()}打のうちミス${allowed.toLocaleString()}回なら正確率${format(rateAt(allowed), 1)}%で、目標の${targetRate}%を保てます。${(allowed + 1).toLocaleString()}回目のミスで${format(rateAt(allowed + 1), 1)}%に下がります。`;
+    result.hidden = false;
+  };
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    calculate();
+  });
+  total.addEventListener("input", calculate);
+  target.addEventListener("change", calculate);
+  calculate();
 }
 
 function setupRomajiSearch() {
@@ -92,4 +124,5 @@ function setupRomajiSearch() {
 
 setupConverter();
 setupAccuracy();
+setupAllowance();
 setupRomajiSearch();

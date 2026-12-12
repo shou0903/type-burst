@@ -6,8 +6,8 @@
     <meta name="google-adsense-account" content="ca-pub-5471900652537950" />
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5471900652537950" crossorigin="anonymous"></script>
     <meta name="theme-color" content="#eceef1" />
-    <title>タイピング正確率・ミスタイプ率計算｜無料チェック</title>
-    <meta name="description" content="正しい打鍵数とミス数からタイピング正確率・ミスタイプ率を無料計算。正確率90％・95％・98％の見方と、ミスを減らす練習方法も解説します。" />
+    <title>タイピング正確率・ミスタイプ率計算｜95%なら何回までミスできるかも逆算</title>
+    <meta name="description" content="正しい打鍵数とミス数からタイピング正確率・ミスタイプ率を無料計算。目標の正確率(95％・98％など)から、何回までミスしてよいかの逆算と早見表もあります。ミスを減らす練習方法も解説します。" />
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
     <link rel="canonical" href="https://type-burst.com/tools/typing-accuracy-check.html" />
     <link rel="stylesheet" href="/tools/tools.css" />
@@ -30,7 +30,7 @@
         "description": "正しい打鍵数とミス数からタイピング正確率・ミスタイプ率を計算する無料ツール。",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Web",
-        "dateModified": "2026-08-11",
+        "dateModified": "2026-12-12",
         "inLanguage": "ja",
         "isAccessibleForFree": true,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "JPY" }
@@ -53,6 +53,7 @@
         "@type": "FAQPage",
         "mainEntity": [
           { "@type": "Question", "name": "タイピングの正確率は何％を目標にすればいいですか？", "acceptedAnswer": { "@type": "Answer", "text": "まず95％以上を安定して出すことを目標にし、慣れたら98％以上を保てる速度を探します。測定ルールが異なる結果同士は直接比較しません。" } },
+          { "@type": "Question", "name": "正確率95％だと、何回までミスできますか？", "acceptedAnswer": { "@type": "Answer", "text": "全打鍵数の5％までです。300打なら15回、500打なら25回までなら95％以上になります。全打鍵数は正しい打鍵数とミス数の合計で数えます。このページの逆算ツールで、ほかの打鍵数や目標も計算できます。" } },
           { "@type": "Question", "name": "タイピングのミスタイプ率はどう計算しますか？", "acceptedAnswer": { "@type": "Answer", "text": "ミス数÷全打鍵数×100で計算します。全打鍵数は正しい打鍵数とミス数の合計です。正確率とミスタイプ率を足すと100％になります。" } },
           { "@type": "Question", "name": "Backspaceで直したミスも数えますか？", "acceptedAnswer": { "@type": "Answer", "text": "サービスごとに採点ルールが異なります。この計算ツールでは、測定元がミスとして表示した回数を入力し、同じ条件の結果同士で比較してください。" } }
         ]
@@ -62,7 +63,7 @@
   <body>
     <header class="site-header"><div class="header-inner"><a class="wordmark" href="/">TYPE <span>BURST</span></a><nav class="header-nav"><a href="/guides">練習ガイド</a><a href="/tools">無料ツール</a><a class="header-play" href="/?source=tool-accuracy#play">無料でプレイ</a></nav></div></header>
     <main>
-      <section class="tool-hero"><div class="hero-inner"><p class="eyebrow">TYPING ACCURACY</p><h1>タイピング正確率・ミスタイプ率計算</h1><p class="hero-lead">正しい打鍵数とミス数を入力すると正確率とミスタイプ率を計算し、数値に合う次の練習を提案します。</p></div></section>
+      <section class="tool-hero"><div class="hero-inner"><p class="eyebrow">TYPING ACCURACY</p><h1>タイピング正確率・ミスタイプ率計算</h1><p class="hero-lead">正しい打鍵数とミス数を入力すると正確率とミスタイプ率を計算し、数値に合う次の練習を提案します。目標の正確率から、何回までミスしてよいかも逆算できます。</p></div></section>
       <div class="tool-main">
         <nav class="breadcrumb" aria-label="パンくず"><a href="/">TYPE BURST</a><span aria-hidden="true">›</span><a href="/tools">無料タイピングツール</a><span aria-hidden="true">›</span><span>タイピング正確率・ミスタイプ率計算</span></nav>
         <section class="tool-panel">
@@ -77,6 +78,19 @@
             <span class="result-label">タイピング正確率</span><strong id="accuracy-headline" class="result-number">95.0%</strong><p id="accuracy-detail"></p>
           </div>
         </section>
+        <section class="tool-panel" aria-labelledby="allowance-title">
+          <h2 id="allowance-title">逆算：目標の正確率なら、何回までミスできる？</h2>
+          <form id="allowance-form">
+            <div class="field-grid">
+              <div class="field"><label for="allowance-total">全打鍵数(正しい打鍵＋ミス)</label><input id="allowance-total" type="number" min="1" step="1" value="300" inputmode="numeric" /></div>
+              <div class="field"><label for="allowance-target">目標の正確率</label><select id="allowance-target"><option value="90">90％</option><option value="95" selected>95％</option><option value="97">97％</option><option value="98">98％</option><option value="99">99％</option></select></div>
+            </div>
+            <div class="tool-actions"><button class="primary-button" type="submit">ミスの上限を出す</button></div>
+          </form>
+          <div id="allowance-result" class="result-box" hidden aria-live="polite">
+            <span class="result-label">ミスしてよい回数</span><strong id="allowance-headline" class="result-number">15回まで</strong><p id="allowance-detail"></p>
+          </div>
+        </section>
         <article class="content-panel">
           <h2>タイピング正確率の計算式</h2>
           <div class="note"><strong>正確率（％）＝ 正しい打鍵数 ÷（正しい打鍵数＋ミス数）× 100</strong></div>
@@ -88,6 +102,16 @@
             <tr><td>90〜95％</td><td>速度優先になりやすい</td><td>入力速度を5〜10％落としてリズムを整える</td></tr>
             <tr><td>90％未満</td><td>キー位置やローマ字が不安定</td><td>短い単語へ戻し、手元を見る回数を段階的に減らす</td></tr>
           </tbody></table></div>
+          <h2>早見表：正確率ごとの「ミスしてよい回数」</h2>
+          <p>全打鍵数(正しい打鍵＋ミス)に対して、目標の正確率を保てるミスの上限です。60秒の測定で300打前後なら、95％を保つにはミス15回までが目安になります。</p>
+          <div class="table-wrap"><table><thead><tr><th>全打鍵数</th><th>90％</th><th>95％</th><th>98％</th><th>99％</th></tr></thead><tbody>
+              <tr><td>100打</td><td>10回</td><td>5回</td><td>2回</td><td>1回</td></tr>
+              <tr><td>200打</td><td>20回</td><td>10回</td><td>4回</td><td>2回</td></tr>
+              <tr><td>300打</td><td>30回</td><td>15回</td><td>6回</td><td>3回</td></tr>
+              <tr><td>500打</td><td>50回</td><td>25回</td><td>10回</td><td>5回</td></tr>
+              <tr><td>1,000打</td><td>100回</td><td>50回</td><td>20回</td><td>10回</td></tr>
+          </tbody></table></div>
+          <p>打鍵数が少ない測定ほど、1回のミスで正確率が大きく動きます。100打で98％を保つにはミス2回まで、1回増えるだけで97％に下がります。比べるときは、同じくらいの長さの測定どうしで比べてください。</p>
           <h2>正確率だけ上げても遅くならない？</h2>
           <p>一時的に速度を落とすことはありますが、ミス後の停止やBackspaceが減るため、最終的な入力完了時間は短くなりやすくなります。速さを伸ばす土台として、まず正しい動作を繰り返せる速度を見つけます。</p>
           <h2>計算例：同じ15ミスでも正確率は変わる</h2>
@@ -112,6 +136,7 @@
           <p>正確率が上がってもKPMが大きく下がった場合は、慎重になりすぎています。正確率95％以上を保てる範囲で少しずつ速度を戻し、「速い1回」ではなく「崩れない3回」を目標にします。</p>
           <h2>よくある質問</h2>
           <details><summary>タイピングの正確率は何％を目標にすればいいですか？</summary><p>まず95％以上を安定して出すことを目標にし、慣れたら98％以上を保てる速度を探します。測定ルールが異なる結果同士は直接比較しません。</p></details>
+          <details><summary>正確率95％だと、何回までミスできますか？</summary><p>全打鍵数の5％までです。300打なら15回、500打なら25回までなら95％以上になります。全打鍵数は正しい打鍵数とミス数の合計で数えます。このページの逆算ツールで、ほかの打鍵数や目標も計算できます。</p></details>
           <details><summary>タイピングのミスタイプ率はどう計算しますか？</summary><p>ミス数÷全打鍵数×100で計算します。全打鍵数は正しい打鍵数とミス数の合計です。正確率とミスタイプ率を足すと100％になります。</p></details>
           <details><summary>Backspaceで直したミスも数えますか？</summary><p>サービスごとに採点ルールが異なります。この計算ツールでは、測定元がミスとして表示した回数を入力し、同じ条件の結果同士で比較してください。</p></details>
           <p><a href="/guides/typing-accuracy.html">正確率を上げる練習を詳しく読む</a>、または<a href="/tools/typing-speed-test.html">速度と正確率を同時に測る</a>ことができます。</p>

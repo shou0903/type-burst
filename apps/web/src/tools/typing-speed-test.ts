@@ -185,4 +185,9 @@ durationSelect.addEventListener("change", () => {
   if (running) trackBehaviorEvent("tool_action", { tool: "speed", action: "exit" });
   reset();
 });
+// ?duration=30 で、記事から30秒テストを選んだ状態で開けるようにする
+const presetDuration = new URLSearchParams(location.search).get("duration");
+if (presetDuration && [...durationSelect.options].some((option) => option.value === presetDuration)) {
+  durationSelect.value = presetDuration;
+}
 reset();

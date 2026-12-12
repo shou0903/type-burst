@@ -18,6 +18,7 @@ export default defineConfig({
         typingWorkload: r("tools/typing-workload.html"),
         japaneseInputSpeed: r("tools/japanese-input-speed.html"),
         homePositionPractice: r("tools/home-position-practice.html"),
+        romajiTypingPractice: r("tools/romaji-typing-practice.html"),
         romajiLab: r("romaji/index.html"),
       },
     },

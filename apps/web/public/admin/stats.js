@@ -384,6 +384,7 @@
     romaji: "ローマ字入力ラボ",
     japanese_input: "日本語入力の速度測定",
     home_position: "ホームポジション練習",
+    kana_romaji: "ローマ字タイピング練習",
   };
   const BEHAVIOR_SETTING_LABELS = {
     sound: "サウンド",

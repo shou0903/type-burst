@@ -1326,3 +1326,13 @@ body:not(:has(.primary-button)) .cta a:hover {
 @media (prefers-reduced-motion: reduce) { .hp-key.is-next { transform: none; } }
 
 .result-next { margin: 14px 0 0; font-weight: 700; }
+
+/* ローマ字タイピング練習 */
+.kr-card { display: grid; justify-items: center; gap: 4px; padding: 18px 12px; background: #fff; border: 2px solid var(--line, #d7dbe0); border-radius: 12px; }
+.kr-current { margin: 0; font-size: clamp(56px, 11vw, 96px); font-weight: 900; line-height: 1.1; color: var(--ink); }
+.kr-current.is-word { font-size: clamp(40px, 8vw, 72px); }
+.kr-typed { margin: 0; min-height: 1.5em; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 26px; letter-spacing: .1em; color: var(--green); }
+.kr-hint { margin: 0; min-height: 1.5em; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 20px; color: var(--muted); }
+.kr-hint.is-miss { color: #c62f2f; font-weight: 700; }
+.kr-queue-label { margin: 12px 0 0; color: var(--muted); font-size: 14px; font-weight: 700; }
+.kr-queue { margin-left: 6px; font-size: 22px; color: var(--ink); letter-spacing: .05em; }

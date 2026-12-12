@@ -193,4 +193,9 @@ const abandonAndReset = (): void => {
 resetButton.addEventListener("click", abandonAndReset);
 levelSelect.addEventListener("change", abandonAndReset);
 countSelect.addEventListener("change", abandonAndReset);
+// ?level=paragraph などで、記事から段階を選んだ状態で開けるようにする
+const presetLevel = new URLSearchParams(location.search).get("level");
+if (presetLevel && [...levelSelect.options].some((option) => option.value === presetLevel)) {
+  levelSelect.value = presetLevel;
+}
 reset();

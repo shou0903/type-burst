@@ -27,6 +27,7 @@ TYPE BURSTは、入力速度だけでなく、どのブロックを消して連�
 - ローマ字入力早見表: https://type-burst.com/tools/romaji-table.html
 - 日本語入力の速度測定（漢字変換込みで1分間に何文字打てるか）: https://type-burst.com/tools/japanese-input-speed.html
 - ホームポジション練習（F・Jから6段階、次のキーと担当の指を表示）: https://type-burst.com/tools/home-position-practice.html
+- ローマ字タイピング練習（50音を1行ずつ、ひらがなをローマ字で打つ12段階）: https://type-burst.com/tools/romaji-typing-practice.html
 
 ## 主な解説
 

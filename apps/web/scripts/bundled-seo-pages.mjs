@@ -17,6 +17,7 @@ export const BUNDLED_TOOL_PAGES = [
   "typing-workload.html",
   "japanese-input-speed.html",
   "home-position-practice.html",
+  "romaji-typing-practice.html",
 ];
 
 /** URLパス("/tools/xxx.html")の一覧 */

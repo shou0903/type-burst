@@ -1,0 +1,60 @@
+/* 投稿サイト版だけの配置。部品と色は本体のCSSをそのまま使う */
+
+.pt.screen.landing.fl {
+  padding-bottom: 32px;
+}
+
+.pt.fl .fl-hero {
+  grid-template-columns: minmax(296px, 420px) minmax(0, 560px);
+  justify-content: center;
+  gap: 48px;
+}
+
+.pt .pt-duel {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 16px 18px;
+}
+
+.pt .pt-duel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.pt .pt-duel h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.pt .pt-note {
+  width: min(1344px, calc(100% - 48px));
+  margin: 32px auto 0;
+  color: var(--f-label);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* 分析画面の「苦手キーを練習する」は本体サイトのツールへのリンクなので、この版では出さない */
+.fa .fa-focus-link {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .pt.fl .fl-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 右側の欄(ランキング送信・めあて)がないぶん、幅を絞って中央に置く */
+.pt-result .fr-frame {
+  max-width: 860px;
+  margin-inline: auto;
+  padding-top: 48px;
+}
+
+.pt-result .fr-main {
+  margin-top: 32px;
+}

@@ -1,13 +1,25 @@
 import type { PhraseTier } from "@type-burst/phrase-content";
 import type { CpuDifficulty, SurvivalDifficulty } from "./types";
 
-/** 行上昇の設定。経過時間とともに加速する */
+/**
+ * 行上昇の設定。経過時間とともに加速する。
+ *
+ * D-149: 間隔を「一定のms」ではなく「一定の割合」で縮める。
+ * 一定のmsずつ縮めると、残りが短いほど同じ幅の重みが増え、終盤に速さが跳ね上がる
+ * (旧設定は1分ごとの速さの伸びが 17%→20%→25%→33%→49%→95% と膨らみ、
+ * 打つ速さに関係なく400秒前後で全員が終わる壁になっていた)。
+ * 割合をそろえると、最初から最後まで同じ調子で速くなって感じられる。
+ */
 export interface RiseConfig {
   startIntervalMs: number;
   minIntervalMs: number;
-  /** 経過1秒ごとに間隔を縮める量(ms) */
-  accelPerSecondMs: number;
+  /** 経過1分ごとに速さ(1分あたりの段数)を何倍にするか */
+  speedPerMinute: number;
   warningMs: number;
+  /** 残りブロックがこの数以下なら、次の段を早める。0なら早めない */
+  sparseBlocks: number;
+  /** 盤面がすいたときに次の段が落ちるまでの最長時間(ms) */
+  sparseDropMs: number;
 }
 
 export interface CpuProfile {
@@ -192,29 +204,34 @@ export const DEFAULT_CONFIG: GameConfig = {
     },
   },
   survivalRise: {
-    startIntervalMs: 5_500,
+    startIntervalMs: 5_000,
     // D-041で2400ms→1200msへ引き下げたが、micro中心のeasyだと1200msでも
     // 頭打ち後は事実上無限に生存できてしまうと判明した(D-059)。
     // 「一定値で頭打ちする」設計そのものをやめ、技術的な下限(0除算・
     // ビジー無限ループ防止のためだけの値)まで際限なく加速し続けるようにした。
     // 難易度間で共通の値のままなので「行上昇速度は難易度に関わらず同じ」制約は維持される。
     minIntervalMs: 50,
-    // D-069: 加速幅は常に一定。12ms/秒から13ms/秒へわずかに上げる。
-    accelPerSecondMs: 13,
+    // D-149: 1分ごとに同じ割合で速くする。上限は置かないので、いつかは必ず終わる(D-041, D-059)。
+    speedPerMinute: 1.25,
     warningMs: 900,
+    sparseBlocks: 12,
+    sparseDropMs: 900,
   },
   duelRise: {
     startIntervalMs: 6_000,
     minIntervalMs: 3_200,
-    accelPerSecondMs: 18,
+    speedPerMinute: 1.22,
     warningMs: 1_500,
+    sparseBlocks: 0,
+    sparseDropMs: 0,
   },
   chain: {
     directClearMin: 3,
     autoClearMin: 4,
     stepMs: 150,
     fallMs: 120,
-    hitStopMs: 70,
+    // 打ち終えてから弾けるまでの間。長いと音と絵が指から遅れて感じる(D-149で70→30)。
+    hitStopMs: 30,
     maxSteps: 32,
     // 大連鎖スローモー(D-051): 5連鎖以上でヒットストップを伸ばし「魅せる」間を作る。
     // 深さに応じて40msずつ伸び、最大500msで頭打ちにして間延びを防ぐ。

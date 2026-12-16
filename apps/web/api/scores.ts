@@ -22,7 +22,7 @@ const LEADERBOARD_KEY_PREFIX = "leaderboard:survival:alltime";
 const DEFAULT_RULESET: SurvivalRuleset = "survival-v1";
 const TOP_LIMIT_DEFAULT = 100;
 const TOP_LIMIT_MAX = 100;
-const MAX_PLAUSIBLE_SCORE = 1_000_000;
+const MAX_PLAUSIBLE_SCORE = 5_000_000;
 const MAX_PLAUSIBLE_CHAIN = 60;
 const MAX_PLAUSIBLE_SURVIVED_MS = 6 * 60 * 60 * 1000; // 6時間
 /**

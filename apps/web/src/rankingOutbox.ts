@@ -131,7 +131,7 @@ function normalizePending(value: unknown): PendingRankingSubmission | null {
     typeof source.nickname !== "string" ||
     typeof source.queuedAt !== "string" ||
     !isDifficulty(raw.difficulty) ||
-    !finiteInRange(raw.score, 1, 1_000_000) ||
+    !finiteInRange(raw.score, 1, 5_000_000) ||
     !finiteInRange(raw.maxChain, 0, 60) ||
     !finiteInRange(raw.survivedMs, 0, 6 * 60 * 60 * 1000) ||
     !finiteInRange(raw.level, 1, 10_000)

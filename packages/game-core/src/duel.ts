@@ -66,7 +66,7 @@ class CpuDriver {
       this.burstTimerMs = null;
     }
 
-    if (this.core.isResolving) return; // 連鎖中は待つ(人間と同じ制約)
+    if (this.core.isResolving) return; // 消去が終わるまで待つ。先行入力(D-149)はプレイヤーだけの強み
 
     this.keyTimerMs -= deltaMs;
     let guard = 0;

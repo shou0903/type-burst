@@ -1,4 +1,5 @@
 import type { BurstTier } from "@type-burst/game-core";
+import { popSpacingMs } from "../render/popTiming";
 
 /**
  * Web Audio API による効果音シンセ。外部音源ファイルとループBGMは使わない(D-052)。
@@ -202,6 +203,11 @@ export class SoundEngine {
     this.noise(60, 0.05, { filter: "lowpass", freq: 900 });
   }
 
+  /** 1語を打ち終えた。次の言葉の打鍵音は、また低い音から上がっていく */
+  wordDone(): void {
+    this.streak = 0;
+  }
+
   /** 狙いが1つに決まった。短く硬い「カチッ」+高い響き */
   targetLock(): void {
     this.noise(10, 0.08, { filter: "highpass", freq: 5000, attackMs: 1 });
@@ -212,15 +218,23 @@ export class SoundEngine {
   /**
    * ブロック消去。低い衝撃(キック)+弾ける破裂音+明るいはじき音。
    * 連鎖が深いほど低音と破裂音を太くする。
+   * まとめて消えた数だけ、絵と同じ間隔ではじき音が駆け上がる(D-149)。
    */
-  explosion(chain: number): void {
+  explosion(chain: number, count = 1): void {
     const depth = Math.min(Math.max(chain, 1), 8);
-    this.streak = 0;
     this.tone(150, 160 + depth * 10, { type: "sine", gain: 0.3 + depth * 0.02, endFreq: 45, attackMs: 2 });
     this.noise(140 + depth * 18, 0.2 + depth * 0.02, { filter: "bandpass", freq: 4200, endFreq: 700, q: 0.7, reverb: 0.12 });
     this.noise(40, 0.12, { filter: "highpass", freq: 6000, attackMs: 1 });
-    const pluck = PENTATONIC[7 + Math.min(depth, 6)] ?? 784;
-    this.tone(pluck, 140, { type: "triangle", gain: 0.07, delayMs: 8, reverb: 0.15 });
+    const base = 7 + Math.min(depth, 6);
+    const spacing = popSpacingMs(count);
+    // 音が多すぎると濁るので、はじき音は最大8つ。残りは絵だけで見せる
+    const pops = Math.min(Math.max(count, 1), 8);
+    for (let i = 0; i < pops; i++) {
+      const delayMs = 8 + (count > pops ? (i * spacing * (count - 1)) / (pops - 1) : i * spacing);
+      const pitch = PENTATONIC[Math.min(base + i, PENTATONIC.length - 1)]!;
+      this.tone(pitch, 140, { type: "triangle", gain: i === 0 ? 0.07 : 0.05, delayMs, reverb: 0.15 });
+      if (i > 0) this.noise(14, 0.05, { filter: "bandpass", freq: 3600, q: 1.2, delayMs, attackMs: 1 });
+    }
   }
 
   /** 連鎖ごとに和音が音階を上がる(設計書 §15)。深い連鎖ほどきらめきを足す */
@@ -267,10 +281,18 @@ export class SoundEngine {
     this.chord([523.25, 783.99, 1046.5, 1318.5], 900, { type: "sine", gain: 0.05, delayMs: 440, strumMs: 15, reverb: 0.55 });
   }
 
-  /** ミスなしで1語を打ち切った */
-  perfect(): void {
-    this.tone(1567.98, 110, { type: "sine", gain: 0.06, reverb: 0.3 });
-    this.tone(2093, 160, { type: "sine", gain: 0.045, delayMs: 55, reverb: 0.4 });
+  /**
+   * ミスなしで1語を打ち切った。続けるほど音が階段を上がり、10語ごとに和音で区切って
+   * また下から上がり直す(D-149)。高くなりすぎないよう、上がるのは1オクターブ半まで。
+   */
+  perfect(streak = 1): void {
+    const step = (Math.max(1, streak) - 1) % 10;
+    const root = PENTATONIC[8 + Math.min(step, 7)] ?? 1567.98;
+    this.tone(root, 110, { type: "sine", gain: 0.06, reverb: 0.3 });
+    this.tone(root * 1.5, 160, { type: "sine", gain: 0.04, delayMs: 50, reverb: 0.4 });
+    if (step === 9) {
+      this.chord([1046.5, 1318.5, 1567.98, 2093], 420, { type: "triangle", gain: 0.05, strumMs: 40, delayMs: 60, reverb: 0.5 });
+    }
   }
 
   /** ゲージ満タン */
@@ -294,7 +316,6 @@ export class SoundEngine {
   /** TYPE BURST 発動。重い衝撃+広がる爆風+残響の長い和音。段階が上がるほど強くする。 */
   burst(tier: BurstTier = "ready"): void {
     const k = tier === "max" ? 1.2 : tier === "power" ? 1.1 : 1;
-    this.streak = 0;
     this.tone(110, 700, { type: "sine", gain: 0.42 * k, endFreq: 30, attackMs: 3 });
     this.tone(70, 500, { type: "sawtooth", gain: 0.12 * k, endFreq: 30 });
     this.noise(900, 0.3 * k, { filter: "lowpass", freq: 6000, endFreq: 300, reverb: 0.5 });

@@ -26,7 +26,7 @@ describe("FOCUS progress", () => {
 
     const progressed = advanceFocusProgress(
       initial,
-      event({ type: "phraseCompleted", blockId: 1, perfect: true }),
+      event({ type: "phraseCompleted", blockId: 1, perfect: true, streak: 0 }),
     );
     expect(resetFocusProgress("chain-4")).toEqual(createFocusProgress("chain-4"));
     expect(progressed.current).toBe(1);
@@ -36,31 +36,31 @@ describe("FOCUS progress", () => {
     let progress = createFocusProgress("perfect-streak");
     progress = advanceFocusProgress(
       progress,
-      event({ type: "phraseCompleted", blockId: 1, perfect: true }),
+      event({ type: "phraseCompleted", blockId: 1, perfect: true, streak: 0 }),
     );
     progress = advanceFocusProgress(
       progress,
-      event({ type: "phraseCompleted", blockId: 2, perfect: true }),
+      event({ type: "phraseCompleted", blockId: 2, perfect: true, streak: 0 }),
     );
     expect(progress).toMatchObject({ current: 2, ratio: 2 / 3, achieved: false });
 
     progress = advanceFocusProgress(
       progress,
-      event({ type: "phraseCompleted", blockId: 3, perfect: false }),
+      event({ type: "phraseCompleted", blockId: 3, perfect: false, streak: 0 }),
     );
     expect(progress).toMatchObject({ current: 0, perfectStreak: 0, achieved: false });
 
     for (const blockId of [4, 5, 6]) {
       progress = advanceFocusProgress(
         progress,
-        event({ type: "phraseCompleted", blockId, perfect: true }),
+        event({ type: "phraseCompleted", blockId, perfect: true, streak: 0 }),
       );
     }
     expect(progress).toMatchObject({ current: 3, ratio: 1, achieved: true });
     expect(
       advanceFocusProgress(
         progress,
-        event({ type: "phraseCompleted", blockId: 7, perfect: false }),
+        event({ type: "phraseCompleted", blockId: 7, perfect: false, streak: 0 }),
       ),
     ).toMatchObject({ achieved: true, challengeBest: 3, challengeStreak: 0 });
   });
@@ -125,13 +125,13 @@ describe("FOCUS progress", () => {
   it("earns three medals without changing the original bronze goal contract", () => {
     let progress = createFocusProgress("perfect-streak");
     for (let i = 1; i <= 10; i++) {
-      progress = advanceFocusProgress(progress, { type: "phraseCompleted", blockId: i, perfect: true });
+      progress = advanceFocusProgress(progress, { type: "phraseCompleted", blockId: i, perfect: true, streak: 0 });
       if (i === 3) expect(focusChallenge(progress)).toMatchObject({ level: 1, target: 6, medal: "ブロンズ" });
       if (i === 6) expect(focusChallenge(progress)).toMatchObject({ level: 2, target: 10, medal: "シルバー" });
     }
     expect(focusChallenge(progress)).toMatchObject({ level: 3, ratio: 1, medal: "ゴールド" });
     expect(progress).toMatchObject({ current: 3, target: 3, achieved: true });
-    const missed = advanceFocusProgress(progress, { type: "phraseCompleted", blockId: 11, perfect: false });
+    const missed = advanceFocusProgress(progress, { type: "phraseCompleted", blockId: 11, perfect: false, streak: 0 });
     expect(focusChallenge(missed)).toMatchObject({ level: 3, best: 10, current: 0, ratio: 1 });
     expect(focusProgressFromResult({ mode: "survival", focus: missed })).toEqual(missed);
   });

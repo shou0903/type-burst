@@ -55,6 +55,11 @@ function block(
   };
 }
 
+/** 読みを直接指定したブロック */
+function word(row: number, col: number, attribute: Attribute, readingKana: string): Block {
+  return { ...block(row, col, attribute, 0), displayText: readingKana, readingKana };
+}
+
 function typePhrase(game: SurvivalGame, readingKana: string): GameEvent[] {
   const romaji = new TypingAutomaton(readingKana).getCanonicalRomaji();
   const events: GameEvent[] = [];
@@ -177,23 +182,140 @@ describe("終了条件", () => {
     expect(late).toBeLessThan(early);
   });
 
-  it("行上昇は一定幅で、わずかに速く加速する(D-069)", () => {
-    expect(DEFAULT_CONFIG.survivalRise.accelPerSecondMs).toBe(13);
-
-    const game = newGame("linear-rise");
+  it("速さは最初から最後まで、1分ごとに同じ割合で上がる(D-149)", () => {
+    const game = newGame("constant-ratio-rise");
     startPlaying(game);
     const core = game.getCore();
     core.pauseRise = true;
-    const level1Start = core.currentRiseInterval();
-    game.advance(30_000);
-    const level2Start = core.currentRiseInterval();
-    game.advance(30_000);
-    const level3Start = core.currentRiseInterval();
+    const intervals = [core.currentRiseInterval()];
+    for (let minute = 0; minute < 8; minute++) {
+      game.advance(60_000);
+      intervals.push(core.currentRiseInterval());
+    }
+    for (let i = 1; i < intervals.length; i++) {
+      // 終盤だけ跳ね上がらない(旧設定では6分目に約2倍まで膨らんでいた)
+      expect(intervals[i - 1]! / intervals[i]!).toBeCloseTo(DEFAULT_CONFIG.survivalRise.speedPerMinute, 6);
+    }
+  });
 
-    const firstReduction = level1Start - level2Start;
-    const secondReduction = level2Start - level3Start;
-    expect(firstReduction).toBeCloseTo(390, 5);
-    expect(secondReduction).toBeCloseTo(390, 5);
+  it("盤面がすいたら、次の段を待たせない(D-149)", () => {
+    const { sparseBlocks, sparseDropMs } = DEFAULT_CONFIG.survivalRise;
+    const game = newGame("sparse-board");
+    startPlaying(game);
+    const target = word(0, 0, "fire", "ねこ");
+    setBoard(game, [target, word(0, 5, "water", "みかん")]);
+    typePhrase(game, "ねこ");
+    const events = game.advance(DEFAULT_CONFIG.chain.hitStopMs);
+    for (let t = 0; t < sparseDropMs + 400; t += 10) events.push(...game.advance(10));
+    expect(events.some((e) => e.type === "rowDropped")).toBe(true);
+    expect(coreBlocks(game).length).toBeLessThanOrEqual(sparseBlocks + 6);
+  });
+});
+
+describe("消去の途中の入力(D-149)", () => {
+  function step(game: SurvivalGame, ms: number): GameEvent[] {
+    const events: GameEvent[] = [];
+    for (let t = 0; t < ms; t += 10) events.push(...game.advance(10));
+    return events;
+  }
+
+  it("消えている間に打った言葉も受け付け、続けて弾ける", () => {
+    const game = newGame("type-ahead");
+    startPlaying(game);
+    game.getCore().pauseRise = true;
+    const first = word(0, 0, "fire", "ねこ");
+    const second = word(0, 3, "water", "みかん");
+    setBoard(game, [first, second, word(0, 5, "wind", "さくら")]);
+
+    typePhrase(game, "ねこ");
+    const typed = typePhrase(game, "みかん");
+    expect(typed.some((e) => e.type === "keyRejected")).toBe(false);
+    expect(typed.find((e) => e.type === "phraseCompleted")).toMatchObject({ blockId: second.id, perfect: true, streak: 2 });
+    expect(game.getSnapshot().player.blocks.find((b) => b.id === second.id)?.state).toBe("charged");
+
+    const cleared = step(game, 1_000).flatMap((e) => (e.type === "blocksCleared" ? e.blocks.map((b) => b.id) : []));
+    expect(cleared).toEqual([first.id, second.id]);
+    expect(game.getSummary().incorrectKeyCount).toBe(0);
+  });
+
+  it("消え始めたブロックは、消去の途中では狙えない", () => {
+    const game = newGame("no-retarget");
+    startPlaying(game);
+    game.getCore().pauseRise = true;
+    setBoard(game, [word(0, 0, "fire", "ねこ"), word(0, 5, "wind", "さくら")]);
+    typePhrase(game, "ねこ");
+    expect(game.feedKey("n").some((e) => e.type === "keyRejected")).toBe(true);
+  });
+
+  it("打っている言葉が連鎖で消えても、残りの打鍵はミスにならない", () => {
+    const game = newGame("ghost-input");
+    startPlaying(game);
+    game.getCore().pauseRise = true;
+    // 左端の1個を消すと、上の水が落ちて4個つながり、打っている途中の「さくら」ごと消える
+    const trigger = word(0, 0, "fire", "ねこ");
+    const typing = word(0, 1, "water", "さくら");
+    setBoard(game, [
+      trigger,
+      word(1, 0, "water", "みかん"),
+      typing,
+      word(0, 2, "water", "とけい"),
+      word(0, 3, "water", "でんわ"),
+      word(0, 5, "wind", "ふゆ"),
+    ]);
+    typePhrase(game, "ねこ");
+    for (const key of "saku") game.feedKey(key);
+    let vanished = false;
+    for (let t = 0; t < 1_000 && !vanished; t += 10) {
+      vanished = game.advance(10).some((e) => e.type === "blocksCleared" && e.blocks.some((b) => b.id === typing.id));
+    }
+    expect(vanished).toBe(true);
+    const rest = [...game.feedKey("r"), ...game.feedKey("a")];
+    expect(rest.filter((e) => e.type === "keyAccepted")).toHaveLength(2);
+    expect(game.getSummary().incorrectKeyCount).toBe(0);
+    expect(game.getSnapshot().player.lockedBlockId).toBeNull();
+  });
+
+  it("消えた言葉の残りと同じ文字で始まる別の言葉も、そのまま打てる", () => {
+    const game = newGame("ghost-handover");
+    startPlaying(game);
+    const core = game.getCore() as unknown as { ghost: unknown; pauseRise: boolean };
+    core.pauseRise = true;
+    const next = word(0, 5, "wind", "りす");
+    setBoard(game, [next]);
+    const automaton = new TypingAutomaton("さくら");
+    for (const key of "saku") automaton.feed(key);
+    core.ghost = { automaton, keys: "", msLeft: 400 };
+    const events = typePhrase(game, "りす");
+    expect(events.some((e) => e.type === "keyRejected")).toBe(false);
+    expect(events.find((e) => e.type === "phraseCompleted")).toMatchObject({ blockId: next.id, perfect: true });
+  });
+
+  it("消えている間に押した TYPE BURST は、消去のあとに発動する", () => {
+    const game = newGame("queued-burst");
+    startPlaying(game);
+    game.getCore().pauseRise = true;
+    setBoard(game, [word(0, 0, "fire", "ねこ"), word(0, 3, "water", "みかん"), word(0, 5, "wind", "さくら")]);
+    setGauge(game.getCore(), 100);
+    typePhrase(game, "ねこ");
+    expect(game.triggerBurst().some((e) => e.type === "burstFired")).toBe(false);
+    expect(step(game, 1_000).filter((e) => e.type === "burstFired")).toHaveLength(1);
+  });
+
+  it("打ち続けて消去が途切れなくても、段は落ちてくる", () => {
+    const game = newGame("no-stall");
+    startPlaying(game);
+    const { hitStopMs, stepMs, fallMs } = DEFAULT_CONFIG.chain;
+    const clearMs = hitStopMs + stepMs + fallMs;
+    let rows = 0;
+    for (let t = 0; t < 12_000; t += 10) {
+      if (t % (clearMs - 20) < 10) {
+        const next = game.getSnapshot().player.blocks.find((b) => b.state === "idle" && b.kind === "normal");
+        const reading = PHRASES.find((p) => p.displayText === next?.displayText)?.readingKana;
+        if (reading) typePhrase(game, reading);
+      }
+      rows += game.advance(10).filter((e) => e.type === "rowDropped").length;
+    }
+    expect(rows).toBeGreaterThanOrEqual(2);
   });
 });
 

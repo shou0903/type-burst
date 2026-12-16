@@ -7,6 +7,7 @@ import type {
   PlayerSnapshot,
 } from "@type-burst/game-core";
 import { GARBAGE_PHRASES, PHRASES } from "@type-burst/phrase-content";
+import { popDelays } from "./popTiming";
 
 /** 表示文 → 読みがな。表示文は phrase-content の検証で一意が保証されている。 */
 const READING_BY_TEXT: ReadonlyMap<string, string> = new Map(
@@ -261,6 +262,8 @@ interface Popup {
   look?: "text" | "chip" | "band";
   /** chip/band の地色 */
   bg?: string;
+  /** 同じ tag の表示は、新しいものに置き換える */
+  tag?: string;
 }
 
 interface Ring {
@@ -319,6 +322,8 @@ export class BoardRenderer {
   private readonly opts: RendererOptions;
   private readonly w: number;
   private readonly h: number;
+  /** 直近に描いた盤面でのマス位置 */
+  private blockPos = new Map<number, { row: number; col: number }>();
   private displayPos = new Map<number, Vec>();
   private particles: Particle[] = [];
   private popups: Popup[] = [];
@@ -343,6 +348,12 @@ export class BoardRenderer {
   private tipSparkPending = false;
   private lockFx: { id: number; age: number } | null = null;
   private clearStart = new Map<number, number>();
+  /** 直前に打ち終えたブロックの位置。消えるときの波の起点にする */
+  private popOrigins = new Map<number, { row: number; col: number }>();
+  /** 順番に弾けるのを待っている破片(D-149) */
+  private pendingPops: {
+    delay: number; x: number; y: number; attribute: Attribute | null; kind: BlockView["kind"]; chain: number;
+  }[] = [];
   private landing = new Map<number, number>();
   private falling = new Set<number>();
   private sweep: { age: number; life: number } | null = null;
@@ -373,6 +384,8 @@ export class BoardRenderer {
     this.particles = [];
     this.popups = [];
     this.rings = [];
+    this.pendingPops = [];
+    this.popOrigins.clear();
     this.flashAlpha = 0;
     this.lockFx = null;
     this.sweep = null;
@@ -408,12 +421,24 @@ export class BoardRenderer {
       case "blocksCleared": {
         let cx = 0;
         let cy = 0;
-        for (const b of event.blocks) {
+        // 打ったブロックから順に弾ける。TYPE BURST は光の帯に合わせて下の段から。
+        let origin: { row: number; col: number } | null = null;
+        if (event.cause === "burst") {
+          origin = { row: -20, col: 2.5 };
+        } else if (event.cause !== "auto") {
+          for (const b of event.blocks) origin = this.popOrigins.get(b.id) ?? origin;
+        }
+        for (const b of event.blocks) this.popOrigins.delete(b.id);
+        const delays = popDelays(event.blocks, origin);
+        for (const [i, b] of event.blocks.entries()) {
           const x = this.cellX(b.col) + this.opts.cellW / 2;
           const y = this.cellY(b.row) + this.opts.cellH / 2;
           cx += x;
           cy += y;
-          this.spawnExplosion(x, y, b.attribute, b.kind, event.chain);
+          const delay = this.reducedMotion ? 0 : delays[i] ?? 0;
+          this.clearStart.set(b.id, this.pulseMs + delay);
+          if (delay <= 0) this.spawnExplosion(x, y, b.attribute, b.kind, event.chain);
+          else this.pendingPops.push({ delay, x, y, attribute: b.attribute, kind: b.kind, chain: event.chain });
         }
         cx /= event.blocks.length;
         cy /= event.blocks.length;
@@ -512,15 +537,21 @@ export class BoardRenderer {
         }
         break;
       }
-      case "phraseCompleted":
+      case "phraseCompleted": {
+        const done = this.blockPos.get(event.blockId);
+        if (done) this.popOrigins.set(event.blockId, done);
         if (event.perfect && !this.reducedMotion) {
           const pos = this.displayPos.get(event.blockId);
           if (pos) this.spawnSparkles(pos.x + this.opts.cellW / 2, pos.y + this.opts.cellH / 2);
         }
         if (event.perfect && this.opts.drawText) {
-          this.chip("ノーミス!", this.h * 0.2, UI.lime, UI.ink, 550);
+          const text = event.streak >= 2 ? `ノーミス ${event.streak}連続` : "ノーミス!";
+          this.popups = this.popups.filter((p) => p.tag !== "perfect");
+          this.chip(text, this.h * 0.2, UI.lime, UI.ink, 550);
+          this.popups[this.popups.length - 1]!.tag = "perfect";
         }
         break;
+      }
       case "burstFired":
         if (!this.reducedMotion) {
           this.flash(UI.lime, 0.45);
@@ -726,9 +757,11 @@ export class BoardRenderer {
     if (this.reducedMotion) {
       this.particles = [];
       this.rings = [];
+      this.pendingPops = [];
       this.flashAlpha = 0;
     }
 
+    this.releasePendingPops(dtMs);
     this.drawBackground(snapshot);
     this.drawBlocks(snapshot, dtMs);
     this.pressMs = Math.max(0, this.pressMs - dtMs);
@@ -750,6 +783,17 @@ export class BoardRenderer {
 
     ctx.restore();
     this.firstDraw = false;
+  }
+
+  private releasePendingPops(dtMs: number): void {
+    if (this.pendingPops.length === 0) return;
+    const waiting: typeof this.pendingPops = [];
+    for (const pop of this.pendingPops) {
+      pop.delay -= dtMs;
+      if (pop.delay > 0) waiting.push(pop);
+      else this.spawnExplosion(pop.x, pop.y, pop.attribute, pop.kind, pop.chain);
+    }
+    this.pendingPops = waiting;
   }
 
   /** 初回だけ表示する、ゲームの目的が瞬時に伝わる軽量な操作ヒント */
@@ -1047,8 +1091,10 @@ export class BoardRenderer {
     const smoothing = 1 - Math.exp(-dtMs / 55);
     this.prismTarget = snapshot.blocks.some((b) => b.kind === "prism") ? prismTargetOf(snapshot.blocks) : null;
 
+    this.blockPos.clear();
     for (const block of snapshot.blocks) {
       alive.add(block.id);
+      this.blockPos.set(block.id, { row: block.row, col: block.col });
       const targetX = this.cellX(block.col);
       const targetY = this.cellY(block.row);
       let pos = this.displayPos.get(block.id);
@@ -1213,7 +1259,7 @@ export class BoardRenderer {
 
     ctx.save();
 
-    if (block.state === "clearing") {
+    if (block.state === "clearing" && this.pulseMs >= (this.clearStart.get(block.id) ?? 0)) {
       // 白く光りながらふくらんで弾ける。始まった時刻をブロックごとに覚えておく
       let start = this.clearStart.get(block.id);
       if (start === undefined) {
@@ -1352,6 +1398,22 @@ export class BoardRenderer {
       ctx.stroke();
       const off = small ? 4 : 8;
       cornerMarks(ctx, bx - off, by - off, w + off * 2, h + off * 2, small ? 5 : 12, small ? 2 : 3);
+    } else if (block.state === "charged") {
+      // 打ち終わって、弾ける順番を待っている。ライムで満たして「もう打てている」と伝える
+      const pulse = this.reducedMotion ? 0.4 : 0.34 + 0.14 * Math.sin(this.pulseMs / 45);
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = UI.lime;
+      roundRect(ctx, bx, by, w, h, radius);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = UI.lime;
+      ctx.lineWidth = small ? 2 : 4;
+      roundRect(ctx, bx - 1, by - 1, w + 2, h + 2, radius);
+      ctx.stroke();
+      ctx.strokeStyle = UI.ink;
+      ctx.lineWidth = small ? 1 : 1.5;
+      roundRect(ctx, bx - 3.5, by - 3.5, w + 7, h + 7, radius + 1);
+      ctx.stroke();
     } else if (block.state === "candidate") {
       ctx.strokeStyle = "rgba(255,255,255,0.95)";
       ctx.lineWidth = 2;

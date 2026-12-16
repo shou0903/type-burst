@@ -76,6 +76,16 @@ export interface PlayerCoreOptions {
 
 const KEY_PATTERN = /^[a-z'-]$/;
 
+/** 打っている途中の言葉が連鎖で消えたとき、残りの打鍵を受け流す時間(ms) */
+const GHOST_INPUT_MS = 450;
+
+/** 連鎖で消えた言葉の残り。指が止まるまでの数打をミスにしないために使う(D-149) */
+interface GhostInput {
+  automaton: TypingAutomaton;
+  keys: string;
+  msLeft: number;
+}
+
 /** タッチタイピングの標準的な運指(D-049: 指ごとの苦手分析用) */
 const FINGER_OF_KEY: Record<string, string> = {
   q: "left-pinky",
@@ -163,6 +173,11 @@ export class PlayerCore {
   private candidateIds: Set<number> | null = null;
   private lockedId: number | null = null;
   private phraseAttemptMissed = false;
+  /** 消去の途中で打ち終えたブロック。今の消去が終わりしだい、打った順に弾ける(D-149) */
+  private chargedIds: number[] = [];
+  /** 消去の途中で押された TYPE BURST。今の消去が終わりしだい発動する(D-149) */
+  private burstQueued = false;
+  private ghost: GhostInput | null = null;
 
   private correctKeys = 0;
   private wrongKeys = 0;
@@ -257,6 +272,9 @@ export class PlayerCore {
     this.lockedId = null;
     this.resolving = null;
     this.phraseAttemptMissed = false;
+    this.chargedIds = [];
+    this.burstQueued = false;
+    this.ghost = null;
     this.correctKeys = 0;
     this.wrongKeys = 0;
     this.keyLog = [];
@@ -291,8 +309,20 @@ export class PlayerCore {
     if (this.frozen || deltaMs <= 0) return;
     this.elapsedMs += deltaMs;
     this.advanceFever(deltaMs);
+    if (this.ghost) {
+      this.ghost.msLeft -= deltaMs;
+      if (this.ghost.msLeft <= 0) this.ghost = null;
+    }
 
     if (this.resolving) {
+      // 消去の途中も入力できるため、ここで時計を止めると打ち続けるだけで段が落ちてこなくなる。
+      // 単独の消去では時計を進め、連鎖とBURSTの間だけごほうびとして止める(D-149)。
+      // 段と妨害が実際に落ちるのは、消去が終わってから。
+      if (this.resolving.chainDepth < 2 && !this.resolving.fromBurst) {
+        for (const item of this.incoming) item.msLeft = Math.max(0, item.msLeft - deltaMs);
+        // 連続で消し続けても落下の借りを溜めない(消去1回につき最大1段)
+        if (!this.pauseRise) this.tickRise(Math.min(deltaMs, Math.max(0, this.riseTimerMs)));
+      }
       this.advanceResolving(deltaMs);
     } else {
       this.advanceGarbageDrop(deltaMs);
@@ -327,22 +357,33 @@ export class PlayerCore {
   }
 
   currentRiseInterval(): number {
-    const shrunk =
-      this.rise.startIntervalMs - (this.elapsedMs / 1000) * this.rise.accelPerSecondMs;
-    return Math.max(this.rise.minIntervalMs, shrunk);
+    const speed = this.rise.speedPerMinute ** (this.elapsedMs / 60_000);
+    return Math.max(this.rise.minIntervalMs, this.rise.startIntervalMs / speed);
   }
 
-  private advanceRise(deltaMs: number): void {
+  private tickRise(deltaMs: number): void {
     this.riseTimerMs -= deltaMs;
     if (!this.riseWarningIssued && this.riseTimerMs <= this.rise.warningMs) {
       this.riseWarningIssued = true;
       this.emit({ type: "riseWarning" });
     }
+  }
+
+  private advanceRise(deltaMs: number): void {
+    this.tickRise(deltaMs);
     while (this.riseTimerMs <= 0 && !this.toppedOut) {
       this.dropRow();
       this.riseTimerMs += this.currentRiseInterval();
       this.riseWarningIssued = false;
+      this.hastenRiseIfSparse();
     }
+  }
+
+  /** 盤面がすいているのに次の段を待つだけの時間を作らない(D-149) */
+  private hastenRiseIfSparse(): void {
+    if (this.pauseRise || this.rise.sparseBlocks <= 0) return;
+    if (this.blocks.length > this.rise.sparseBlocks) return;
+    this.riseTimerMs = Math.min(this.riseTimerMs, this.rise.sparseDropMs);
   }
 
   // ------------------------------------------------------------------
@@ -351,14 +392,90 @@ export class PlayerCore {
 
   feedKey(rawKey: string): void {
     const key = rawKey.toLowerCase();
-    if (this.frozen || this.toppedOut || this.resolving !== null || !KEY_PATTERN.test(key)) {
-      return;
-    }
+    if (this.frozen || this.toppedOut || !KEY_PATTERN.test(key)) return;
+    if (this.ghost && this.feedGhost(key)) return;
+    this.feedSelection(key);
+  }
+
+  private feedSelection(key: string): void {
     if (this.lockedId !== null) {
       this.feedLocked(key);
     } else {
       this.feedCandidates(key);
     }
+  }
+
+  /**
+   * 打っている途中で連鎖に消された言葉の残りを、ミスにせず受け流す。
+   * 途中から別の言葉を打ち始めていたと分かったら、その打鍵を新しい言葉へ渡し直す。
+   * 処理し終えたら true。
+   */
+  private feedGhost(key: string): boolean {
+    const ghost = this.ghost!;
+    const result = ghost.automaton.feed(key);
+    if (result.accepted) {
+      ghost.keys += key;
+      ghost.msLeft = GHOST_INPUT_MS;
+      if (result.completed) this.ghost = null;
+      this.emit({ type: "keyAccepted" });
+      return true;
+    }
+    this.ghost = null;
+    const keys = ghost.keys + key;
+    if (ghost.keys.length > 0 && this.startsSomeBlock(keys)) {
+      for (const k of keys) this.feedSelection(k);
+      return true;
+    }
+    return false;
+  }
+
+  private startsSomeBlock(keys: string): boolean {
+    const unavailable = this.unavailableIds();
+    return this.blocks.some((block) => {
+      if (unavailable.has(block.id)) return false;
+      const automaton = new TypingAutomaton(block.readingKana);
+      return [...keys].every((key) => automaton.feed(key).accepted);
+    });
+  }
+
+  /** 消えている途中、または弾ける順番を待っていて、もう狙えないブロック */
+  private unavailableIds(): Set<number> {
+    const ids = new Set(this.chargedIds);
+    if (this.resolving) for (const block of this.resolving.clearingBlocks) ids.add(block.id);
+    return ids;
+  }
+
+  /** 消えることが決まったブロックを狙いから外す。打ち途中だったものは受け流しへ回す */
+  private releaseSelection(clearing: readonly Block[]): void {
+    const ids = new Set(clearing.map((b) => b.id));
+    if (this.lockedId !== null) {
+      if (!ids.has(this.lockedId)) return;
+      this.startGhost(this.lockedId);
+      this.lockedId = null;
+      this.candidateIds = null;
+      this.phraseAttemptMissed = false;
+      return;
+    }
+    if (this.candidateIds === null) return;
+    const before = [...this.candidateIds];
+    const remaining = before.filter((id) => !ids.has(id));
+    if (remaining.length === before.length) return;
+    if (remaining.length === 0) {
+      this.startGhost(before[0]!);
+      this.candidateIds = null;
+      this.phraseAttemptMissed = false;
+      return;
+    }
+    this.candidateIds = new Set(remaining);
+    if (remaining.length === 1) {
+      this.lockedId = remaining[0]!;
+      this.emit({ type: "targetLocked", blockId: this.lockedId });
+    }
+  }
+
+  private startGhost(blockId: number): void {
+    const automaton = this.automatons.get(blockId);
+    if (automaton) this.ghost = { automaton, keys: "", msLeft: GHOST_INPUT_MS };
   }
 
   private feedLocked(key: string): void {
@@ -389,9 +506,13 @@ export class PlayerCore {
 
   private feedCandidates(key: string): void {
     const startingFresh = this.candidateIds === null;
-    const targetIds = startingFresh
-      ? this.blocks.map((b) => b.id)
-      : [...this.candidateIds!];
+    let targetIds: number[];
+    if (startingFresh) {
+      const unavailable = this.unavailableIds();
+      targetIds = this.blocks.map((b) => b.id).filter((id) => !unavailable.has(id));
+    } else {
+      targetIds = [...this.candidateIds!];
+    }
 
     const accepted: number[] = [];
     let completedBlock: Block | null = null;
@@ -467,7 +588,8 @@ export class PlayerCore {
 
   /** 選択中・入力中のブロックをキャンセルする(ミス扱いにしない) */
   cancelSelection(): void {
-    if (this.frozen || this.toppedOut || this.resolving !== null) return;
+    if (this.frozen || this.toppedOut) return;
+    this.ghost = null;
     if (this.lockedId === null && this.candidateIds === null) return;
     this.resetSelection();
     this.emit({ type: "selectionCancelled" });
@@ -524,7 +646,9 @@ export class PlayerCore {
   }
 
   triggerBurst(): boolean {
-    if (this.frozen || this.toppedOut || this.resolving !== null || !this.burstReady) {
+    if (this.frozen || this.toppedOut || !this.burstReady) return false;
+    if (this.resolving !== null) {
+      this.burstQueued = true;
       return false;
     }
     const tier = this.getCurrentBurstTier();
@@ -533,6 +657,7 @@ export class PlayerCore {
     const targets = this.blocks.filter((b) => b.row < rows);
     if (targets.length === 0) return false;
     const scoreGained = this.applyFeverMultiplier(this.config.special.burstBaseScore);
+    this.releaseSelection(targets);
     const previousTier = tier;
     this.gauge = 0;
     this.burstCount += 1;
@@ -612,9 +737,22 @@ export class PlayerCore {
     } else {
       this.perfectStreak = 0;
     }
-    this.phraseAttemptMissed = false;
-    this.emit({ type: "phraseCompleted", blockId: trigger.id, perfect });
+    this.resetSelection();
+    this.emit({
+      type: "phraseCompleted",
+      blockId: trigger.id,
+      perfect,
+      streak: this.perfectStreak,
+    });
 
+    if (this.resolving !== null) {
+      this.chargedIds.push(trigger.id);
+      return;
+    }
+    this.detonate(trigger);
+  }
+
+  private detonate(trigger: Block): void {
     const { columns, visibleRows } = this.config;
     const rows = visibleRows + 2;
 
@@ -684,8 +822,7 @@ export class PlayerCore {
       maxGroupSize: groupSize,
       startedInDanger: this.danger,
     };
-    this.candidateIds = null;
-    this.lockedId = null;
+    this.releaseSelection(clearing);
   }
 
   private stepResolving(): void {
@@ -714,6 +851,7 @@ export class PlayerCore {
       const clearingIds = new Set(resolving.clearingBlocks.map((b) => b.id));
       this.blocks = this.blocks.filter((b) => !clearingIds.has(b.id));
       for (const id of clearingIds) this.automatons.delete(id);
+      this.chargedIds = this.chargedIds.filter((id) => !clearingIds.has(id));
       applyGravity(this.blocks, columns);
       this.invalidateChainPreviews();
       resolving.stage = "falling";
@@ -732,6 +870,7 @@ export class PlayerCore {
       resolving.largestGroupSize = Math.max(...groups.map((g) => g.length));
       resolving.maxGroupSize = Math.max(resolving.maxGroupSize, resolving.largestGroupSize);
       resolving.cause = "auto";
+      this.releaseSelection(resolving.clearingBlocks);
       this.invalidateChainPreviews();
 
       if (newDepth >= this.config.chain.bigChainDepth) {
@@ -794,7 +933,6 @@ export class PlayerCore {
 
     this.resolving = null;
     this.emit({ type: "chainFinished", depth, attackPower, garbageCount, scoreGained: chainScore });
-    this.resetSelection();
 
     // 全消しボーナス。通常モードは次の行を早め、スコアアタックは満杯盤面を即時補充する。
     if (this.blocks.length === 0) {
@@ -808,6 +946,7 @@ export class PlayerCore {
         this.riseTimerMs = Math.min(this.riseTimerMs, 600);
       }
     }
+    this.hastenRiseIfSparse();
     // 盤面変化後の危険状態を確定してからCLUTCH CLEARを判定する。これにより、
     // dangerChangedとclutchClearの順序が毎回同じになり、1つの解決につき一度だけ発火する。
     this.updateDanger();
@@ -819,6 +958,30 @@ export class PlayerCore {
     ) {
       this.clutchClearCount += 1;
       this.emit({ type: "clutchClear", depth });
+    }
+    this.startNextQueued();
+  }
+
+  /** 消去の途中で待たせていた落下・TYPE BURST・打ち終えたブロックを、続けて処理する(D-149) */
+  private startNextQueued(): void {
+    if (this.chargedIds.length === 0 && !this.burstQueued) return;
+    if (!this.frozen && !this.toppedOut) {
+      this.advanceGarbageDrop(0);
+      // 打ち終えた言葉が残っているのに、その直前の落下で終わりにはしない
+      const full = highestRow(this.blocks) >= this.config.visibleRows - 1;
+      if (!this.toppedOut && !this.pauseRise && !full) this.advanceRise(0);
+    }
+    if (this.burstQueued) {
+      this.burstQueued = false;
+      if (this.triggerBurst()) return;
+    }
+    while (this.chargedIds.length > 0) {
+      const id = this.chargedIds.shift()!;
+      const block = this.blocks.find((b) => b.id === id);
+      if (block) {
+        this.detonate(block);
+        return;
+      }
     }
   }
 
@@ -1403,9 +1566,11 @@ export class PlayerCore {
         ? this.resolving.clearingBlocks.map((b) => b.id)
         : [],
     );
+    const chargedIds = new Set(this.chargedIds);
     const views: BlockView[] = this.blocks.map((block) => {
       let state: BlockView["state"] = "idle";
       if (clearingIds.has(block.id)) state = "clearing";
+      else if (chargedIds.has(block.id)) state = "charged";
       else if (block.id === this.lockedId) state = "locked";
       else if (this.candidateIds?.has(block.id)) state = "candidate";
       const automaton =

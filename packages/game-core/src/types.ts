@@ -31,7 +31,8 @@ export interface TutorialBlockSpec {
   readingKana: string;
 }
 
-export type BlockViewState = "idle" | "candidate" | "locked" | "clearing";
+/** charged: 前の消去の途中で打ち終わり、弾ける順番を待っているブロック(D-149) */
+export type BlockViewState = "idle" | "candidate" | "locked" | "charged" | "clearing";
 
 export interface BlockView {
   id: number;
@@ -81,7 +82,8 @@ export type GameEvent =
   | { type: "keyRejected" }
   | { type: "targetLocked"; blockId: number }
   | { type: "selectionReset" }
-  | { type: "phraseCompleted"; blockId: number; perfect: boolean }
+  /** streak: この言葉を含めて、ミスなしで打ち切った言葉が何個続いているか */
+  | { type: "phraseCompleted"; blockId: number; perfect: boolean; streak: number }
   | {
       type: "blocksCleared";
       blocks: ClearedBlockInfo[];

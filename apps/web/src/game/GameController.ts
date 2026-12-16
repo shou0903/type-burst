@@ -98,6 +98,7 @@ export class GameController {
   private paused = false;
   private finishTimeoutId: number | null = null;
   private focusProgress: FocusProgress | null = null;
+  private inDanger = false;
   /** デイリー結果の同一プレイ再送をサーバで冪等化するための一時ID。分析には送らない。 */
   private readonly dailySubmissionId: string | null;
   /** 旧クライアント互換の表示用値。ランキング受理時刻はサーバーチケットを正とする。 */
@@ -375,10 +376,11 @@ export class GameController {
         this.sound.targetLock();
         break;
       case "phraseCompleted":
-        if (event.perfect) this.sound.perfect();
+        this.sound.wordDone();
+        if (event.perfect) this.sound.perfect(event.streak);
         break;
       case "blocksCleared":
-        this.sound.explosion(event.chain);
+        this.sound.explosion(event.chain, event.blocks.length);
         if (event.chain >= 2) this.sound.chainStep(event.chain);
         break;
       case "burstReady":
@@ -415,9 +417,11 @@ export class GameController {
         this.sound.garbageLand();
         break;
       case "riseWarning":
-        this.sound.riseWarning();
+        // 段は数秒おきに落ちるので、予告音は次の段が命取りになる危険なときだけ鳴らす(D-149)
+        if (this.inDanger) this.sound.riseWarning();
         break;
       case "dangerChanged":
+        this.inDanger = event.danger;
         if (event.danger) this.sound.danger();
         break;
       case "clutchClear":

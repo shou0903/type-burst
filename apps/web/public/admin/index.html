@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TYPE BURST 管理画面</title>
+    <meta name="description" content="TYPE BURST 運営者専用の管理画面。" />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="canonical" href="https://type-burst.com/admin/index.html" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="stylesheet" href="/admin/admin.css" />
+  </head>
+  <body>
+    <main id="gate" class="pd-gate" hidden>
+      <p class="pd-brand">TYPE BURST</p>
+      <h1>管理画面</h1>
+      <form id="login" novalidate>
+        <label for="credential">管理パスワード</label>
+        <input id="credential" type="password" autocomplete="current-password" aria-describedby="gate-message" required />
+        <p id="gate-message" class="pd-error" role="alert"></p>
+        <button id="login-submit" class="pd-btn is-main" type="submit">ログイン</button>
+      </form>
+      <details>
+        <summary>はじめて使うとき・パスワードを忘れたとき</summary>
+        <p>Vercel に保存してある管理用トークン（ADMIN_STATS_TOKEN）を同じ欄に入れてください。ログインしたあとで新しいパスワードを決められます。</p>
+      </details>
+    </main>
+
+    <div id="app" hidden>
+      <header class="pd-top">
+        <div class="pd-top-inner">
+          <p class="pd-brand">TYPE BURST<span>管理</span></p>
+          <nav id="tabs" class="pd-tabs" aria-label="管理画面のメニュー">
+            <a href="/admin/index.html#overview">概要</a>
+            <a href="/admin/index.html#players">プレイヤー</a>
+            <a href="/admin/index.html#behavior">行動</a>
+            <a href="/admin/index.html#scores">スコア</a>
+            <a href="/admin/index.html#inquiries">申込<span id="todo" class="pd-badge" role="img" hidden></span></a>
+          </nav>
+          <details id="menu" class="pd-menu">
+            <summary>設定</summary>
+            <div>
+              <button id="password-open" type="button">パスワードを変更</button>
+              <button id="export" type="button">集計をJSONで保存</button>
+              <button id="logout" type="button">ログアウト</button>
+            </div>
+          </details>
+        </div>
+      </header>
+      <main class="pd-main">
+        <div class="pd-title">
+          <h1 id="view-title">概要</h1>
+          <span id="updated" class="pd-note" role="status"></span>
+          <button id="refresh" class="pd-btn" type="button">更新</button>
+        </div>
+        <div id="view"></div>
+      </main>
+    </div>
+
+    <dialog id="password-dialog" class="pd-dialog" aria-labelledby="password-title">
+      <form id="password-form" novalidate>
+        <h2 id="password-title">管理パスワードを変更</h2>
+        <p id="password-intro" class="pd-note"></p>
+        <label for="password-current">いまのパスワード（忘れたときは管理用トークン）</label>
+        <input id="password-current" type="password" autocomplete="current-password" required />
+        <label for="password-new">新しいパスワード（12文字以上）</label>
+        <input id="password-new" type="password" autocomplete="new-password" minlength="12" required />
+        <label for="password-confirm">新しいパスワード（確認のためもう一度）</label>
+        <input id="password-confirm" type="password" autocomplete="new-password" minlength="12" required />
+        <p id="password-error" class="pd-error" role="alert"></p>
+        <div class="pd-actions">
+          <button id="password-submit" class="pd-btn is-main" type="submit">保存する</button>
+          <button id="password-cancel" class="pd-btn" type="button">やめる</button>
+        </div>
+      </form>
+    </dialog>
+    <p id="toast" class="pd-toast" role="status"></p>
+    <noscript><p class="pd-gate">この画面を使うには JavaScript を有効にしてください。</p></noscript>
+    <script type="module" src="/admin/main.js"></script>
+  </body>
+</html>

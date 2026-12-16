@@ -1,304 +1,218 @@
-/*
- * プレイヤー別インサイト(D-130)。運営者専用。
- * - ログインは /api/admin/auth の HttpOnly Cookie セッション(D-131)。パスワードもトークンも保存しない。
- * - ニックネームは利用者の入力なので、DOMへは必ず textContent で入れる(innerHTMLは使わない)。
- */
-(function () {
-  "use strict";
+/** プレイヤー: だれが・いつ・どれくらい遊んだか(D-130)。 */
+import { BLUE, ORANGE, ago, chart, dateTime, duration, el, empty, num, panel, pct, shortDay, stat, switcher, table } from "./ui.js";
+import { favoriteLabel, modeLabel } from "./labels.js";
 
-  var CSRF_HEADERS = { "Content-Type": "application/json", "X-TB-CSRF": "1" };
-  var DIFFICULTY = { easy: "かんたん", normal: "ふつう", hard: "むずかしい", god: "神" };
-  var data = null;
-  var openLabel = null;
+const DAY = 864e5;
+const PAGE = 50;
+const FILTERS = [
+  ["all", "すべて"], ["1d", "24時間以内に遊んだ"], ["7d", "7日以内に遊んだ"], ["30d", "30日以内に遊んだ"], ["dormant", "30日以上遊んでいない"],
+];
+const SORTS = [
+  ["recent", "最近遊んだ順"], ["plays30d", "30日のプレイ数順"], ["games", "総プレイ数順"], ["best", "ベストスコア順"], ["first", "始めたのが新しい順"],
+];
+const state = { query: "", filter: "all", sort: "recent", open: null, shown: PAGE, recentQuery: "", recentShown: PAGE };
 
-  function $(id) { return document.getElementById(id); }
+const last = (player) => (player.lastPlayedAt ? Date.parse(player.lastPlayedAt) : 0);
+const first = (player) => (player.firstPlayedAt ? Date.parse(player.firstPlayedAt) : 0);
+const SORTERS = {
+  recent: (a, b) => last(b) - last(a),
+  plays30d: (a, b) => b.plays30d - a.plays30d,
+  games: (a, b) => b.totalGames - a.totalGames,
+  best: (a, b) => b.bestScore - a.bestScore,
+  first: (a, b) => first(b) - first(a),
+};
 
-  function postAuth(payload) {
-    return fetch("/api/admin/auth", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: CSRF_HEADERS,
-      body: JSON.stringify(payload),
-    });
-  }
+function matches(query, item) {
+  const text = query.trim().toLowerCase();
+  return !text || (item.nickname || "").toLowerCase().includes(text) || item.label.toLowerCase().includes(text);
+}
+function passes(filter, player) {
+  if (filter === "all") return true;
+  const age = Date.now() - last(player);
+  return filter === "dormant" ? age > 30 * DAY : age <= Number.parseInt(filter, 10) * DAY;
+}
+const isNew = (player) => player.firstPlayIsKnown && Date.now() - first(player) <= 7 * DAY;
+const nameOf = (item) => item.nickname || "名前なし";
 
-  function el(tag, text, className) {
-    var node = document.createElement(tag);
-    if (text !== undefined && text !== null) node.textContent = String(text);
-    if (className) node.className = className;
-    return node;
-  }
+function select(label, options, value, onchange) {
+  return el("select", options.map(([key, text]) => el("option", text, { value: key, selected: key === value })), { "aria-label": label, onchange });
+}
+function moreButton(rest, unit, onclick) {
+  if (rest <= 0) return null;
+  return el("button.pd-btn.pd-more", `さらに${num(Math.min(PAGE, rest))}${unit}を表示（残り${num(rest)}${unit}）`, { type: "button", onclick });
+}
 
-  function fmtDateTime(iso) {
-    if (!iso) return "-";
-    return new Intl.DateTimeFormat("ja-JP", {
-      timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
-    }).format(new Date(iso));
-  }
-  function fmtAgo(iso) {
-    if (!iso) return "";
-    var diff = Date.now() - Date.parse(iso);
-    var min = Math.round(diff / 60000);
-    if (min < 1) return "たった今";
-    if (min < 60) return min + "分前";
-    var hour = Math.round(min / 60);
-    if (hour < 48) return hour + "時間前";
-    return Math.round(hour / 24) + "日前";
-  }
-  function fmtNum(n) { return Number(n || 0).toLocaleString("ja-JP"); }
-  function fmtPct(n) { return n ? (n * 100).toFixed(1) + "%" : "-"; }
-  function fmtDuration(ms) {
-    var sec = Math.round((ms || 0) / 1000);
-    if (sec < 60) return sec + "秒";
-    var min = Math.floor(sec / 60);
-    if (min < 60) return min + "分" + (sec % 60 ? (sec % 60) + "秒" : "");
-    return Math.floor(min / 60) + "時間" + (min % 60) + "分";
-  }
-  function modeLabel(mode, difficulty) {
-    if (mode === "daily") return "デイリー";
-    return "サバイバル " + (DIFFICULTY[difficulty] || difficulty || "");
-  }
-  function favoriteLabel(key) {
-    if (!key) return "-";
-    if (key === "daily") return "デイリー";
-    var parts = key.split(":");
-    return modeLabel(parts[0], parts[1]);
-  }
-  function playerName(p) { return p.nickname ? p.nickname : "（名前なし）"; }
+const playColumns = [
+  { label: "日時", cell: (play) => dateTime(play.playedAt) },
+  { label: "モード", cell: (play) => modeLabel(play.mode, play.difficulty) },
+  { label: "スコア", num: true, cell: (play) => num(play.score) },
+  { label: "KPM", num: true, cell: (play) => num(play.kpm) },
+  { label: "正確率", num: true, cell: (play) => pct(play.accuracy, 1) },
+  { label: "連鎖", num: true, cell: (play) => num(play.maxChain) },
+  { label: "時間", num: true, cell: (play) => duration(play.survivedMs) },
+];
 
-  async function load(initial) {
-    $("refresh").disabled = true;
-    try {
-      var res = await fetch("/api/admin/players", {
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-      if (res.status === 401) {
-        showGate(initial === true ? "" : "ログインが切れました。もう一度ログインしてください。");
-        return;
-      }
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      data = await res.json();
-      $("gate").classList.add("hidden");
-      $("app").classList.remove("hidden");
-      render();
-    } catch (e) {
-      showGate("読み込めませんでした（" + (e && e.message ? e.message : "通信エラー") + "）。");
-    } finally {
-      $("refresh").disabled = false;
+function detail(player) {
+  const duels = player.duelWins + player.duelLosses;
+  return el("div.pd-detail", [
+    el("dl.pd-stats", [
+      stat("はじめてのプレイ", player.firstPlayedAt ? dateTime(player.firstPlayedAt) : "-", player.firstPlayIsKnown ? "" : "実際はこれより前"),
+      stat("遊んだ時間の合計", duration(player.totalPlaytimeMs)),
+      stat("最高の正確率", player.bestAccuracy ? pct(player.bestAccuracy, 1) : "-"),
+      stat("直近7日のプレイ", `${num(player.plays7d)}回`),
+      stat("デイリーの連続", `${num(player.currentStreak)}日`, `最長 ${num(player.bestStreak)}日`),
+      stat("CPU対戦", duels ? `${num(player.duelWins)}勝${num(player.duelLosses)}敗` : "まだ"),
+    ]),
+    el("h3", `直近のプレイ（${player.recent.length}件）`),
+    table(playColumns, player.recent, { label: `${nameOf(player)}の直近のプレイ`, empty: "保存されたプレイはありません。" }),
+  ]);
+}
+
+const HEADS = [
+  ["プレイヤー"], ["最後のプレイ"], ["30日のプレイ", true], ["遊んだ日数", true], ["総プレイ", true], ["ベスト", true], ["最高KPM", true], ["よく遊ぶモード"],
+];
+
+function listPanel(data) {
+  const body = el("div");
+  const count = el("span.pd-count", null, { role: "status" });
+
+  function draw() {
+    const rows = data.players.filter((player) => matches(state.query, player) && passes(state.filter, player)).sort(SORTERS[state.sort]);
+    count.textContent = `${num(rows.length)}人`;
+    if (rows.length === 0) {
+      body.replaceChildren(empty(data.players.length ? "この条件に合う人はいません。" : "まだ記録のある人はいません。"));
+      return;
     }
-  }
-
-  function showGate(message) {
-    $("app").classList.add("hidden");
-    $("gate").classList.remove("hidden");
-    $("gate-error").textContent = message;
-    $("token").focus();
-  }
-
-  function render() {
-    $("generated").textContent = "取得: " + fmtDateTime(data.generatedAt) + (data.summary.truncated ? "（人数が多いため一部だけ）" : "");
-    renderKpis();
-    renderBars($("daily-bars"), $("daily-labels"), data.daily.map(function (d) {
-      return { value: d.players, sub: d.newPlayers, label: d.day.slice(8), title: d.day + "：遊んだ人 " + d.players + "人・うち初めて " + d.newPlayers + "人・プレイ " + d.plays + "回" };
-    }), 5);
-    var maxDay = data.daily.reduce(function (m, d) { return Math.max(m, d.players); }, 0);
-    $("daily-max").textContent = "最大 " + maxDay + "人/日";
-    renderBars($("hour-bars"), $("hour-labels"), data.hours.map(function (v, h) {
-      return { value: v, sub: 0, label: h % 3 === 0 ? String(h) : "", title: h + "時台：" + v + "回" };
-    }), 1);
-    renderPlayers();
-    renderTimeline();
-  }
-
-  function renderKpis() {
-    var s = data.summary;
-    var items = [
-      ["記録のある人", s.players],
-      ["24時間以内に遊んだ", s.active1d],
-      ["7日以内に遊んだ", s.active7d],
-      ["30日以内に遊んだ", s.active30d],
-      ["30日のプレイ数", s.plays30d],
-      ["30日の初プレイ", s.newPlayers30d],
-      ["表示しない設定の人", s.optedOut],
-    ];
-    var root = $("kpis");
-    root.replaceChildren();
-    items.forEach(function (item) {
-      var box = el("div", null, "kpi");
-      box.appendChild(el("span", item[0], "faint"));
-      box.appendChild(el("b", fmtNum(item[1])));
-      root.appendChild(box);
-    });
-  }
-
-  function renderBars(root, labels, rows, labelEvery) {
-    root.replaceChildren();
-    labels.replaceChildren();
-    var max = rows.reduce(function (m, r) { return Math.max(m, r.value); }, 0) || 1;
-    rows.forEach(function (r, i) {
-      var bar = el("div", null, "bar");
-      bar.title = r.title;
-      var main = el("span");
-      main.style.height = Math.round(((r.value - r.sub) / max) * 130) + "px";
-      bar.appendChild(main);
-      if (r.sub > 0) {
-        var sub = el("span", null, "new");
-        sub.style.height = Math.max(2, Math.round((r.sub / max) * 130)) + "px";
-        bar.appendChild(sub);
-      }
-      root.appendChild(bar);
-      labels.appendChild(el("span", i % labelEvery === 0 || labelEvery === 1 ? r.label : ""));
-    });
-  }
-
-  function matches(query, p) {
-    if (!query) return true;
-    var q = query.toLowerCase();
-    return (p.nickname || "").toLowerCase().indexOf(q) >= 0 || p.label.toLowerCase().indexOf(q) >= 0;
-  }
-
-  function lastMs(p) { return p.lastPlayedAt ? Date.parse(p.lastPlayedAt) : 0; }
-
-  function renderPlayers() {
-    var query = $("player-search").value.trim();
-    var filter = $("player-filter").value;
-    var sort = $("player-sort").value;
-    var now = Date.now();
-    var list = data.players.filter(function (p) {
-      if (!matches(query, p)) return false;
-      var age = now - lastMs(p);
-      if (filter === "1d") return age <= 864e5;
-      if (filter === "7d") return age <= 7 * 864e5;
-      if (filter === "30d") return age <= 30 * 864e5;
-      if (filter === "dormant") return age > 30 * 864e5;
-      return true;
-    });
-    var sorters = {
-      recent: function (a, b) { return lastMs(b) - lastMs(a); },
-      games: function (a, b) { return b.totalGames - a.totalGames; },
-      plays30d: function (a, b) { return b.plays30d - a.plays30d; },
-      best: function (a, b) { return b.bestScore - a.bestScore; },
-      first: function (a, b) { return Date.parse(b.firstPlayedAt || 0) - Date.parse(a.firstPlayedAt || 0); },
-    };
-    list.sort(sorters[sort] || sorters.recent);
-    $("player-count").textContent = list.length + "人";
-
-    var body = $("players");
-    body.replaceChildren();
-    list.forEach(function (p) {
-      var tr = el("tr", null, "player-row");
-      var who = el("td");
-      who.appendChild(el("div", playerName(p)));
-      var sub = el("div", p.label, "label");
-      if (p.firstPlayIsKnown && p.firstPlayedAt && now - Date.parse(p.firstPlayedAt) <= 7 * 864e5) {
-        sub.appendChild(document.createTextNode(" "));
-        sub.appendChild(el("span", "新規", "tag new"));
-      }
-      who.appendChild(sub);
-      tr.appendChild(who);
-      var last = el("td", fmtDateTime(p.lastPlayedAt));
-      last.appendChild(el("div", fmtAgo(p.lastPlayedAt), "faint"));
-      tr.appendChild(last);
-      tr.appendChild(el("td", p.firstPlayedAt ? fmtDateTime(p.firstPlayedAt) + (p.firstPlayIsKnown ? "" : " 以前") : "-"));
-      [p.totalGames, p.plays7d, p.plays30d, p.activeDays30d, p.bestScore].forEach(function (v) { tr.appendChild(el("td", fmtNum(v), "num")); });
-      tr.appendChild(el("td", p.bestKpm ? fmtNum(p.bestKpm) : "-", "num"));
-      tr.appendChild(el("td", fmtPct(p.bestAccuracy), "num"));
-      tr.appendChild(el("td", fmtDuration(p.totalPlaytimeMs), "num"));
-      tr.appendChild(el("td", favoriteLabel(p.favoriteMode)));
-      tr.appendChild(el("td", p.currentStreak + "日（最長" + p.bestStreak + "）", "num"));
-      tr.appendChild(el("td", p.duelWins || p.duelLosses ? p.duelWins + "勝" + p.duelLosses + "敗" : "-", "num"));
-      tr.addEventListener("click", function () {
-        openLabel = openLabel === p.label ? null : p.label;
-        renderPlayers();
+    const tbody = el("tbody");
+    for (const player of rows.slice(0, state.shown)) {
+      const open = state.open === player.label;
+      const toggle = el("button.pd-row-toggle", [
+        el("span.pd-name", nameOf(player)),
+        isNew(player) && el("span.pd-tag", "新しい人"),
+        el("span.pd-code", player.label),
+      ], {
+        type: "button", "aria-expanded": String(open), "data-player": player.label,
+        onclick: () => {
+          state.open = open ? null : player.label;
+          draw();
+          body.querySelector(`[data-player="${CSS.escape(player.label)}"]`)?.focus();
+        },
       });
-      body.appendChild(tr);
-
-      if (openLabel === p.label) {
-        var detail = el("tr", null, "detail-row");
-        var cell = el("td");
-        cell.colSpan = 14;
-        if (p.recent.length === 0) {
-          cell.appendChild(el("p", "保存されたプレイがありません。", "faint"));
-        } else {
-          var table = el("table");
-          var head = el("tr");
-          ["日時", "モード", "スコア", "KPM", "正確率", "連鎖", "時間"].forEach(function (h) { head.appendChild(el("th", h)); });
-          table.appendChild(head);
-          p.recent.forEach(function (r) {
-            var row = el("tr");
-            row.appendChild(el("td", fmtDateTime(r.playedAt)));
-            row.appendChild(el("td", modeLabel(r.mode, r.difficulty)));
-            row.appendChild(el("td", fmtNum(r.score), "num"));
-            row.appendChild(el("td", fmtNum(r.kpm), "num"));
-            row.appendChild(el("td", fmtPct(r.accuracy), "num"));
-            row.appendChild(el("td", fmtNum(r.maxChain), "num"));
-            row.appendChild(el("td", fmtDuration(r.survivedMs), "num"));
-            table.appendChild(row);
-          });
-          cell.appendChild(table);
-        }
-        detail.appendChild(cell);
-        body.appendChild(detail);
-      }
-    });
-  }
-
-  function renderTimeline() {
-    var query = $("timeline-search").value.trim();
-    var list = data.timeline.filter(function (t) { return matches(query, t); });
-    $("timeline-count").textContent = list.length + "件";
-    var body = $("timeline");
-    body.replaceChildren();
-    list.forEach(function (t) {
-      var tr = el("tr");
-      tr.appendChild(el("td", fmtDateTime(t.playedAt)));
-      var who = el("td");
-      who.appendChild(document.createTextNode(t.nickname || "（名前なし）"));
-      who.appendChild(el("span", " " + t.label, "label"));
-      tr.appendChild(who);
-      tr.appendChild(el("td", modeLabel(t.mode, t.difficulty)));
-      tr.appendChild(el("td", fmtNum(t.score), "num"));
-      tr.appendChild(el("td", fmtNum(t.kpm), "num"));
-      tr.appendChild(el("td", fmtPct(t.accuracy), "num"));
-      tr.appendChild(el("td", fmtNum(t.maxChain), "num"));
-      tr.appendChild(el("td", fmtDuration(t.survivedMs), "num"));
-      body.appendChild(tr);
-    });
-  }
-
-  $("login").addEventListener("submit", async function (event) {
-    event.preventDefault();
-    var credential = $("token").value;
-    if (!credential) return;
-    var button = $("login-submit");
-    button.disabled = true;
-    $("gate-error").textContent = "";
-    try {
-      var res = await postAuth({ action: "login", credential: credential });
-      if (res.status === 401) { $("gate-error").textContent = "パスワードが違います。"; return; }
-      if (res.status === 429) { $("gate-error").textContent = "試した回数が多すぎます。15分ほど待ってからもう一度どうぞ。"; return; }
-      if (!res.ok) { $("gate-error").textContent = "ログインできませんでした（HTTP " + res.status + "）。"; return; }
-      var result = await res.json().catch(function () { return {}; });
-      $("token").value = "";
-      $("setup-note").classList.toggle("hidden", !(result && result.passwordSet === false));
-      await load();
-    } catch (e) {
-      $("gate-error").textContent = "通信できませんでした。";
-    } finally {
-      button.disabled = false;
+      tbody.append(el(open ? "tr.is-open" : "tr", [
+        el("td", toggle),
+        el("td", player.lastPlayedAt ? [ago(player.lastPlayedAt), el("span.pd-sub", dateTime(player.lastPlayedAt))] : "-"),
+        ...[player.plays30d, player.activeDays30d, player.totalGames, player.bestScore].map((value) => el("td.num", num(value))),
+        el("td.num", player.bestKpm ? num(player.bestKpm) : "-"),
+        el("td", favoriteLabel(player.favoriteMode)),
+      ]));
+      if (open) tbody.append(el("tr.pd-detail-row", el("td", detail(player), { colspan: HEADS.length })));
     }
-  });
-  $("refresh").addEventListener("click", function () { load(); });
-  $("logout").addEventListener("click", async function () {
-    try { await postAuth({ action: "logout" }); } catch (e) { /* Cookie は期限で切れる */ }
-    data = null;
-    showGate("ログアウトしました。");
-  });
-  ["player-search", "player-filter", "player-sort"].forEach(function (id) {
-    $(id).addEventListener("input", function () { if (data) renderPlayers(); });
-  });
-  $("timeline-search").addEventListener("input", function () { if (data) renderTimeline(); });
+    body.replaceChildren(...[
+      el("div.pd-table-wrap", el("table.pd-table", [
+        el("thead", el("tr", HEADS.map(([text, isNumber]) => el(isNumber ? "th.num" : "th", text, { scope: "col" })))),
+        tbody,
+      ])),
+      moreButton(rows.length - state.shown, "人", () => { state.shown += PAGE; draw(); }),
+    ].filter(Boolean));
+  }
 
-  load(true);
-})();
+  const change = (key) => (event) => {
+    state[key] = event.target.value;
+    state.shown = PAGE;
+    draw();
+  };
+  draw();
+  return panel("プレイヤー一覧", [
+    el("div.pd-toolbar", [
+      el("input", null, { type: "search", placeholder: "名前か P- の番号で探す", "aria-label": "プレイヤーを探す", value: state.query, oninput: change("query") }),
+      select("絞り込み", FILTERS, state.filter, change("filter")),
+      select("並び順", SORTS, state.sort, change("sort")),
+      count,
+    ]),
+    body,
+  ], { wide: true, note: "名前を押すと、くわしい成績と直近30件のプレイが開きます。" });
+}
+
+function recentPanel(data, go) {
+  const body = el("div");
+  const count = el("span.pd-count", null, { role: "status" });
+  const who = {
+    label: "プレイヤー",
+    cell: (play) => el("button.pd-row-toggle", [el("span.pd-name", nameOf(play)), el("span.pd-code", play.label)], {
+      type: "button", title: "この人の成績を見る",
+      onclick: () => {
+        Object.assign(state, { query: play.label, filter: "all", open: play.label, shown: PAGE });
+        go("players", "list");
+      },
+    }),
+  };
+  function draw() {
+    const rows = data.timeline.filter((play) => matches(state.recentQuery, play));
+    count.textContent = `${num(rows.length)}件`;
+    body.replaceChildren(...[
+      table([playColumns[0], who, ...playColumns.slice(1)], rows.slice(0, state.recentShown), {
+        label: "最近のプレイ", empty: data.timeline.length ? "この条件に合うプレイはありません。" : "直近30日のプレイはありません。",
+      }),
+      moreButton(rows.length - state.recentShown, "件", () => { state.recentShown += PAGE; draw(); }),
+    ].filter(Boolean));
+  }
+  draw();
+  return panel("最近のプレイ（直近30日）", [
+    el("div.pd-toolbar", [
+      el("input", null, {
+        type: "search", placeholder: "名前か P- の番号で探す", "aria-label": "プレイを探す", value: state.recentQuery,
+        oninput: (event) => {
+          state.recentQuery = event.target.value;
+          state.recentShown = PAGE;
+          draw();
+        },
+      }),
+      count,
+    ]),
+    body,
+  ], { wide: true, note: "名前を押すと、その人の成績が開きます。" });
+}
+
+function activityPanels(data) {
+  return [
+    panel("日ごとに遊んだ人（直近30日）", chart({
+      label: "日ごとに遊んだ人（直近30日）", type: "bar", unit: "人", height: 220,
+      series: [{ name: "前にも遊んだ人", color: BLUE }, { name: "はじめて遊んだ人", color: ORANGE }],
+      points: data.daily.map((day, index) => ({
+        name: shortDay(day.day), tick: shortDay(day.day), partial: index === data.daily.length - 1,
+        values: [Math.max(0, day.players - day.newPlayers), day.newPlayers], note: `プレイ ${num(day.plays)}回`,
+      })),
+    }), { wide: true, note: "今日の分は途中なので薄い色です。" }),
+    panel("遊ばれている時間帯（直近30日・日本時間）", chart({
+      label: "遊ばれている時間帯", type: "bar", unit: "回", series: [{ name: "プレイ", color: BLUE }],
+      points: data.hours.map((value, hour) => ({ name: `${hour}時台`, tick: String(hour), values: [value] })),
+    }), { wide: true }),
+  ];
+}
+
+export function render(root, { data: all, sub, go }) {
+  const data = all.players;
+  const { summary } = data;
+  const tab = sub === "recent" || sub === "activity" ? sub : "list";
+
+  root.replaceChildren(
+    el("dl.pd-stats.pd-stats-top", [
+      stat("24時間以内に遊んだ人", `${num(summary.active1d)}人`),
+      stat("7日以内に遊んだ人", `${num(summary.active7d)}人`),
+      stat("30日以内に遊んだ人", `${num(summary.active30d)}人`),
+      stat("30日以内に始めた人", `${num(summary.newPlayers30d)}人`),
+      stat("30日のプレイ数", `${num(summary.plays30d)}回`),
+      stat("記録のある人の合計", `${num(summary.players)}人`, summary.truncated ? "人数が多いため一部だけ" : ""),
+    ]),
+    switcher("プレイヤーの見方", [
+      ["#players/list", "一覧"], ["#players/recent", "最近のプレイ"], ["#players/activity", "日別・時間帯"],
+    ], `#players/${tab}`),
+    el("div.pd-grid", tab === "recent" ? recentPanel(data, go) : tab === "activity" ? activityPanels(data) : listPanel(data)),
+    el("details.pd-help", [
+      el("summary", "この数字の数え方"),
+      el("p", "記録の引き継ぎのためにサーバーへ保存しているプレイ記録（最後の保存から1年）を読んでいます。プレイヤーは匿名IDから作った P- の番号で区別し、匿名IDそのものは表示しません。名前は本人が入れた場合だけ出ます。"),
+      el("p", "端末に残る直近の結果は1人60件までなので、よく遊ぶ人の古いプレイは、最近のプレイや日別の数に入りません。CPU対戦は勝敗の数だけです。保存は遊び終えたとき（30秒に1回まで）なので、最後の数プレイは次に遊ぶまで反映されないことがあります。"),
+      el("p", `「匿名の利用状況計測に協力する」をオフにした人は一覧に出さず、人数だけ数えます（いま${num(summary.optedOut)}人）。`),
+    ]),
+  );
+}

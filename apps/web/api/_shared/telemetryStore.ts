@@ -170,8 +170,57 @@ export interface TelemetryStats {
     failures: TelemetryBreakdown[];
   };
   trend30: TelemetryTrendPoint[];
+  /** 直近7日・30日(今日を含む)の合計。1日だけでは件数が少なく傾向が読めないため */
+  ranges: { d7: TelemetryRangeStats; d30: TelemetryRangeStats };
   retention: TelemetryRetention;
 }
+
+export interface TelemetryRangeBreakdown {
+  key: string;
+  events: number;
+}
+
+export interface TelemetryRangeStats {
+  days: number;
+  /** 日ごとの訪問数を足した延べ数。日をまたぐ重複は除かない */
+  sessions: number;
+  gameStarts: number;
+  gameFinishes: number;
+  contentEntries: number;
+  completionRate: number | null;
+  funnel: Array<{ key: string; events: number; sessions: number; rate: number | null }>;
+  breakdowns: Record<BreakdownName, TelemetryRangeBreakdown[]>;
+}
+
+/** 内訳の名前と、元になるイベント・プロパティ。今日の集計と期間の集計で同じ定義を使う */
+const BREAKDOWNS = {
+  sources: ["content_entry", "source"],
+  modes: ["game_start", "mode"],
+  difficulties: ["game_start", "difficulty"],
+  resultActions: ["result_action", "action"],
+  entryPoints: ["game_start", "entryPoint"],
+  outcomes: ["game_finish", "outcome"],
+  scoreBands: ["game_finish", "scoreBand"],
+  kpmBands: ["game_finish", "kpmBand"],
+  accuracyBands: ["game_finish", "accuracyBand"],
+  chainBands: ["game_finish", "chainBand"],
+  durationBands: ["game_finish", "durationBand"],
+  levelBands: ["game_finish", "levelBand"],
+  features: ["feature_used", "feature"],
+  shareActions: ["share_action", "action"],
+  rankingActions: ["ranking_action", "action"],
+  analysisActions: ["analysis_action", "action"],
+  transferStatuses: ["transfer_action", "status"],
+  mobileActions: ["mobile_handoff", "action"],
+  settingChanges: ["settings_change", "setting"],
+  tools: ["tool_action", "tool"],
+  toolActions: ["tool_action", "action"],
+  failures: ["flow_failure", "surface"],
+} as const;
+type BreakdownName = keyof typeof BREAKDOWNS;
+const BREAKDOWN_NAMES = Object.keys(BREAKDOWNS) as BreakdownName[];
+const BREAKDOWN_LIMIT = 20;
+const FUNNEL_KEYS = ["content_entry", "game_start", "game_finish"] as const;
 
 interface HashVersion {
   version: "v1" | "v2";
@@ -601,35 +650,92 @@ export async function readTelemetryStats(
 ): Promise<TelemetryStats> {
   const today = jstDay(nowMs);
   const hashVersions = configuredHashVersions(env);
-  const trend30: TelemetryTrendPoint[] = [];
-  for (let offset = 29; offset >= 0; offset -= 1) {
-    const day = addDays(today, -offset);
-    trend30.push(await readTrendPoint(store, day, hashVersions));
-  }
-  const todayStats = await readTodayStats(store, today, hashVersions);
-  const retention = await readRetention(store, today, hashVersions);
+  const days = Array.from({ length: 30 }, (_, index) => addDays(today, index - 29));
+  const [dayReads, todayStats, retention] = await Promise.all([
+    Promise.all(days.map((day) => readTrendDay(store, day, hashVersions))),
+    readTodayStats(store, today, hashVersions),
+    readRetention(store, today, hashVersions),
+  ]);
   return {
     available: true,
     hashSecretConfigured: hashVersions.length > 0,
     generatedAt: new Date(nowMs).toISOString(),
     today,
     todayStats,
-    trend30,
+    trend30: dayReads.map((read) => read.point),
+    ranges: { d7: summarizeTelemetryDays(dayReads.slice(-7)), d30: summarizeTelemetryDays(dayReads) },
     retention,
   };
 }
 
-async function readTrendPoint(store: Redis, day: string, hashVersions: HashVersion[]): Promise<TelemetryTrendPoint> {
-  const [hash, sessions] = await Promise.all([store.hgetall(dayKey(day)), store.scard(daySetKey(day, "sessions"))]);
+export interface TelemetryDayRead {
+  point: TelemetryTrendPoint;
+  hash: Record<string, string>;
+  /** FUNNEL_KEYS と同じ並びの、その日の訪問数 */
+  funnelSessions: number[];
+}
+
+/** 件数の多い順に、`event:<名前>|...<プロパティ>=<値>...` を値ごとに足し上げる */
+function countBreakdown(hashes: ReadonlyArray<Record<string, string>>, name: string, key: string): TelemetryRangeBreakdown[] {
+  const totals = new Map<string, number>();
+  for (const hash of hashes) {
+    for (const [field, count] of Object.entries(hash)) {
+      if (!field.startsWith(`event:${name}|`)) continue;
+      const pair = field.slice(`event:${name}|`.length).split(/[&|]/).find((part) => part.startsWith(`${key}=`));
+      const value = pair?.slice(key.length + 1);
+      if (!value) continue;
+      totals.set(value, (totals.get(value) ?? 0) + clampSafeCount(count));
+    }
+  }
+  return [...totals.entries()]
+    .map(([rowKey, events]) => ({ key: rowKey, events }))
+    .sort((a, b) => b.events - a.events)
+    .slice(0, BREAKDOWN_LIMIT);
+}
+
+export function summarizeTelemetryDays(reads: readonly TelemetryDayRead[]): TelemetryRangeStats {
+  const hashes = reads.map((read) => read.hash);
+  const eventTotal = (name: string) => hashes.reduce((sum, hash) => sum + clampSafeCount(hash[`event:${name}`]), 0);
+  const gameStarts = eventTotal("game_start");
+  const gameFinishes = eventTotal("game_finish");
+  const funnelSessions = FUNNEL_KEYS.map((_, index) => reads.reduce((sum, read) => sum + (read.funnelSessions[index] ?? 0), 0));
+  return {
+    days: reads.length,
+    sessions: reads.reduce((sum, read) => sum + read.point.sessions, 0),
+    gameStarts,
+    gameFinishes,
+    contentEntries: eventTotal("content_entry"),
+    completionRate: gameStarts > 0 ? gameFinishes / gameStarts : null,
+    funnel: FUNNEL_KEYS.map((key, index) => {
+      const sessions = funnelSessions[index]!;
+      const previous = index === 0 ? sessions : funnelSessions[index - 1]!;
+      return { key, events: eventTotal(key), sessions, rate: previous > 0 ? sessions / previous : null };
+    }),
+    breakdowns: Object.fromEntries(
+      BREAKDOWN_NAMES.map((name) => [name, countBreakdown(hashes, BREAKDOWNS[name][0], BREAKDOWNS[name][1])]),
+    ) as TelemetryRangeStats["breakdowns"],
+  };
+}
+
+async function readTrendDay(store: Redis, day: string, hashVersions: HashVersion[]): Promise<TelemetryDayRead> {
+  const [hash, sessions, ...funnelSessions] = await Promise.all([
+    store.hgetall(dayKey(day)),
+    store.scard(daySetKey(day, "sessions")),
+    ...FUNNEL_KEYS.map((key) => countEventSessions(store, day, key)),
+  ]);
   const playerCounts = await Promise.all(hashVersions.map(({ version }) => store.scard(daySetKey(day, "players", version))));
   const newPlayerCounts = await Promise.all(hashVersions.map(({ version }) => store.scard(daySetKey(day, "new-players", version))));
   return {
-    date: day,
-    sessions: clampSafeCount(sessions),
-    anonymousIds: hashVersions.length ? Math.max(...playerCounts) : null,
-    newAnonymousIds: hashVersions.length ? Math.max(...newPlayerCounts) : null,
-    gameStarts: clampSafeCount(hash["event:game_start"]),
-    gameFinishes: clampSafeCount(hash["event:game_finish"]),
+    hash,
+    funnelSessions: funnelSessions.map((count) => clampSafeCount(count)),
+    point: {
+      date: day,
+      sessions: clampSafeCount(sessions),
+      anonymousIds: hashVersions.length ? Math.max(...playerCounts) : null,
+      newAnonymousIds: hashVersions.length ? Math.max(...newPlayerCounts) : null,
+      gameStarts: clampSafeCount(hash["event:game_start"]),
+      gameFinishes: clampSafeCount(hash["event:game_finish"]),
+    },
   };
 }
 
@@ -640,20 +746,10 @@ async function readTodayStats(store: Redis, day: string, hashVersions: HashVersi
   const gameStarts = clampSafeCount(hash["event:game_start"]);
   const gameFinishes = clampSafeCount(hash["event:game_finish"]);
   const eventCount = (name: string) => clampSafeCount(hash[`event:${name}`]);
-  const breakdown = async (name: string, key: string): Promise<TelemetryBreakdown[]> => {
-    const totals = new Map<string, number>();
-    for (const [field, count] of Object.entries(hash)) {
-      if (!field.startsWith(`event:${name}|`)) continue;
-      const marker = `${key}=`;
-      const start = field.indexOf(marker);
-      if (start < 0) continue;
-      const value = field.slice(start + marker.length).split(/[&|]/, 1)[0] ?? "";
-      if (!value) continue;
-      totals.set(value, (totals.get(value) ?? 0) + clampSafeCount(count));
-    }
-    const rows = [...totals.entries()].map(([rowKey, events]) => ({ key: rowKey, events }));
+  const breakdown = async (breakdownName: BreakdownName): Promise<TelemetryBreakdown[]> => {
+    const [name, key] = BREAKDOWNS[breakdownName];
     const result: TelemetryBreakdown[] = [];
-    for (const row of rows.sort((a, b) => b.events - a.events).slice(0, 20)) {
+    for (const row of countBreakdown([hash], name, key)) {
       const sessionCount = await countIndexedDimensionSets(store, day, "sessions", name, key, row.key);
       const playerCounts = hashVersions.length
         ? await Promise.all(hashVersions.map(({ version }) => countIndexedDimensionSets(store, day, "players", name, key, row.key, version)))
@@ -667,56 +763,11 @@ async function readTodayStats(store: Redis, day: string, hashVersions: HashVersi
     }
     return result;
   };
-  const [
-    sources,
-    modes,
-    difficulties,
-    resultActions,
-    entryPoints,
-    outcomes,
-    scoreBands,
-    kpmBands,
-    accuracyBands,
-    chainBands,
-    durationBands,
-    levelBands,
-    features,
-    shareActions,
-    rankingActions,
-    analysisActions,
-    transferStatuses,
-    mobileActions,
-    settingChanges,
-    tools,
-    toolActions,
-    failures,
-  ] = await Promise.all([
-    breakdown("content_entry", "source"),
-    breakdown("game_start", "mode"),
-    breakdown("game_start", "difficulty"),
-    breakdown("result_action", "action"),
-    breakdown("game_start", "entryPoint"),
-    breakdown("game_finish", "outcome"),
-    breakdown("game_finish", "scoreBand"),
-    breakdown("game_finish", "kpmBand"),
-    breakdown("game_finish", "accuracyBand"),
-    breakdown("game_finish", "chainBand"),
-    breakdown("game_finish", "durationBand"),
-    breakdown("game_finish", "levelBand"),
-    breakdown("feature_used", "feature"),
-    breakdown("share_action", "action"),
-    breakdown("ranking_action", "action"),
-    breakdown("analysis_action", "action"),
-    breakdown("transfer_action", "status"),
-    breakdown("mobile_handoff", "action"),
-    breakdown("settings_change", "setting"),
-    breakdown("tool_action", "tool"),
-    breakdown("tool_action", "action"),
-    breakdown("flow_failure", "surface"),
-  ]);
-  const funnelKeys = ["content_entry", "game_start", "game_finish"] as const;
+  const breakdowns = Object.fromEntries(
+    await Promise.all(BREAKDOWN_NAMES.map(async (name) => [name, await breakdown(name)] as const)),
+  ) as Record<BreakdownName, TelemetryBreakdown[]>;
   const funnelCounts = await Promise.all(
-    funnelKeys.map(async (key) => ({
+    FUNNEL_KEYS.map(async (key) => ({
       key,
       events: eventCount(key),
       sessions: await countEventSessions(store, day, key),
@@ -743,28 +794,7 @@ async function readTodayStats(store: Redis, day: string, hashVersions: HashVersi
     completionRate: gameStarts > 0 ? gameFinishes / gameStarts : null,
     contentEntries: eventCount("content_entry"),
     funnel,
-    sources,
-    modes,
-    difficulties,
-    resultActions,
-    entryPoints,
-    outcomes,
-    scoreBands,
-    kpmBands,
-    accuracyBands,
-    chainBands,
-    durationBands,
-    levelBands,
-    features,
-    shareActions,
-    rankingActions,
-    analysisActions,
-    transferStatuses,
-    mobileActions,
-    settingChanges,
-    tools,
-    toolActions,
-    failures,
+    ...breakdowns,
   };
 }
 

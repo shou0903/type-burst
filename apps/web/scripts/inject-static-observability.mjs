@@ -92,7 +92,10 @@ async function htmlFiles(directory) {
 }
 
 let injected = 0;
+const adminRoot = join(distRoot, "admin");
 for (const path of await htmlFiles(distRoot)) {
+  // 管理画面は運営者しか開かないので、閲覧数と表示速度の計測に混ぜない
+  if (path.startsWith(adminRoot)) continue;
   const html = await readFile(path, "utf8");
   if (html.includes('/_vercel/insights/script.js')) continue;
   if (!html.includes("</head>")) throw new Error(`${path}: </head> がありません`);

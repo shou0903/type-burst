@@ -8,7 +8,7 @@ import { ensureRankingIndexes, playerLeaderboardKey } from "../scores.js";
 /**
  * 管理者専用プレイデータ統計(D-094, D-095で拡張)。
  *
- * `apps/web/public/admin/stats.html` から呼ばれる、運営者本人だけが見るための集計API。
+ * `apps/web/public/admin/`(管理画面)から呼ばれる、運営者本人だけが見るための集計API。
  * サイトマップ・robots.txt から除外し、noindexにしている(公開ページではない)。
  *
  * ここで表示できるのは「送信済みスコア」の集計のみ。CPU対戦の結果・称号や
@@ -188,8 +188,10 @@ async function buildSurvivalStats(redis: Redis): Promise<{
       totalSubmissionsAcrossDifficulties += 1;
       const submitted = new Date(entry.submittedAt);
       if (!Number.isNaN(submitted.getTime())) {
-        hourCounts[submitted.getHours()]! += 1;
-        weekdayCounts[submitted.getDay()]! += 1;
+        // サーバーの時計はUTCなので、日本時間にずらしてから時刻と曜日を読む
+        const japan = new Date(submitted.getTime() + 9 * 60 * 60 * 1000);
+        hourCounts[japan.getUTCHours()]! += 1;
+        weekdayCounts[japan.getUTCDay()]! += 1;
       }
       if (entry.nickname) {
         const current = nicknameStats.get(entry.nickname) ?? { count: 0, bestScore: 0 };

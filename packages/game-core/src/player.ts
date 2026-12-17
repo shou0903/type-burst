@@ -44,6 +44,8 @@ interface ResolvingState {
   maxGroupSize: number;
   /** この連鎖が始まった瞬間の危険状態。CLUTCH CLEAR判定用 */
   startedInDanger: boolean;
+  /** この解決の途中に落ちてきたブロック。運で連鎖が伸びないよう、連鎖の判定から外す(D-150) */
+  arrivedIds: Set<number>;
 }
 
 interface IncomingGarbage {
@@ -165,6 +167,8 @@ export class PlayerCore {
   private elapsedMs = 0;
 
   private riseTimerMs: number;
+  /** 盤面がすいている人への速さの上乗せ。何ms先の速さで落とすか(D-150) */
+  private riseLeadMs = 0;
   private riseWarningIssued = false;
 
   private resolving: ResolvingState | null = null;
@@ -255,6 +259,7 @@ export class PlayerCore {
     // 表示だけでなく、分析・スコア・必殺技・危険状態を含む1セッションを再初期化する。
     this.nextBlockId = 1;
     this.elapsedMs = 0;
+    this.riseLeadMs = 0;
     this.riseTimerMs = this.rise.startIntervalMs;
     this.riseWarningIssued = false;
     this.blocks = spec.map((s) => ({
@@ -308,6 +313,7 @@ export class PlayerCore {
   advance(deltaMs: number): void {
     if (this.frozen || deltaMs <= 0) return;
     this.elapsedMs += deltaMs;
+    if (!this.pauseRise) this.updateRiseLead(deltaMs);
     this.advanceFever(deltaMs);
     if (this.ghost) {
       this.ghost.msLeft -= deltaMs;
@@ -315,14 +321,12 @@ export class PlayerCore {
     }
 
     if (this.resolving) {
-      // 消去の途中も入力できるため、ここで時計を止めると打ち続けるだけで段が落ちてこなくなる。
-      // 単独の消去では時計を進め、連鎖とBURSTの間だけごほうびとして止める(D-149)。
-      // 段と妨害が実際に落ちるのは、消去が終わってから。
+      // 妨害は消去が終わってから着弾する。連鎖とBURSTの間は待ち時間も止める。
       if (this.resolving.chainDepth < 2 && !this.resolving.fromBurst) {
         for (const item of this.incoming) item.msLeft = Math.max(0, item.msLeft - deltaMs);
-        // 連続で消し続けても落下の借りを溜めない(消去1回につき最大1段)
-        if (!this.pauseRise) this.tickRise(Math.min(deltaMs, Math.max(0, this.riseTimerMs)));
       }
+      // 落下の時計は、消去や連鎖の間も止めない。止めると間隔がばらついて見える(D-150)。
+      if (!this.pauseRise) this.advanceRise(deltaMs);
       this.advanceResolving(deltaMs);
     } else {
       this.advanceGarbageDrop(deltaMs);
@@ -357,8 +361,15 @@ export class PlayerCore {
   }
 
   currentRiseInterval(): number {
-    const speed = this.rise.speedPerMinute ** (this.elapsedMs / 60_000);
+    const speed = this.rise.speedPerMinute ** ((this.elapsedMs + this.riseLeadMs) / 60_000);
     return Math.max(this.rise.minIntervalMs, this.rise.startIntervalMs / speed);
+  }
+
+  private updateRiseLead(deltaMs: number): void {
+    const { sparseBlocks, crowdedBlocks, gain, decay, maxLeadMs } = this.rise.lead;
+    const count = this.blocks.length;
+    const change = count <= sparseBlocks ? gain : count > crowdedBlocks ? -decay : 0;
+    this.riseLeadMs = Math.min(maxLeadMs, Math.max(0, this.riseLeadMs + change * deltaMs));
   }
 
   private tickRise(deltaMs: number): void {
@@ -372,18 +383,16 @@ export class PlayerCore {
   private advanceRise(deltaMs: number): void {
     this.tickRise(deltaMs);
     while (this.riseTimerMs <= 0 && !this.toppedOut) {
+      // 消えている途中のブロックが上端をふさいでいるだけなら、消え終わるまで待つ。
+      // 待った分は次の間隔から差し引き、拍子を保つ。溜めるのは1段分まで。
+      if (this.resolving && highestRow(this.blocks) >= this.config.visibleRows - 1) {
+        this.riseTimerMs = Math.max(this.riseTimerMs, 1 - this.currentRiseInterval());
+        return;
+      }
       this.dropRow();
       this.riseTimerMs += this.currentRiseInterval();
       this.riseWarningIssued = false;
-      this.hastenRiseIfSparse();
     }
-  }
-
-  /** 盤面がすいているのに次の段を待つだけの時間を作らない(D-149) */
-  private hastenRiseIfSparse(): void {
-    if (this.pauseRise || this.rise.sparseBlocks <= 0) return;
-    if (this.blocks.length > this.rise.sparseBlocks) return;
-    this.riseTimerMs = Math.min(this.riseTimerMs, this.rise.sparseDropMs);
   }
 
   // ------------------------------------------------------------------
@@ -821,6 +830,7 @@ export class PlayerCore {
       garbageDestroyed: 0,
       maxGroupSize: groupSize,
       startedInDanger: this.danger,
+      arrivedIds: new Set(),
     };
     this.releaseSelection(clearing);
   }
@@ -860,7 +870,10 @@ export class PlayerCore {
     }
 
     // falling → 自動連鎖判定
-    const groups = findAutoGroups(this.blocks, this.config.chain.autoClearMin, columns, rows);
+    const arrived = resolving.arrivedIds;
+    const settled =
+      arrived && arrived.size > 0 ? this.blocks.filter((b) => !arrived.has(b.id)) : this.blocks;
+    const groups = findAutoGroups(settled, this.config.chain.autoClearMin, columns, rows);
     if (groups.length > 0 && resolving.chainDepth < this.config.chain.maxSteps) {
       const cleared = groups.flat();
       const garbage = findAdjacentGarbage(this.blocks, cleared, columns, rows);
@@ -946,7 +959,6 @@ export class PlayerCore {
         this.riseTimerMs = Math.min(this.riseTimerMs, 600);
       }
     }
-    this.hastenRiseIfSparse();
     // 盤面変化後の危険状態を確定してからCLUTCH CLEARを判定する。これにより、
     // dangerChangedとclutchClearの順序が毎回同じになり、1つの解決につき一度だけ発火する。
     this.updateDanger();
@@ -1149,6 +1161,9 @@ export class PlayerCore {
       const attr = this.pickRowAttribute(rowAttrs);
       rowAttrs.push(attr);
       this.pushBlock("normal", attr, this.pickPhrase(), row, col);
+    }
+    if (this.resolving) {
+      for (const block of this.blocks.slice(firstNewBlock)) this.resolving.arrivedIds.add(block.id);
     }
     if (this.chainFriendlyDrops) this.improveDroppedRow(firstNewBlock);
     this.invalidateChainPreviews();

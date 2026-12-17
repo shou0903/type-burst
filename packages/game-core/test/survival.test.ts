@@ -198,17 +198,48 @@ describe("終了条件", () => {
     }
   });
 
-  it("盤面がすいたら、次の段を待たせない(D-149)", () => {
-    const { sparseBlocks, sparseDropMs } = DEFAULT_CONFIG.survivalRise;
-    const game = newGame("sparse-board");
+  it("消去や連鎖の最中でも、段は規則正しい間隔で落ちる(D-150)", () => {
+    const game = newGame("steady-beat");
     startPlaying(game);
-    const target = word(0, 0, "fire", "ねこ");
-    setBoard(game, [target, word(0, 5, "water", "みかん")]);
-    typePhrase(game, "ねこ");
-    const events = game.advance(DEFAULT_CONFIG.chain.hitStopMs);
-    for (let t = 0; t < sparseDropMs + 400; t += 10) events.push(...game.advance(10));
-    expect(events.some((e) => e.type === "rowDropped")).toBe(true);
-    expect(coreBlocks(game).length).toBeLessThanOrEqual(sparseBlocks + 6);
+    const drops: number[] = [];
+    for (let t = 0; t < 60_000 && game.getSnapshot().phase === "playing"; t += 10) {
+      const blocks = game.getSnapshot().player.blocks;
+      if (t % 350 === 0 && blocks.length > 6) {
+        const next = blocks.find((b) => b.state === "idle" && b.kind === "normal");
+        const reading = PHRASES.find((p) => p.displayText === next?.displayText)?.readingKana;
+        if (reading) typePhrase(game, reading);
+      }
+      for (const e of game.advance(10)) {
+        // 全消しのあとだけは、打つものがないので次の段をすぐ出す
+        if (e.type === "allClear") drops.length = 0;
+        if (e.type === "rowDropped") drops.push(t);
+      }
+    }
+    const gaps = drops.slice(1).map((t, i) => t - drops[i]!);
+    expect(gaps.length).toBeGreaterThan(8);
+    for (let i = 1; i < gaps.length; i++) {
+      // 速さは盤面に合わせて変わるが、1段ごとの変化はわずか。急に飛ばない
+      expect(gaps[i]!).toBeLessThan(gaps[i - 1]! * 1.2);
+      expect(gaps[i]!).toBeGreaterThan(gaps[i - 1]! * 0.8);
+    }
+  });
+
+  it("盤面がすいている間は速くなり、積もってきたら元の速さへ戻る(D-150)", () => {
+    const { speedPerMinute, startIntervalMs, lead } = DEFAULT_CONFIG.survivalRise;
+    const game = newGame("rise-lead");
+    startPlaying(game);
+    const core = game.getCore();
+    const base = (ms: number) => startIntervalMs / speedPerMinute ** (ms / 60_000);
+    const crowded = coreBlocks(game).slice();
+    expect(crowded.length).toBeGreaterThan(lead.crowdedBlocks);
+
+    setBoard(game, [word(0, 0, "fire", "ねこ")]);
+    game.advance(1_000);
+    expect(core.currentRiseInterval()).toBeCloseTo(base(1_000 + lead.gain * 1_000), 3);
+
+    setBoard(game, crowded);
+    game.advance(3_000);
+    expect(core.currentRiseInterval()).toBeCloseTo(base(4_000), 3);
   });
 });
 

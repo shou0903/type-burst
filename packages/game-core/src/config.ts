@@ -16,10 +16,21 @@ export interface RiseConfig {
   /** 経過1分ごとに速さ(1分あたりの段数)を何倍にするか */
   speedPerMinute: number;
   warningMs: number;
-  /** 残りブロックがこの数以下なら、次の段を早める。0なら早めない */
-  sparseBlocks: number;
-  /** 盤面がすいたときに次の段が落ちるまでの最長時間(ms) */
-  sparseDropMs: number;
+  /**
+   * 盤面がすいている間だけ速さを上乗せし、積もってきたら元へ戻す(D-150)。
+   * 次の段だけを急に早めると間隔がばらついて見えるため、少しずつ変える。
+   * 上乗せは「何ms先の速さで落とすか」で表す。maxLeadMs が0なら使わない。
+   */
+  lead: {
+    /** 残りブロックがこの数以下なら上乗せを増やす */
+    sparseBlocks: number;
+    /** 残りブロックがこの数を超えたら上乗せを減らす */
+    crowdedBlocks: number;
+    /** 経過1msあたりに増やす量・減らす量(ms) */
+    gain: number;
+    decay: number;
+    maxLeadMs: number;
+  };
 }
 
 export interface CpuProfile {
@@ -212,18 +223,16 @@ export const DEFAULT_CONFIG: GameConfig = {
     // 難易度間で共通の値のままなので「行上昇速度は難易度に関わらず同じ」制約は維持される。
     minIntervalMs: 50,
     // D-149: 1分ごとに同じ割合で速くする。上限は置かないので、いつかは必ず終わる(D-041, D-059)。
-    speedPerMinute: 1.25,
+    speedPerMinute: 1.16,
     warningMs: 900,
-    sparseBlocks: 12,
-    sparseDropMs: 900,
+    lead: { sparseBlocks: 15, crowdedBlocks: 18, gain: 16, decay: 16, maxLeadMs: 360_000 },
   },
   duelRise: {
     startIntervalMs: 6_000,
     minIntervalMs: 3_200,
     speedPerMinute: 1.22,
     warningMs: 1_500,
-    sparseBlocks: 0,
-    sparseDropMs: 0,
+    lead: { sparseBlocks: 0, crowdedBlocks: 0, gain: 0, decay: 0, maxLeadMs: 0 },
   },
   chain: {
     directClearMin: 3,

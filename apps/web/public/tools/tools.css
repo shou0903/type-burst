@@ -1325,7 +1325,13 @@ body:not(:has(.primary-button)) .cta a:hover {
 .hp-advice { margin: 14px 0 0; font-weight: 700; line-height: 1.7; }
 @media (prefers-reduced-motion: reduce) { .hp-key.is-next { transform: none; } }
 
-.result-next { margin: 14px 0 0; font-weight: 700; }
+/* 結果のすぐ下に置く、ゲームへの案内。ライムは「もう一度」のボタンだけに残す */
+.result-play { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; padding: 16px 18px; background: var(--f-ink); color: #fff; }
+.result-play p { display: grid; gap: 4px; margin: 0; }
+.result-play strong { font-size: 17px; }
+.result-play span { color: #d9dce2; font-size: 13px; }
+.result-play a { padding: 12px 22px; background: #fff; color: var(--f-ink); font-weight: 900; text-decoration: none; }
+.result-play a:hover { background: var(--f-cobalt); color: #fff; }
 
 /* ローマ字タイピング練習 */
 .kr-card { display: grid; justify-items: center; gap: 4px; padding: 18px 12px; background: #fff; border: 2px solid var(--line, #d7dbe0); border-radius: 12px; }

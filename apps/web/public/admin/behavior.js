@@ -7,7 +7,10 @@ import { funnelList, retentionList } from "./overview.js";
 const GROUPS = [
   ["遊ぶ前", [
     ["sources", "どこから来たか", "source"],
+    ["entryPages", "最初に開いたページ", "path"],
+    ["screens", "開いた画面", "screen"],
     ["entryPoints", "ゲームを始めた場所", "entryPoint"],
+    ["tutorialCompletions", "練習を最後まで終えた", "firstPlay"],
     ["mobileActions", "スマホの案内で押したもの", "action"],
   ]],
   ["遊び方", [

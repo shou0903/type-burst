@@ -162,4 +162,19 @@ describe("チュートリアル(D-035)", () => {
     expect(finalSnap.requiresInteraction).toBe(false);
     expect(finalSnap.stepComplete).toBe(true);
   });
+
+  it("はじめての人向けの短い版は3段階で、TYPE BURSTを撃つと完了する", () => {
+    const game = new TutorialGame(PHRASES, GARBAGE_PHRASES, undefined, { intro: true });
+    expect(game.getSnapshot().totalSteps).toBe(3);
+    typeBlock(game, game.getSnapshot().player.blocks[0]!.displayText);
+    game.nextStep();
+    const trigger = game.getSnapshot().player.blocks.find((b) => b.row === 0)!;
+    typeBlock(game, trigger.displayText);
+    game.advance(4000);
+    game.nextStep();
+    expect(game.getSnapshot()).toMatchObject({ stepIndex: 2, isLastStep: true, stepComplete: false });
+    game.triggerBurst();
+    game.advance(2000);
+    expect(game.getSnapshot().stepComplete).toBe(true);
+  });
 });

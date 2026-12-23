@@ -4,7 +4,7 @@ import Redis from "ioredis";
 
 const CHALLENGE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const PLAYER_PATTERN = /^[A-Za-z0-9-]{8,80}$/;
-const MAX_SCORE = 500_000;
+const MAX_SCORE = 1_500_000;
 const MAX_CHAIN = 60;
 const MAX_SURVIVED_MS = 121_000;
 const NICKNAME_MAX_LENGTH = 12;
@@ -12,8 +12,12 @@ const RETENTION_SECONDS = 45 * 24 * 60 * 60;
 const DAILY_RULESET_VERSION = 2;
 const DAILY_RANKED_ATTEMPTS = 3;
 const SUBMISSION_PATTERN = /^[A-Za-z0-9-]{8,80}$/;
-const MIDNIGHT_GRACE_MS = 5 * 60 * 1000;
-const DAILY_ATTEMPT_MAX_AGE_MS = 125_000;
+/**
+ * チケットはゲーム開始時に発行する。2分のプレイに加えて、開始の合図、一時停止、
+ * 結果画面での名前入力、通信のやり直しがあるので、開始から30分は受理する。
+ * 1枚につき1回・1日3回までなので、長くしても挑戦回数は増えない。
+ */
+const DAILY_ATTEMPT_MAX_AGE_MS = 30 * 60 * 1000;
 const ATTEMPT_TOKEN_PATTERN = /^[A-Za-z0-9-]{16,100}$/;
 
 interface DailyEntry {
@@ -213,7 +217,7 @@ async function handleStart(body: Record<string, unknown>, res: VercelResponse): 
   res.status(200).json({ ranked: true, attemptToken: token });
 }
 
-/** 2分チャレンジを日付境界で開始した場合だけ、終了後5分まで受理する。 */
+/** 開始した日のチャレンジとして、開始から30分まで受理する。0時をまたいでも同じ。 */
 export function isCurrentChallenge(
   challengeId: string,
   startedAt: number,
@@ -224,9 +228,8 @@ export function isCurrentChallenge(
   const elapsed = now - startedAt;
   if (elapsed < 0) return false;
   if (japanDateAt(startedAt) !== challengeId) return false;
-  if (challengeId === today) return elapsed <= DAILY_ATTEMPT_MAX_AGE_MS;
-  if (elapsed > MIDNIGHT_GRACE_MS) return false;
-  return previousDate(today) === challengeId;
+  if (elapsed > DAILY_ATTEMPT_MAX_AGE_MS) return false;
+  return challengeId === today || previousDate(today) === challengeId;
 }
 
 function japanDateAt(timestamp: number): string {

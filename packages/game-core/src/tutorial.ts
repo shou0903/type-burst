@@ -182,6 +182,9 @@ function buildSteps(phrases: readonly JapanesePhrase[]): StepDef[] {
  * 操作を1つずつ体験しながら覚えるチュートリアル。
  * 各ステップの盤面は決め打ちで、スコア・ランキングには一切関与しない(D-035)。
  */
+/** 初回に体験する段階の数。打つ・連鎖・TYPE BURST だけで、すぐ本編へ進める(D-152) */
+const INTRO_STEP_COUNT = 3;
+
 export class TutorialGame {
   private readonly core: PlayerCore;
   private readonly steps: StepDef[];
@@ -193,10 +196,12 @@ export class TutorialGame {
     phrases: readonly JapanesePhrase[],
     garbagePhrases: readonly JapanesePhrase[],
     config: GameConfig = DEFAULT_CONFIG,
+    options: { intro?: boolean } = {},
   ) {
     this.core = new PlayerCore("tutorial", phrases, garbagePhrases, config, config.survivalRise);
     this.core.pauseRise = true;
-    this.steps = buildSteps(phrases);
+    const steps = buildSteps(phrases);
+    this.steps = options.intro ? steps.slice(0, INTRO_STEP_COUNT) : steps;
     this.applyStep();
   }
 

@@ -34,7 +34,8 @@ function coarseSource(value: string | null): string {
   if (source === "google-organic" || source === "bing-organic" || source === "yahoo-organic") {
     return source;
   }
-  if (source.startsWith("guide-")) return "guide";
+  if (source === "guide" || source.startsWith("guide-")) return "guide";
+  if (source === "tool" || source.startsWith("tool-")) return "tool";
   if (["social", "share", "newsletter", "direct"].includes(source)) return source;
   return "other";
 }

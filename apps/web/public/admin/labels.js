@@ -15,9 +15,15 @@ const ACTION = {
 
 const MAPS = {
   source: {
-    direct: "直接・不明", "google-organic": "Google検索", "bing-organic": "Bing検索", "yahoo-organic": "Yahoo!検索", guide: "サイト内の記事",
+    direct: "直接・不明", "google-organic": "Google検索", "bing-organic": "Bing検索", "yahoo-organic": "Yahoo!検索", guide: "サイト内の記事", tool: "サイト内の練習ツール",
     social: "SNS", share: "共有リンク", newsletter: "メールマガジン", news: "ニュース掲載", other: "その他",
   },
+  path: { home: "トップ", about: "ゲーム紹介", guide: "練習ガイド", tool: "練習ツール", romaji: "ローマ字入力ラボ", other: "その他" },
+  screen: {
+    home: "トップ（遊べる画面）", mobile_handoff: "スマホの案内（遊べない）", narrow_window: "幅の狭いパソコン（遊べない）", game: "ゲーム",
+    result: "結果", analysis: "分析", ranking: "ランキング",
+  },
+  firstPlay: { true: "はじめての人", false: "遊んだことのある人" },
   mode: { survival: "サバイバル", daily: "デイリー", duel: "CPU対戦", tutorial: "チュートリアル" },
   difficulty: DIFFICULTY,
   action: ACTION,

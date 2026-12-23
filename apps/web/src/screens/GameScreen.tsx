@@ -440,7 +440,7 @@ export function GameScreen({
           </div>
           <p className="tutorial-step-instruction">{snapshot.stepInstruction}</p>
           <div className="tutorial-banner-actions">
-            {!snapshot.isLastStep && (
+            {!(snapshot.isLastStep && snapshot.stepComplete) && (
               <button
                 className="btn-secondary tutorial-skip"
                 onClick={onTutorialSkip ?? requestQuit}

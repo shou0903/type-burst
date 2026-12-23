@@ -321,6 +321,11 @@ export function ResultScreen({
               {focusProgress && <FocusResultCard progress={focusProgress} />}
               <NextMatchGoalCard summary={nextMatchGoal} />
               <RankingSubmitBox summary={summary} />
+              {dailyAttempts(dailyProgress, dailyChallengeId()) === 0 && (
+                <DailyInviteCard
+                  onStart={() => handleRetry({ type: "daily", challengeId: dailyChallengeId(), ranked: true })}
+                />
+              )}
             </aside>
           </div>
         </div>
@@ -445,6 +450,22 @@ function ResultHead({
         <kbd>Esc</kbd>
       </span>
     </header>
+  );
+}
+
+/** 今日のチャレンジをまだ遊んでいない日だけ、結果画面から案内する */
+function DailyInviteCard({ onStart }: { onStart: () => void }): JSX.Element {
+  return (
+    <div className="f-card fr-title-card">
+      <span>
+        <strong>今日のチャレンジ</strong>
+        <br />
+        <span className="f-lab">全員同じ盤面で2分・毎日0時に更新</span>
+      </span>
+      <button type="button" className="f-btn" onClick={onStart}>
+        挑戦する
+      </button>
+    </div>
   );
 }
 
@@ -684,7 +705,9 @@ function DailyRankingBox({
           setErrorMessage(
             error instanceof Error && error.message.includes("429")
               ? "本日のランキング挑戦枠（3回）を使い切っています。練習は続けられます。"
-              : "ランキングを取得できませんでした。記録は端末に保存されています。",
+              : error instanceof Error && error.message.includes("400")
+                ? "開始から30分をすぎたため、この記録は登録できませんでした。記録は端末に保存されています。"
+                : "ランキングに登録できませんでした。記録は端末に保存されています。もう一度お試しください。",
           );
           trackBehaviorEvent("ranking_action", {
             surface: "daily",

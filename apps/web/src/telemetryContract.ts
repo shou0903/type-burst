@@ -20,6 +20,7 @@ export type TelemetrySource =
   | "bing-organic"
   | "yahoo-organic"
   | "guide"
+  | "tool"
   | "social"
   | "share"
   | "newsletter"
@@ -30,7 +31,7 @@ export type TelemetryEntryPath = "home" | "about" | "guide" | "tool" | "romaji" 
 
 export type TelemetryMode = "survival" | "daily" | "duel" | "tutorial";
 export type TelemetryDifficulty = "easy" | "normal" | "hard" | "god";
-export type TelemetryScreen = "home" | "game" | "result" | "analysis" | "ranking" | "mobile_handoff";
+export type TelemetryScreen = "home" | "game" | "result" | "analysis" | "ranking" | "mobile_handoff" | "narrow_window";
 export type TelemetryOutcome = "topped_out" | "time_limit" | "win" | "loss";
 export type TelemetryContext = "home" | "result" | "growth" | "daily" | "duel" | "direct";
 export type TelemetryEntryPoint =
@@ -216,6 +217,7 @@ const SOURCES: readonly TelemetrySource[] = [
   "bing-organic",
   "yahoo-organic",
   "guide",
+  "tool",
   "social",
   "share",
   "newsletter",
@@ -310,6 +312,7 @@ export function coarseTelemetrySource(value: unknown): TelemetrySource {
   const source = value.trim().toLowerCase();
   if (inList(source, SOURCES)) return source;
   if (source.startsWith("guide-")) return "guide";
+  if (source.startsWith("tool-")) return "tool";
   return "other";
 }
 

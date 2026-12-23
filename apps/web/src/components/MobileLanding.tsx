@@ -52,6 +52,12 @@ function legacyCopy(text: string): boolean {
   }
 }
 
+/** 幅が足りないだけのパソコンか。スマホ・タブレットには「画面を広げる」案内を出さない */
+function isNarrowPcWindow(): boolean {
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return false;
+  return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+}
+
 /**
  * TikTok等からのモバイル流入向けランディングページ(D-057)。
  * ゲーム自体はPC専用(物理キーボード前提)のため、モバイル訪問者を
@@ -59,6 +65,7 @@ function legacyCopy(text: string): boolean {
  * 置き換える。目的はモバイルでの離脱を防ぎ、後日PCで遊んでもらうこと。
  */
 export function MobileLanding(): JSX.Element {
+  const [narrowPc] = useState(isNarrowPcWindow);
   const reducedMotion = usePrefersReducedMotion();
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const [rankingOpen, setRankingOpen] = useState(false);
@@ -78,7 +85,10 @@ export function MobileLanding(): JSX.Element {
     );
     if (!screenTrackedRef.current) {
       screenTrackedRef.current = true;
-      trackBehaviorEvent("screen_view", { screen: "mobile_handoff", context: "home" });
+      trackBehaviorEvent("screen_view", {
+        screen: narrowPc ? "narrow_window" : "mobile_handoff",
+        context: "home",
+      });
     }
   }, []);
 
@@ -188,6 +198,17 @@ export function MobileLanding(): JSX.Element {
         </p>
       </div>
 
+      {narrowPc && (
+        <section className="fm-handoff" aria-labelledby="narrow-window-title">
+          <h2 id="narrow-window-title" className="fm-handoff-title">
+            画面を広げると、このまま遊べます
+          </h2>
+          <p className="fm-handoff-reason">
+            ブラウザのウィンドウを大きくしてください。広げても変わらないときは、Ctrl（Macは⌘）を押しながら「−」を押すと、表示が小さくなって遊べる画面に切り替わります。
+          </p>
+        </section>
+      )}
+
       <nav className="fm-nav" aria-label="サイト内メニュー">
         <a href="/about.html" onClick={() => trackBehaviorEvent("mobile_handoff", { action: "nav", availability: handoffAvailability, status: "success" })}>ゲーム紹介</a>
         <a href="/guides" onClick={() => trackBehaviorEvent("mobile_handoff", { action: "nav", availability: handoffAvailability, status: "success" })}>練習ガイド</a>
@@ -210,7 +231,7 @@ export function MobileLanding(): JSX.Element {
         <li>ブラウザですぐ遊べる</li>
       </ul>
 
-      <section className="fm-handoff" aria-labelledby="mobile-handoff-title">
+      {!narrowPc && <section className="fm-handoff" aria-labelledby="mobile-handoff-title">
         <p className="fm-handoff-kicker">スマホでは観るだけ。遊ぶのはPCで。</p>
         <h2 id="mobile-handoff-title" className="fm-handoff-title">
           この続きはPCで遊ぼう
@@ -234,7 +255,7 @@ export function MobileLanding(): JSX.Element {
               ? "コピーできませんでした。共有ボタンから送ってください。"
               : "物理キーボードで連鎖を決める、本格タイピングゲームです。"}
         </p>
-      </section>
+      </section>}
 
       <MobileRankingPreview expanded={rankingOpen} />
       <button

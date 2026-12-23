@@ -1616,3 +1616,17 @@ body:has(.cta-button[href*="#play"]) .article-cta .cta-button[href^="/tools"] {
 }
 
 .ws-preview{max-width:360px}
+
+/* 入力チェック(romaji-input-trouble) */
+.input-check { margin: 24px 0; padding: 20px; background: #fff; box-shadow: inset 0 4px 0 var(--f-cobalt); }
+.input-check[hidden] { display: none; }
+.input-check h2 { margin: 0 0 8px; }
+.input-check p { margin: 0 0 12px; }
+.input-check-row { display: flex; gap: 10px; }
+.input-check-row input { flex: 1; min-width: 0; padding: 12px 14px; border: 2px solid var(--f-ink); background: #fff; color: var(--f-ink); font: inherit; font-size: 24px; font-weight: 700; }
+.input-check-row button { padding: 0 18px; border: 2px solid var(--f-ink); background: #fff; color: var(--f-ink); font: inherit; font-weight: 700; cursor: pointer; }
+.input-check .input-check-result { display: grid; gap: 4px; margin: 14px 0 8px; }
+.input-check-result strong { font-size: 20px; }
+.input-check .input-check-note { margin: 0; font-size: 13px; }
+/* 物理キーボードの状態を調べる欄なので、タッチだけの端末では出さない */
+@media (hover: none) and (pointer: coarse) { .input-check { display: none; } }

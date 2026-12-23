@@ -195,6 +195,9 @@ export interface TelemetryRangeStats {
 /** 内訳の名前と、元になるイベント・プロパティ。今日の集計と期間の集計で同じ定義を使う */
 const BREAKDOWNS = {
   sources: ["content_entry", "source"],
+  entryPages: ["content_entry", "path"],
+  screens: ["screen_view", "screen"],
+  tutorialCompletions: ["tutorial_completed", "firstPlay"],
   modes: ["game_start", "mode"],
   difficulties: ["game_start", "difficulty"],
   resultActions: ["result_action", "action"],

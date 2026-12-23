@@ -118,7 +118,7 @@ function advancePrompt(): void {
   completedWords += 1;
   updateMetrics();
   if (completedWords >= sessionLength) {
-    finish("exit");
+    finish("complete");
     return;
   }
   promptIndex = (promptIndex + 1) % prompts.length;

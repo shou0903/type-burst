@@ -32,7 +32,8 @@ export type GameMode =
     }
   | { type: "daily"; challengeId: string; ranked: boolean; attemptToken?: string }
   | { type: "duel"; difficulty: CpuDifficulty }
-  | { type: "tutorial" };
+  /** intro=はじめての人向けの短い版(3段階) */
+  | { type: "tutorial"; intro?: boolean };
 
 export type GameResult =
   | { mode: "survival"; summary: SurvivalSummary; focus?: FocusProgress; challenge?: ChallengeRef }
@@ -141,7 +142,7 @@ export class GameController {
             })
         : options.mode.type === "duel"
           ? new DuelGame(seed, PHRASES, GARBAGE_PHRASES, options.mode.difficulty)
-          : new TutorialGame(PHRASES, GARBAGE_PHRASES);
+          : new TutorialGame(PHRASES, GARBAGE_PHRASES, undefined, { intro: options.mode.intro === true });
     this.renderer = new BoardRenderer(options.canvas, MAIN_RENDERER_OPTIONS);
     this.renderer.reducedMotion = options.reducedMotion;
     this.renderer.highContrast = options.highContrast;

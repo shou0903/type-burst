@@ -6,8 +6,8 @@
     <meta name="google-adsense-account" content="ca-pub-5471900652537950" />
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5471900652537950" crossorigin="anonymous"></script>
     <meta name="theme-color" content="#eceef1" />
-    <title>ローマ字入力できない・かな入力になったときの直し方｜大文字・全角・数字になるときも</title>
-    <meta name="description" content="キーボードでローマ字入力ができない、かな入力になってしまった、大文字や全角になる、文字が数字になる。よくある5つの症状の原因と、まず押すキー、設定での直し方をWindowsとMacに分けて説明します。" />
+    <title>ローマ字入力できない・大文字のローマ字になるときの直し方｜原因がわかる入力チェック付き</title>
+    <meta name="description" content="ローマ字が大文字になってしまうときは、Shift＋Caps Lockで解除できます。かな入力・全角・数字になるときも、KとAを押すだけの入力チェックで原因と押すキーがわかります。WindowsとMacに対応。" />
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
     <link rel="canonical" href="https://type-burst.com/guides/romaji-input-trouble.html" />
     <link rel="stylesheet" href="/guides/guide.css" />
@@ -15,7 +15,7 @@
     <meta property="og:type" content="article" />
     <meta property="og:locale" content="ja_JP" />
     <meta property="og:site_name" content="TYPE BURST" />
-    <meta property="og:title" content="ローマ字入力できない・かな入力になったときの直し方" />
+    <meta property="og:title" content="ローマ字入力できない・大文字になるときの直し方" />
     <meta property="og:description" content="かな入力・大文字・全角・数字になる。よくある症状の原因と、まず押すキーをまとめました。" />
     <meta property="og:url" content="https://type-burst.com/guides/romaji-input-trouble.html" />
     <meta property="og:image" content="https://type-burst.com/og-image-v4.png" />
@@ -27,11 +27,11 @@
           {
             "@type": "Article",
             "@id": "https://type-burst.com/guides/romaji-input-trouble.html#article",
-            "headline": "ローマ字入力できない・かな入力になったときの直し方｜大文字・全角・数字になるときも",
+            "headline": "ローマ字入力できない・大文字のローマ字になるときの直し方｜原因がわかる入力チェック付き",
             "description": "ローマ字入力ができない、かな入力になった、大文字や全角になる、文字が数字になるときの原因と直し方を、Windows と Mac に分けて説明します。",
             "inLanguage": "ja",
             "datePublished": "2026-12-12",
-            "dateModified": "2026-12-12",
+            "dateModified": "2026-12-24",
             "mainEntityOfPage": "https://type-burst.com/guides/romaji-input-trouble.html",
             "author": {
               "@type": "Organization",
@@ -112,10 +112,17 @@
     <header class="site-header"><div class="header-inner"><a class="wordmark" href="/">TYPE <span>BURST</span></a><nav class="header-nav"><a href="/about.html">ゲーム紹介</a><a href="/guides">練習ガイド</a><a href="/tools">無料ツール</a><a class="header-play" href="/?source=guide-input-trouble#play">無料でプレイ</a></nav></div></header>
     <nav class="breadcrumb" aria-label="パンくず"><a href="/">TYPE BURST</a><span aria-hidden="true">›</span><a href="/guides">練習ガイド</a><span aria-hidden="true">›</span><span aria-current="page">ローマ字入力できないときの直し方</span></nav>
     <main>
-      <header class="article-hero"><div class="hero-inner"><p class="eyebrow">INPUT TROUBLESHOOTING</p><h1>ローマ字入力できない<br /><span class="accent">かな入力になったときの直し方</span></h1><p class="hero-lead">「k」を押したのに「の」が出る、全部大文字になる、文字が数字になる。急にいつもどおり打てなくなったときに、まず試すことをまとめました。</p><div class="hero-meta"><span>公開：2026年12月12日</span><span>Windows・Mac</span><span>読了目安：4分</span></div></div></header>
+      <header class="article-hero"><div class="hero-inner"><p class="eyebrow">INPUT TROUBLESHOOTING</p><h1>ローマ字入力できない<br /><span class="accent">かな入力・大文字になったときの直し方</span></h1><p class="hero-lead">「k」を押したのに「の」が出る、全部大文字になる、文字が数字になる。急にいつもどおり打てなくなったときに、まず試すことをまとめました。</p><div class="hero-meta"><span>更新：2026年12月24日</span><span>Windows・Mac</span><span>読了目安：4分</span></div></div></header>
       <div class="article-layout">
         <article class="article-body">
           <div class="lead-box"><strong>まずはこれ：</strong>ほとんどは、キーの押しまちがいで設定が切り替わっただけです。症状に合わせて、下のキーを1回押してみてください。</div>
+          <section class="input-check" aria-labelledby="input-check-title" hidden>
+            <h2 id="input-check-title">ここで原因を調べる</h2>
+            <p><label for="input-check-field">下の欄を押してから、キーボードの <kbd>K</kbd>、<kbd>A</kbd> を1回ずつ押してください。</label></p>
+            <div class="input-check-row"><input id="input-check-field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="K → A" /><button id="input-check-clear" type="button">消す</button></div>
+            <p id="input-check-result" class="input-check-result" role="status"></p>
+            <p class="input-check-note">打った文字は、どこにも送信しません。</p>
+          </section>
           <div class="table-wrap"><table><thead><tr><th>症状</th><th>原因</th><th>Windowsで押すキー</th></tr></thead><tbody>
             <tr><td>「k」で「の」など、ひらがなが1文字ずつ出る</td><td>かな入力になっている</td><td><kbd>Alt</kbd>＋<kbd>カタカナ/ひらがな</kbd></td></tr>
             <tr><td>英字が全部大文字になる</td><td>Caps Lock がオン</td><td><kbd>Shift</kbd>＋<kbd>英数(Caps Lock)</kbd></td></tr>
@@ -133,8 +140,13 @@
           </ol>
           <p>かな入力とローマ字入力のどちらが自分に向いているかは、<a href="/tools/input-method-check.html">かな入力・ローマ字入力の判定</a>で確かめられます。</p>
 
-          <h2 id="caps">全部大文字になるとき</h2>
+          <h2 id="caps">ローマ字が大文字になってしまうとき(大文字の解除)</h2>
           <p><strong>Caps Lock</strong> がオンになっています。日本語配列のキーボードでは、<kbd>Shift</kbd> キーを押しながら左の <kbd>英数</kbd>(<kbd>Caps Lock</kbd>)キーを押すと、オンとオフが切り替わります。キーボードにランプがあれば、オフになると消えます。</p>
+          <ul>
+            <li><strong>英語配列のキーボード：</strong><kbd>Caps Lock</kbd> キーだけを押して切り替えます。</li>
+            <li><strong>もう打ってしまった文字：</strong>確定する前なら <kbd>F10</kbd> を何回か押すと、小文字・大文字・先頭だけ大文字の順に変わります。</li>
+            <li><strong>Wordで先頭の1文字だけ大文字になる：</strong>Caps Lock ではなく、自動で直す機能が働いています。「ファイル」→「オプション」→「文章校正」→「オートコレクトのオプション」で、「文の先頭文字を大文字にする」のチェックを外します。</li>
+          </ul>
 
           <h2 id="zenkaku">日本語にならない・全角になるとき</h2>
           <p><kbd>半角/全角</kbd> キー(左上)は、日本語入力のオンとオフを切り替えます。画面右下が「A」なら日本語入力はオフ、「あ」ならオンです。</p>
@@ -154,7 +166,7 @@
           </ul>
 
           <h2 id="check">直ったか確かめる</h2>
-          <p>メモ帳などで「にほん」と打ち、<code>nihonn</code> で「にほん」と出ればローマ字入力に戻っています。打てるようになったら、ゲームで指をならしてみましょう。TYPE BURSTの初級は短いことばだけなので、肩ならしにちょうどいい長さです。</p>
+          <p>上の「ここで原因を調べる」でもう一度 <kbd>K</kbd>、<kbd>A</kbd> を押すか、メモ帳などで「にほん」と打ち、<code>nihonn</code> で「にほん」と出ればローマ字入力に戻っています。打てるようになったら、ゲームで指をならしてみましょう。TYPE BURSTの初級は短いことばだけなので、肩ならしにちょうどいい長さです。</p>
 
           <h2 id="faq">よくある質問</h2>
           <h3>ローマ字入力に戻すにはどうすればいいですか？</h3>
@@ -177,9 +189,10 @@
             <a href="/guides/typing-mistakes.html"><small>TROUBLE</small>タイピングのミスが急に増えた原因</a>
           </nav>
         </article>
-        <aside class="article-toc"><p>CONTENTS</p><ol><li><a href="#kana">かな入力になった</a></li><li><a href="#caps">全部大文字になる</a></li><li><a href="#zenkaku">日本語にならない・全角</a></li><li><a href="#numbers">文字が数字になる</a></li><li><a href="#symbols">配列がおかしい</a></li><li><a href="#mac">Macのとき</a></li><li><a href="#faq">よくある質問</a></li></ol></aside>
+        <aside class="article-toc"><p>CONTENTS</p><ol><li><a href="#kana">かな入力になった</a></li><li><a href="#caps">大文字になる</a></li><li><a href="#zenkaku">日本語にならない・全角</a></li><li><a href="#numbers">文字が数字になる</a></li><li><a href="#symbols">配列がおかしい</a></li><li><a href="#mac">Macのとき</a></li><li><a href="#faq">よくある質問</a></li></ol></aside>
       </div>
     </main>
     <footer class="site-footer"><div class="site-footer-inner"><span>© TYPE BURST運営チーム</span><div class="footer-links"><a href="/">ゲーム</a><a href="/guides">練習ガイド</a><a href="/tools">無料ツール</a><a href="/privacy.html">プライバシー</a></div></div></footer>
+    <script type="module" src="/guides/input-check.js"></script>
   </body>
 </html>

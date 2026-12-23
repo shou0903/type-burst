@@ -260,7 +260,7 @@ export function LandingScreen({
         } else if (dailyEntry !== null) {
           void startDailyEntry();
         } else if (onboardingActive) {
-          onStart({ type: "tutorial" });
+          onStart({ type: "tutorial", intro: true });
         } else {
           startSelectedSurvival();
         }
@@ -421,7 +421,7 @@ export function LandingScreen({
                 return;
               }
               if (onboardingActive) {
-                onStart({ type: "tutorial" });
+                onStart({ type: "tutorial", intro: true });
                 return;
               }
               startSelectedSurvival();
@@ -470,7 +470,7 @@ export function LandingScreen({
             </section>
           ) : onboardingActive ? (
             <section className="fl-note-card" aria-label="初回プレイ案内">
-              <b>入力・連鎖・TYPE BURSTを7ステップで体験</b>
+              <b>打つ・つなげる・必殺技の3つだけ体験</b>
               <p>操作を覚えたら、そのまま初級サバイバルへ進めます。</p>
               <button
                 className="f-link"
@@ -535,7 +535,7 @@ export function LandingScreen({
             </>
           )}
           <button type="button" className="f-link fl-tutorial-link" onClick={() => onStart({ type: "tutorial" })}>
-            はじめてなら、30秒の練習から
+            {onboardingActive ? "ボムなども含めて、7ステップで覚える" : "はじめてなら、練習から"}
           </button>
         </div>
 

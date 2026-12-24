@@ -1,7 +1,7 @@
 /*
- * プレイ画面(D-118)。サイト全体のF案「中継番組の画面」にそろえる。
- * 地色 #ECEEF1 / 墨 #0B0D12 / コバルト #1238E8 / ライム #C6F432(次に打つもの・押せる操作)
- * 数字は Barlow Condensed、日本語は Murecho。角は丸めず、斜めに切るのは札とゲージだけ。
+ * プレイ画面(D-151「光るキーボード」)。明るい机の上に、白いキーボードと計器を並べる。
+ * 地色 #ECEEF1 / 墨 #0B0D12(画面) / コバルト #1238E8 / ライム #C6F432(次に打つもの・押せる操作)
+ * 部品はキーと同じ形: 角が丸く、下に厚みがある。押せるものだけが沈む。
  */
 
 body.stage-light {
@@ -18,6 +18,8 @@ body.stage-light {
   --gf-text: #2a2e36;
   --gf-red: #e0321e;
   --gf-amber: #ffb020;
+  --gf-side: #c3cad7;
+  --gf-r: 14px;
   --gf-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
   justify-content: flex-start;
   padding: 0;
@@ -62,6 +64,7 @@ body.stage-light {
   align-items: center;
   height: 32px;
   padding: 0 14px;
+  border-radius: 8px;
   background: var(--gf-ink);
   color: #fff;
   font-size: 14px;
@@ -89,8 +92,10 @@ body.stage-light {
 
 .gf .gf-keyhint kbd {
   margin-right: 10px;
-  padding: 2px 8px;
-  border: 1.5px solid var(--gf-ink);
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 3px 0 var(--gf-side);
   color: var(--gf-ink);
   font-family: var(--gf-num);
   font-size: 15px;
@@ -99,11 +104,12 @@ body.stage-light {
 
 .gf .gf-headbtn {
   margin: 0;
-  height: 36px;
-  padding: 0 16px;
-  border: 1.5px solid var(--gf-ink);
-  border-radius: 0;
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
   background: #fff;
+  box-shadow: 0 4px 0 var(--gf-side);
   color: var(--gf-ink);
   font: inherit;
   font-size: 14px;
@@ -112,8 +118,13 @@ body.stage-light {
 }
 
 .gf .gf-headbtn:hover {
-  background: var(--gf-ink);
-  color: #fff;
+  background: #f7f9ff;
+  color: var(--gf-cobalt);
+}
+
+.gf .gf-headbtn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--gf-side);
 }
 
 /* ---------- 3列 ---------- */
@@ -157,14 +168,16 @@ body.stage-light {
   height: 836px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 12px;
 }
 
 .gf .gf-score {
   display: grid;
   gap: 4px;
-  padding: 16px 20px 16px;
+  padding: 16px 20px 18px;
+  border-radius: var(--gf-r);
   background: var(--gf-cobalt);
+  box-shadow: 0 5px 0 #0a2398;
   color: #fff;
 }
 
@@ -194,7 +207,9 @@ body.stage-light {
 
 .gf .gf-best-track {
   display: block;
-  height: 4px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.25);
 }
 
@@ -205,26 +220,47 @@ body.stage-light {
   transition: width 0.18s linear;
 }
 
-.gf .gf-stat {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 56px;
-  padding: 0 20px;
-  background: #fff;
+.gf .gf-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 5px;
 }
 
-.gf .gf-streak {
-  box-shadow: inset 4px 0 0 var(--gf-lime);
+.gf .gf-stat {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  height: 66px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 3px 0 var(--gf-side);
+  white-space: nowrap;
+}
+
+.gf .gf-stat .gf-lab {
+  font-size: 12px;
+}
+
+/* ノーミスが続いている間だけ、キーがライムに灯る */
+.gf .gf-stat-hot {
+  background: var(--gf-lime);
+  box-shadow: 0 3px 0 #8fb80e;
+}
+
+.gf .gf-stat-hot .gf-lab {
+  color: var(--gf-ink);
 }
 
 .gf .gf-goal {
   margin-top: auto;
   display: grid;
-  gap: 6px;
-  padding: 18px 20px;
+  gap: 7px;
+  padding: 16px 18px;
+  border-radius: var(--gf-r);
   background: #fff;
-  box-shadow: inset 4px 0 0 var(--gf-cobalt);
+  box-shadow: 0 4px 0 var(--gf-side);
 }
 
 .gf .gf-goal-head {
@@ -241,9 +277,9 @@ body.stage-light {
 .gf .gf-pip,
 .gf .gf-pip-on {
   width: 14px;
-  height: 8px;
+  height: 10px;
+  border-radius: 3px;
   background: #e1e4e9;
-  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
 }
 
 .gf .gf-pip-on {
@@ -259,7 +295,9 @@ body.stage-light {
 
 .gf .gf-goal-track {
   display: block;
-  height: 6px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
   background: #e1e4e9;
 }
 
@@ -271,12 +309,22 @@ body.stage-light {
 }
 
 .gf .gf-goal-achieved {
-  box-shadow: inset 4px 0 0 var(--gf-lime), inset 0 0 0 2px var(--gf-ink);
+  background: var(--gf-lime);
+  box-shadow: 0 4px 0 #8fb80e;
+}
+
+.gf .gf-goal-achieved .gf-lab {
+  color: var(--gf-ink);
+}
+
+.gf .gf-goal-achieved .gf-goal-track,
+.gf .gf-goal-achieved .gf-pip {
+  background: rgba(11, 13, 18, 0.2);
 }
 
 .gf .gf-goal-achieved .gf-goal-track > span,
 .gf .gf-goal-achieved .gf-pip-on {
-  background: var(--gf-lime);
+  background: var(--gf-ink);
 }
 
 /* 左: 盤面にある特殊ブロックの説明(D-119)。見本は盤面のブロックと同じ見た目 */
@@ -284,14 +332,15 @@ body.stage-light {
 .gf .gf-specials {
   display: grid;
   gap: 10px;
-  margin-top: 14px;
-  padding: 14px 20px 16px;
+  padding: 14px 18px 16px;
+  border-radius: var(--gf-r);
   background: #fff;
+  box-shadow: 0 4px 0 var(--gf-side);
 }
 
 .gf .gf-specials ul {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -304,56 +353,55 @@ body.stage-light {
   gap: 12px;
 }
 
-.gf .gf-sb {
-  position: relative;
-  width: 46px;
-  height: 34px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.22);
-  overflow: hidden;
+/* 対戦ではCPUの盤面に場所をゆずり、見本と名前だけを1行に並べる */
+.gf .gf-specials-compact {
+  padding: 10px 14px 12px;
 }
 
-.gf .gf-sb::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 18px;
-  height: 12px;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+.gf .gf-specials-compact .gf-specials-title,
+.gf .gf-specials-compact .gf-sb-effect {
+  display: none;
+}
+
+.gf .gf-specials-compact ul {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.gf .gf-specials-compact li {
+  display: flex;
+  gap: 6px;
+}
+
+.gf .gf-specials-compact .gf-sb {
+  width: 28px;
+  height: 24px;
+}
+
+.gf .gf-specials-compact .gf-sb-text b {
+  font-size: 12px;
+}
+
+.gf .gf-sb {
+  width: 46px;
+  height: 36px;
+  border-radius: 7px;
 }
 
 .gf .gf-sb-bomb {
-  background:
-    repeating-linear-gradient(-45deg, var(--gf-amber) 0 5px, var(--gf-ink) 5px 10px) bottom / 100% 7px no-repeat,
-    #16181f;
-}
-
-.gf .gf-sb-bomb::before {
-  background: var(--gf-amber);
+  background: linear-gradient(#2a2d38, #1a1c25) top / 100% 78% no-repeat,
+    repeating-linear-gradient(-45deg, var(--gf-amber) 0 5px, var(--gf-ink) 5px 10px);
 }
 
 .gf .gf-sb-prism {
-  background:
-    linear-gradient(#fff, #fff) padding-box,
-    linear-gradient(135deg, #d8341c, #1e4bf0, #08875c, #f5c21a) border-box;
-  border: 4px solid transparent;
-}
-
-.gf .gf-sb-prism::before {
-  left: -4px;
-  top: -4px;
-  background: var(--gf-ink);
+  background: linear-gradient(#fff, #f1f4fa) top / 100% 78% no-repeat,
+    linear-gradient(90deg, #de3a21, #f9c510, #0a8a5d, #2b5cff);
+  box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.18);
 }
 
 .gf .gf-sb-garbage {
-  background:
-    repeating-linear-gradient(-45deg, rgba(11, 13, 18, 0.13) 0 4px, transparent 4px 10px),
-    #c5cad3;
-}
-
-.gf .gf-sb-garbage::before {
-  background: #8a91a0;
+  background: linear-gradient(#d3d8e1, #c2c8d3) top / 100% 78% no-repeat, #7b8494;
 }
 
 .gf .gf-sb-text {
@@ -373,16 +421,16 @@ body.stage-light {
 .gf .gf-sb-color {
   display: inline-block;
   margin: 0 3px;
-  padding: 0 6px;
+  padding: 0 7px;
+  border-radius: 5px;
   font-weight: 900;
   color: #fff;
-  box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.3);
 }
 
-.gf .gf-attr-fire { background: #d8341c; }
-.gf .gf-attr-water { background: #1e4bf0; }
-.gf .gf-attr-wind { background: #08875c; }
-.gf .gf-attr-light { background: #f5c21a; color: var(--gf-ink); }
+.gf .gf-attr-fire { background: #cf2c14; }
+.gf .gf-attr-water { background: #1c49ec; }
+.gf .gf-attr-wind { background: #067a51; }
+.gf .gf-attr-light { background: #f9c510; color: var(--gf-ink); }
 
 /* 中央: 盤面 */
 
@@ -393,13 +441,23 @@ body.stage-light {
 }
 
 .gf .board-canvas {
+  position: absolute;
+  top: 0;
+  left: 50%;
   display: block;
-  width: 696px;
-  height: 836px;
+  transform: translateX(-50%);
   border: 0;
-  border-radius: 0;
-  box-shadow: 0 0 0 1px rgba(11, 13, 18, 0.1);
-  background: #fff;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 枠の影。毎フレーム描く盤面には影をかけず、下に敷いた板につける */
+.gf .gf-board::before {
+  content: "";
+  position: absolute;
+  inset: 20px 8px 6px;
+  border-radius: 28px;
+  box-shadow: 0 16px 34px rgba(20, 30, 70, 0.34);
 }
 
 /* 右: 入力の机 */
@@ -410,14 +468,16 @@ body.stage-light {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .gf .gf-input {
   display: flex;
   flex-direction: column;
-  padding: 20px 22px 22px;
+  padding: 16px 20px 18px;
+  border-radius: var(--gf-r);
   background: var(--gf-ink);
+  box-shadow: 0 5px 0 #000, inset 0 0 0 1px #2a2e36;
   color: #fff;
 }
 
@@ -475,46 +535,103 @@ body.stage-light {
   color: #6b717e;
 }
 
-.gf .gf-nextkey {
-  margin-top: auto;
-  padding-top: 18px;
-  border-top: 1px solid #2a2e36;
-  display: flex;
-  align-items: center;
-  gap: 16px;
+/* 手元のキーボードの写し */
+
+.gf .kbd-guide {
+  padding: 12px 10px 10px;
+  border-radius: var(--gf-r);
+  background: linear-gradient(#fff, #eef1f7);
+  box-shadow: 0 5px 0 #b4bdcd;
 }
 
-.gf .gf-nextkey > span:last-child {
+.gf .kbd-guide-keys {
   display: grid;
-  gap: 2px;
+  gap: 5px;
+  padding: 8px 6px 10px;
+  border-radius: 9px;
+  background: #0d1330;
 }
 
-.gf .gf-keycap {
+.gf .kbd-guide-row {
+  display: flex;
+  gap: 3px;
+}
+
+.gf .kbd-guide-row-1 {
+  padding-left: 9px;
+}
+
+.gf .kbd-guide-row-2 {
+  padding-left: 22px;
+}
+
+.gf .kbd-guide-key {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  flex-shrink: 0;
+  width: 23.9px;
+  height: 27px;
+  border-radius: 5px;
+  background: #f5f7fc;
+  box-shadow: 0 3px 0 #8e9ab2;
+  color: #454c5c;
+  font-family: var(--gf-num);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.05s ease, box-shadow 0.05s ease;
+}
+
+/* F と J の突起。指を戻す目印 */
+.gf .kbd-guide-home::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.gf .kbd-guide-next {
+  background: var(--gf-lime);
+  box-shadow: 0 3px 0 #7fa800, 0 0 14px 3px rgba(198, 244, 50, 0.65);
+  color: var(--gf-ink);
+  z-index: 1;
+}
+
+.gf .kbd-guide-key.is-down {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 #8e9ab2, 0 0 12px 3px rgba(127, 160, 255, 0.8);
+}
+
+.gf .kbd-guide-finger {
+  margin: 9px 6px 0;
+  font-size: calc(14px * var(--font-scale));
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--gf-text);
+}
+
+.gf .kbd-guide-finger b {
+  display: inline-block;
+  min-width: 22px;
+  margin: 0 5px;
+  padding: 1px 6px;
+  border-radius: 5px;
   background: var(--gf-lime);
   color: var(--gf-ink);
   font-family: var(--gf-num);
-  font-weight: 700;
-  font-size: 34px;
-}
-
-.gf .gf-keycap-empty {
-  background: #2a2e36;
-  color: #6b717e;
-}
-
-.gf .gf-finger {
-  font-size: calc(17px * var(--font-scale));
-  font-weight: 900;
+  font-size: 17px;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .gf .gf-card {
-  padding: 16px 20px 18px;
+  padding: 12px 18px 14px;
+  border-radius: var(--gf-r);
   background: #fff;
+  box-shadow: 0 4px 0 var(--gf-side);
 }
 
 .gf .gf-card-head {
@@ -536,48 +653,100 @@ body.stage-light {
   color: var(--gf-text);
 }
 
-.gf .gf-gauge {
-  position: relative;
-  margin-top: 12px;
-  height: 14px;
-  background: #e1e4e9;
+/* TYPE BURST: 大きな Enter キーそのものがゲージになり、満ちると押せる */
+.gf .gf-burst {
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 
-.gf .gf-gauge-fill {
-  display: block;
-  height: 100%;
-  background: var(--gf-cobalt);
+.gf .gf-enter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 58px;
+  padding: 0 18px;
+  overflow: hidden;
+  border-radius: var(--gf-r);
+  background: #fff;
+  box-shadow: 0 6px 0 var(--gf-side);
+  font-family: var(--gf-num);
+  font-weight: 700;
+}
+
+.gf .gf-enter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #cddaff;
   transition: width 0.12s linear;
 }
 
-.gf .gf-gauge i {
+.gf .gf-enter i {
   position: absolute;
-  top: -4px;
+  bottom: 0;
   width: 2px;
-  height: 22px;
+  height: 12px;
   background: var(--gf-ink);
+  opacity: 0.45;
 }
 
-/* 使えるときは、ゲージと枠をライムに。Enter が「いま押せる操作」になる */
-.gf .gf-burst-ready {
-  box-shadow: inset 0 0 0 3px var(--gf-ink);
+.gf .gf-enter-name,
+.gf .gf-enter-key {
+  position: relative;
 }
 
-.gf .gf-burst-ready .gf-gauge-fill {
+.gf .gf-enter-name {
+  font-size: 27px;
+  font-style: italic;
+  font-weight: 800;
+}
+
+.gf .gf-enter-key {
+  font-size: 24px;
+  color: var(--gf-cobalt);
+  font-variant-numeric: tabular-nums;
+}
+
+.gf .gf-burst .gf-card-note {
+  margin: 13px 4px 0;
+  line-height: 1.5;
+}
+
+.gf .gf-burst-ready .gf-enter {
+  background: #eaffa0;
+  box-shadow: 0 6px 0 #7fa800, 0 0 26px 4px rgba(170, 225, 20, 0.6);
+  animation: gf-enter-press 1.1s ease-in-out infinite;
+}
+
+.gf .gf-burst-ready .gf-enter-fill {
   background: var(--gf-lime);
-  box-shadow: inset 0 0 0 1.5px var(--gf-ink);
 }
 
-.gf .gf-burst-ready .gf-card-head .gf-lab {
-  padding: 2px 8px;
-  background: var(--gf-lime);
-  color: var(--gf-ink);
-  font-weight: 900;
+.gf .gf-burst-ready .gf-enter-key {
+  padding: 3px 11px;
+  border-radius: 7px;
+  background: var(--gf-ink);
+  color: var(--gf-lime);
+  font-size: 19px;
+}
+
+@keyframes gf-enter-press {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  75% {
+    transform: translateY(4px);
+  }
 }
 
 .gf .gf-bar {
-  margin-top: 12px;
-  height: 6px;
+  margin-top: 9px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
   background: #e1e4e9;
 }
 
@@ -589,7 +758,7 @@ body.stage-light {
 }
 
 .gf .gf-rise-warning {
-  box-shadow: inset 4px 0 0 var(--gf-amber);
+  box-shadow: 0 4px 0 var(--gf-amber);
 }
 
 .gf .gf-rise-warning .gf-bar > span {
@@ -597,7 +766,8 @@ body.stage-light {
 }
 
 .gf .gf-fever-on {
-  background: var(--gf-amber);
+  background: #ffc93c;
+  box-shadow: 0 4px 0 #c98200;
 }
 
 .gf .gf-fever-on .gf-lab {
@@ -613,19 +783,20 @@ body.stage-light {
 }
 
 .gf .gf-cpu .cpu-canvas {
-  margin: 10px auto 0;
+  display: block;
+  margin: 8px auto 0;
   border: 0;
-  border-radius: 0;
-  box-shadow: 0 0 0 1px rgba(11, 13, 18, 0.12);
-  background: #fff;
+  border-radius: 9px;
+  background: transparent;
 }
 
 .gf .gf-alert {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 48px;
-  padding: 0 20px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 11px;
   font-size: 15px;
   font-weight: 900;
 }
@@ -645,7 +816,7 @@ body.stage-light {
   margin-top: auto;
   padding: 8px 14px;
   border: 0;
-  border-radius: 0;
+  border-radius: 11px;
   background: var(--gf-ink);
   color: #fff;
   font-size: 13px;
@@ -670,15 +841,15 @@ body.stage-light {
   margin: 0;
   padding: 14px 22px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--gf-r);
   background: #fff;
-  box-shadow: inset 4px 0 0 var(--gf-cobalt);
+  box-shadow: 0 4px 0 var(--gf-side);
   color: var(--gf-ink);
 }
 
 .gf .gf-tutorial .tutorial-step-counter {
-  border-radius: 0;
-  background: var(--gf-ink);
+  border-radius: 7px;
+  background: var(--gf-cobalt);
   color: #fff;
   font-family: var(--gf-num);
   font-size: 14px;
@@ -695,23 +866,35 @@ body.stage-light {
 
 .gf .btn-primary,
 .gf .btn-secondary {
-  border-radius: 0;
+  border: 0;
+  border-radius: 13px;
   font-family: inherit;
+  transition: none;
 }
 
 .gf .btn-primary {
   background: var(--gf-lime);
+  box-shadow: 0 6px 0 #7fa800;
   color: var(--gf-ink);
-  box-shadow: none;
   font-weight: 900;
-  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
 }
 
 .gf .btn-secondary {
   background: #fff;
+  box-shadow: 0 5px 0 var(--gf-side), inset 0 0 0 1px rgba(11, 13, 18, 0.1);
   color: var(--gf-ink);
-  border: 1.5px solid var(--gf-ink);
   font-weight: 700;
+}
+
+.gf .btn-primary:hover {
+  transform: none;
+  background: #d3ff45;
+}
+
+.gf .btn-primary:active,
+.gf .btn-secondary:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #7f8aa0;
 }
 
 .gf .tutorial-next kbd,
@@ -720,7 +903,7 @@ body.stage-light {
 }
 
 .gf .gf-ime {
-  border-radius: 0;
+  border-radius: 12px;
   background: var(--gf-red);
   box-shadow: none;
 }
@@ -734,9 +917,9 @@ body.stage-light {
 
 .gf .game-overlay-panel {
   border: 0;
-  border-radius: 0;
+  border-radius: 24px;
   background: #fff;
-  box-shadow: inset 0 4px 0 var(--gf-cobalt), 0 20px 60px rgba(11, 13, 18, 0.18);
+  box-shadow: 0 9px 0 #b4bdcd, 0 30px 60px rgba(11, 13, 18, 0.22);
   color: var(--gf-ink);
 }
 
@@ -750,22 +933,19 @@ body.stage-light {
   font-size: 13px;
 }
 
-.gf .game-quit-panel {
-  box-shadow: inset 0 4px 0 var(--gf-red), 0 20px 60px rgba(11, 13, 18, 0.18);
-}
-
 .gf .game-quit-panel .game-overlay-kicker {
   color: var(--gf-red);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gf .gf-danger {
+  .gf .gf-danger,
+  .gf .gf-burst-ready .gf-enter {
     animation: none;
   }
 
   .gf .gf-best-track > span,
   .gf .gf-goal-track > span,
-  .gf .gf-gauge-fill,
+  .gf .gf-enter-fill,
   .gf .gf-bar > span {
     transition: none;
   }
@@ -779,4 +959,8 @@ body.stage-light {
 
 :root.high-contrast .gf .gf-lab {
   color: #2a2e36;
+}
+
+:root.reduced-motion .gf .gf-burst-ready .gf-enter {
+  animation: none;
 }

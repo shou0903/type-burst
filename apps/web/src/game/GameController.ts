@@ -13,6 +13,7 @@ import { GARBAGE_PHRASES, PHRASES } from "@type-burst/phrase-content";
 import { TypingAutomaton } from "@type-burst/typing-engine";
 import { BoardRenderer, MAIN_RENDERER_OPTIONS, MINI_RENDERER_OPTIONS, type FrameMeta } from "../render/BoardRenderer";
 import { SoundEngine } from "../audio/SoundEngine";
+import { ReplayRecorder, type ReplayClip } from "./replay";
 import { DAILY_TIME_LIMIT_MS, dailySeed } from "../daily";
 import type { ChallengeRef } from "../challenge";
 import {
@@ -35,7 +36,14 @@ export type GameMode =
   /** intro=はじめての人向けの短い版(3段階) */
   | { type: "tutorial"; intro?: boolean };
 
-export type GameResult =
+export type GameResult = GameResultBase & {
+  /** 今回いちばんのれんさの再生データ。端末の中だけで使い、保存も送信もしない */
+  replay?: ReplayClip;
+  /** 今回打ち切った言葉(ことば図鑑用) */
+  words?: readonly string[];
+};
+
+type GameResultBase =
   | { mode: "survival"; summary: SurvivalSummary; focus?: FocusProgress; challenge?: ChallengeRef }
   | {
       mode: "daily";
@@ -100,6 +108,8 @@ export class GameController {
   private finishTimeoutId: number | null = null;
   private focusProgress: FocusProgress | null = null;
   private inDanger = false;
+  private readonly replay: ReplayRecorder | null;
+  private readonly words = new Set<string>();
   /** デイリー結果の同一プレイ再送をサーバで冪等化するための一時ID。分析には送らない。 */
   private readonly dailySubmissionId: string | null;
   /** 旧クライアント互換の表示用値。ランキング受理時刻はサーバーチケットを正とする。 */
@@ -110,6 +120,7 @@ export class GameController {
     this.dailySubmissionId = options.mode.type === "daily" ? createRunId() : null;
     this.dailyStartedAt = options.mode.type === "daily" ? Date.now() : null;
     this.sound = options.sound;
+    this.replay = options.mode.type === "tutorial" ? null : new ReplayRecorder();
     if (options.mode.type === "survival") {
       this.focusProgress = createFocusProgress(options.mode.focusGoal ?? "perfect-streak");
     }
@@ -234,6 +245,7 @@ export class GameController {
       endColor: this.endColor(snapshot),
     };
     this.renderer.draw(snapshot.player, meta, dt);
+    if (snapshot.phase === "playing") this.replay?.capture(dt, snapshot.player);
     if (this.cpuRenderer && snapshot.mode === "duel") {
       this.cpuRenderer.draw(snapshot.cpu, { ...meta, endText: null }, dt);
     }
@@ -365,23 +377,28 @@ export class GameController {
     }
 
     this.options.onPlayerEvent?.(event);
+    this.replay?.onEvent(event);
 
     switch (event.type) {
       case "keyAccepted":
-        this.sound.keyTap();
+        this.sound.keyTap(this.targetCol());
         break;
       case "keyRejected":
         this.sound.keyMiss();
         break;
       case "targetLocked":
-        this.sound.targetLock();
+        this.sound.targetLock(this.targetCol());
         break;
       case "phraseCompleted":
         this.sound.wordDone();
+        {
+          const done = this.game.getSnapshot().player.blocks.find((block) => block.id === event.blockId);
+          if (done) this.words.add(done.displayText);
+        }
         if (event.perfect) this.sound.perfect(event.streak);
         break;
       case "blocksCleared":
-        this.sound.explosion(event.chain, event.blocks.length);
+        this.sound.explosion(event.chain, event.blocks.length, event.blocks.map((block) => block.col));
         if (event.chain >= 2) this.sound.chainStep(event.chain);
         break;
       case "burstReady":
@@ -466,6 +483,12 @@ export class GameController {
     }
   }
 
+  /** 狙っている言葉の列。音を盤面と同じ左右の位置から鳴らす */
+  private targetCol(): number | undefined {
+    const { blocks, lockedBlockId } = this.game.getSnapshot().player;
+    return lockedBlockId === null ? undefined : blocks.find((block) => block.id === lockedBlockId)?.col;
+  }
+
   private finish(result: GameResult): void {
     if (this.finished) return;
     this.finished = true;
@@ -476,7 +499,9 @@ export class GameController {
     const finishDelay = this.options.reducedMotion ? 50 : 1400;
     this.finishTimeoutId = window.setTimeout(() => {
       this.finishTimeoutId = null;
-      if (!this.disposed) this.options.onFinish(result);
+      if (this.disposed) return;
+      const replay = this.replay?.finish();
+      this.options.onFinish({ ...result, ...(replay ? { replay } : {}), words: [...this.words] });
     }, finishDelay);
   }
 

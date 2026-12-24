@@ -92,7 +92,7 @@
           {
             "@type": "ImageObject",
             "contentUrl": "https://type-burst.com/press/images/chain-1920x1200.png",
-            "name": "TYPE BURST 4連鎖のプレイ画面",
+            "name": "TYPE BURST 6連鎖のプレイ画面",
             "license": "https://type-burst.com/press.html#license",
             "acquireLicensePage": "https://type-burst.com/press.html#license",
             "creditText": "TYPE BURST（表記は任意）",
@@ -185,7 +185,7 @@
       .todo { color: var(--orange); font-weight: 800; }
       .asset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
       .asset-card { overflow: hidden; }
-      .asset-card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0d1120; }
+      .asset-card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #0d1120; }
       .asset-footer { min-height: 80px; padding: 15px 16px; }
       .asset-name { font-weight: 900; }
       .asset-meta { color: var(--muted); font-size: .8rem; }
@@ -228,7 +228,7 @@
         --f-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
         font-family: "Murecho", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
       }
-      *, *::before, *::after { border-radius: 0 !important; }
+
       body { background: var(--bg); }
       a:focus-visible, button:focus-visible { outline-color: #1238e8; outline-offset: 2px; }
       .topbar { background: var(--bg); backdrop-filter: none; }
@@ -239,9 +239,9 @@
       .eyebrow { font-family: var(--f-num); font-size: 15px; font-weight: 700; letter-spacing: .1em; }
       h1, h2 { font-weight: 900; letter-spacing: -.03em; }
       .lead, .section-intro, .copy-text { color: #2a2e36; }
-      .button { border: 0; padding: 12px 30px; background: var(--f-lime); box-shadow: none; color: var(--ink); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+      .button { border: 0; padding: 12px 30px; background: linear-gradient(#d4ff4a, #bdee25); box-shadow: 0 6px 0 #86ab10; color: var(--ink); clip-path: none; }
       .button:hover { transform: none; filter: brightness(.95); }
-      .button.secondary { border: 1.5px solid var(--ink); background: #fff; color: var(--ink); clip-path: none; }
+      .button.secondary { border: 0; box-shadow: 0 5px 0 #c3cad8, inset 0 0 0 1px rgba(11,13,18,.08); background: #fff; color: var(--ink); clip-path: none; }
       .button.secondary:hover { background: var(--ink); color: #fff; filter: none; }
       .permission { border: 0; background: #fff; box-shadow: inset 0 4px 0 #1238e8; }
       .permission::after { display: none; }
@@ -332,7 +332,7 @@
         <div class="asset-grid">
           <figure class="asset-card"><a href="/press/images/home-1920x1080.png" download><img src="/press/images/home-1920x1080.png" width="1920" height="1080" loading="lazy" decoding="async" alt="TYPE BURSTのホーム画面" /></a><figcaption class="asset-footer"><span><span class="asset-name">ホーム画面</span><br /><span class="asset-meta">1920 × 1080 PNG</span></span><a class="download-link" href="/press/images/home-1920x1080.png" download>原寸DL ↓</a></figcaption></figure>
           <figure class="asset-card"><a href="/press/images/play-input-1920x1200.png" download><img src="/press/images/play-input-1920x1200.png" width="1920" height="1200" loading="lazy" decoding="async" alt="ブロックが積まれ、ローマ字を入力しているプレイ画面" /></a><figcaption class="asset-footer"><span><span class="asset-name">プレイ中（入力表示）</span><br /><span class="asset-meta">1920 × 1200 PNG</span></span><a class="download-link" href="/press/images/play-input-1920x1200.png" download>原寸DL ↓</a></figcaption></figure>
-          <figure class="asset-card"><a href="/press/images/chain-1920x1200.png" download><img src="/press/images/chain-1920x1200.png" width="1920" height="1200" loading="lazy" decoding="async" alt="4連鎖が発生しているTYPE BURSTのプレイ画面" /></a><figcaption class="asset-footer"><span><span class="asset-name">連鎖発生の瞬間</span><br /><span class="asset-meta">1920 × 1200 PNG</span></span><a class="download-link" href="/press/images/chain-1920x1200.png" download>原寸DL ↓</a></figcaption></figure>
+          <figure class="asset-card"><a href="/press/images/chain-1920x1200.png" download><img src="/press/images/chain-1920x1200.png" width="1920" height="1200" loading="lazy" decoding="async" alt="6連鎖が発生しているTYPE BURSTのプレイ画面" /></a><figcaption class="asset-footer"><span><span class="asset-name">連鎖発生の瞬間</span><br /><span class="asset-meta">1920 × 1200 PNG</span></span><a class="download-link" href="/press/images/chain-1920x1200.png" download>原寸DL ↓</a></figcaption></figure>
           <figure class="asset-card"><a href="/press/images/typing-analysis-1920x1080.png" download><img src="/press/images/typing-analysis-1920x1080.png" width="1920" height="1080" loading="lazy" decoding="async" alt="成長の推移とキーごとの苦手さを表示したタイピング分析画面" /></a><figcaption class="asset-footer"><span><span class="asset-name">タイピング分析</span><br /><span class="asset-meta">1920 × 1080 PNG</span></span><a class="download-link" href="/press/images/typing-analysis-1920x1080.png" download>原寸DL ↓</a></figcaption></figure>
         </div>
       </section>
@@ -341,7 +341,7 @@
         <p class="eyebrow">LOGO</p>
         <h2 id="logo-title">ロゴキービジュアル</h2>
         <article class="logo-key-visual">
-          <a href="/press/logos/type-burst-key-visual-1920x1080.png" download><img src="/press/logos/type-burst-key-visual-1920x1080.png" width="1920" height="1080" loading="lazy" decoding="async" alt="TYPE BURSTのキービジュアル。左に大きなロゴと「日本語タイピング×連鎖パズル」「打って消す。つなげて競う。」、右に火・水・風・光の4色の単語ブロックがはじけて飛ぶ様子が描かれている" /></a>
+          <a href="/press/logos/type-burst-key-visual-1920x1080.png" download><img src="/press/logos/type-burst-key-visual-1920x1080.png" width="1920" height="1080" loading="lazy" decoding="async" alt="TYPE BURSTのキービジュアル。左に大きなロゴと「日本語タイピング×連鎖パズル」「打って消す。つなげて競う。」、右に「打つ」「競う」「繋ぐ」「消す」と書かれた4色のキーと「6れんさ」の文字が描かれている" /></a>
           <div class="logo-head"><span><strong>ロゴキービジュアル PNG</strong><br /><span class="asset-meta">1920 × 1080 PNG・背景入り・アイキャッチ／サムネイル向け</span></span><a class="download-link" href="/press/logos/type-burst-key-visual-1920x1080.png" download>原寸DL ↓</a></div>
         </article>
       </section>

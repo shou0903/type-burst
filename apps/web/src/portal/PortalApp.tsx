@@ -1,3 +1,4 @@
+import { collectWords } from "../wordCollection";
 import { useEffect, useMemo, useState } from "react";
 import type { CpuDifficulty, SurvivalDifficulty, TypingAnalysis } from "@type-burst/game-core";
 import type { LifetimeProgress } from "@type-burst/progression";
@@ -52,6 +53,8 @@ export function PortalApp(): JSX.Element {
   const [gameSession, setGameSession] = useState(0);
 
   sound.enabled = settings.soundOn;
+  sound.volume = settings.volume;
+  sound.switchType = settings.switchType;
   const firstRun = progress.totalGames === 0 && !tutorialDone;
 
   useEffect(() => {
@@ -74,6 +77,7 @@ export function PortalApp(): JSX.Element {
   };
 
   const finishGame = (result: GameResult): void => {
+    collectWords(result.words ?? []);
     if (result.mode === "daily") {
       setScreen({ name: "home" });
       return;
@@ -107,6 +111,14 @@ export function PortalApp(): JSX.Element {
           best={bestScore(loadResults(), survivalDifficulty)}
           duelRecord={loadDuelRecord()}
           onUpdateSettings={updateSettings}
+          onKeySound={() => {
+            sound.unlock();
+            sound.keyTap();
+          }}
+          onPreviewSound={() => {
+            sound.unlock();
+            sound.preview();
+          }}
           onSelectSurvival={setSurvivalDifficulty}
           onSelectCpu={setCpuDifficulty}
           onStart={startGame}

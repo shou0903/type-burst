@@ -1,3 +1,4 @@
+import { collectWords, type WordGain } from "./wordCollection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SurvivalDifficulty, TypingAnalysis } from "@type-burst/game-core";
 import { SoundEngine } from "./audio/SoundEngine";
@@ -59,6 +60,7 @@ import type { TelemetryPropertiesMap } from "./telemetryContract";
 
 type ResultScreenState = {
   name: "result";
+  wordGain?: WordGain;
   result: GameResult;
   history: StoredResult[];
   duelRecord: DuelRecord | null;
@@ -109,6 +111,8 @@ export function App(): JSX.Element {
   const [gameSession, setGameSession] = useState(0);
 
   sound.enabled = settings.soundOn;
+  sound.volume = settings.volume;
+  sound.switchType = settings.switchType;
   const currentResults = loadResults();
   const hasPlayed = hasRecordedPlay(
     progress,
@@ -323,6 +327,7 @@ export function App(): JSX.Element {
 
   const finishGame = (result: GameResult): void => {
     const firstPlay = progress.totalGames === 0;
+    const wordGain = collectWords(result.words ?? []);
     trackFunnelEvent("Game Finished", { mode: result.mode, firstPlay });
     if (result.mode === "survival" || result.mode === "daily") {
       const summary = result.summary;
@@ -354,7 +359,7 @@ export function App(): JSX.Element {
     }
     if (result.mode === "survival") {
       const history = appendResult(result.summary);
-      setScreen({ name: "result", result, history, duelRecord: null, dailyRecord: null });
+      setScreen({ name: "result", result, wordGain, history, duelRecord: null, dailyRecord: null });
     } else if (result.mode === "daily") {
       const dailyRecord = recordDailyResult(
         result.challengeId,
@@ -363,12 +368,13 @@ export function App(): JSX.Element {
       );
       const history = appendResult(result.summary, "daily");
       setDailyProgress(dailyRecord.progress);
-      setScreen({ name: "result", result, history, duelRecord: null, dailyRecord });
+      setScreen({ name: "result", result, wordGain, history, duelRecord: null, dailyRecord });
     } else {
       const duelRecord = recordDuel(result.summary);
       setScreen({
         name: "result",
         result,
+        wordGain,
         history: loadResults(),
         duelRecord,
         dailyRecord: null,
@@ -391,6 +397,14 @@ export function App(): JSX.Element {
           firstRun={firstRun}
           initialDifficulty={preferredSurvivalDifficulty}
           onUpdateSettings={updateSettings}
+          onKeySound={() => {
+            sound.unlock();
+            sound.keyTap();
+          }}
+          onPreviewSound={() => {
+            sound.unlock();
+            sound.preview();
+          }}
           onStart={(mode) => {
             if (mode.type === "survival") setPreferredSurvivalDifficulty(mode.difficulty);
             startGame(
@@ -459,6 +473,7 @@ export function App(): JSX.Element {
       return (
         <ResultScreen
           result={screen.result}
+          wordGain={screen.wordGain}
           history={screen.history}
           duelRecord={screen.duelRecord}
           progress={progress}

@@ -23,6 +23,8 @@ import { DataTransferSection } from "../components/DataTransferSection";
 import { AdSlots } from "../components/AdSlots";
 import { AttractBoard } from "../components/AttractBoard";
 import { RomajiTicker } from "../components/RomajiTicker";
+import { SoundSettings } from "../components/SoundSettings";
+import { TypeToStart } from "../components/TypeToStart";
 import { GrowthDeck, RankingTower, TutorialDeck } from "../components/HomeDecks";
 import { RankingRecoveryNotice } from "../components/RankingRecoveryNotice";
 import { FEED_RENDERER_OPTIONS } from "../render/BoardRenderer";
@@ -60,6 +62,8 @@ interface Props {
   firstRun: boolean;
   initialDifficulty?: SurvivalDifficulty;
   onUpdateSettings: (patch: Partial<Settings>) => void;
+  onKeySound: () => void;
+  onPreviewSound: () => void;
   onStart: (mode: GameMode) => void | Promise<void>;
   /** 通常サバイバル開始時だけ、今回の目標をゲームへ渡す。 */
   onStartWithFocus?: (mode: GameMode, goal: FocusGoalId) => void;
@@ -116,6 +120,8 @@ export function LandingScreen({
   firstRun,
   initialDifficulty = "normal",
   onUpdateSettings,
+  onKeySound,
+  onPreviewSound,
   onStart,
   onStartWithFocus,
   onShowRanking,
@@ -238,6 +244,20 @@ export function LandingScreen({
     }
   };
 
+  /** 主ボタン・Enter・「はじめる」の入力で、いま選ばれている遊びを始める */
+  const startMain = (): void => {
+    if (challengeEntry !== null && challengeEntry.status !== "missing") {
+      if (challengeEntry.status === "ready") startChallengeEntry();
+      else if (challengeEntry.status === "error") setChallengeEntry({ status: "loading", id: challengeEntry.id });
+    } else if (dailyEntry !== null) {
+      void startDailyEntry();
+    } else if (onboardingActive) {
+      onStart({ type: "tutorial", intro: true });
+    } else {
+      startSelectedSurvival();
+    }
+  };
+
   useEffect(() => {
     const handler = (e: KeyboardEvent): void => {
       // ボタン・チェックボックス等にフォーカスがある場合は、ネイティブの
@@ -254,16 +274,7 @@ export function LandingScreen({
       }
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (challengeEntry !== null && challengeEntry.status !== "missing") {
-          if (challengeEntry.status === "ready") startChallengeEntry();
-          else if (challengeEntry.status === "error") setChallengeEntry({ status: "loading", id: challengeEntry.id });
-        } else if (dailyEntry !== null) {
-          void startDailyEntry();
-        } else if (onboardingActive) {
-          onStart({ type: "tutorial", intro: true });
-        } else {
-          startSelectedSurvival();
-        }
+        startMain();
       }
     };
     window.addEventListener("keydown", handler);
@@ -325,15 +336,11 @@ export function LandingScreen({
       {settingsOpen && (
         <section className="fl-settings f-card" aria-label="設定">
           <div className="fl-settings-group">
-            <span className="f-lab">音と表示</span>
-            <label className="fl-check">
-              <input
-                type="checkbox"
-                checked={settings.soundOn}
-                onChange={(e) => onUpdateSettings({ soundOn: e.target.checked })}
-              />
-              効果音
-            </label>
+            <span className="f-lab">音</span>
+            <SoundSettings settings={settings} onUpdate={onUpdateSettings} onPreview={onPreviewSound} />
+          </div>
+          <div className="fl-settings-group">
+            <span className="f-lab">表示</span>
             <label className="fl-check">
               <input
                 type="checkbox"
@@ -358,8 +365,6 @@ export function LandingScreen({
               />
               漢字に読みがなを表示
             </label>
-          </div>
-          <div className="fl-settings-group">
             <span className="f-lab">文字サイズ</span>
             <div className="f-seg fl-font-seg" role="group" aria-label="文字サイズ">
               {FONT_SCALE_LABELS.map(({ value, label }) => (
@@ -378,10 +383,9 @@ export function LandingScreen({
         </section>
       )}
 
-      {/* ── ファーストビュー: 左=参加 / 中央=実際のゲーム / 右=ランキング ── */}
+      {/* ── ファーストビュー: 青いデスクマットの上。左=参加 / 右=実際のゲーム(D-151) ── */}
       <section className="fl-hero">
         <div className="fl-pitch">
-          <p className="f-lab">日本語タイピング × 連鎖パズル</p>
           <h1 className="fl-h1">
             <span className="fl-h1-brand">TYPE BURST（タイプバースト）</span>
             <span className="fl-h1-copy">
@@ -408,24 +412,7 @@ export function LandingScreen({
               (challengeActive && challengeEntry?.status === "loading") ||
               (!challengeActive && dailyEntry !== null && dailyStarting)
             }
-            onClick={() => {
-              if (challengeActive) {
-                if (challengeEntry?.status === "ready") startChallengeEntry();
-                else if (challengeEntry?.status === "error") {
-                  setChallengeEntry({ status: "loading", id: challengeEntry.id });
-                }
-                return;
-              }
-              if (dailyEntry !== null) {
-                void startDailyEntry();
-                return;
-              }
-              if (onboardingActive) {
-                onStart({ type: "tutorial", intro: true });
-                return;
-              }
-              startSelectedSurvival();
-            }}
+            onClick={startMain}
           >
             <span>
               {challengeActive
@@ -444,6 +431,7 @@ export function LandingScreen({
             </span>
             <span className="f-key">ENTER</span>
           </button>
+          <TypeToStart onKey={onKeySound} onComplete={startMain} />
 
           {challengeActive ? (
             <ChallengeNote entry={challengeEntry} onDismiss={dismissChallengeEntry} />
@@ -540,29 +528,18 @@ export function LandingScreen({
         </div>
 
         <section className="fl-feed" aria-label="実際のゲーム画面">
-          <div className="fl-feed-band">
-            <span className="fl-feed-chip">自動プレイ</span>
-            <span className="fl-feed-title">
-              <b>実際のゲーム画面</b>
-              <span>本物のゲームを自動で動かしています</span>
-            </span>
-          </div>
-          <div className="fl-feed-frame f-corners">
+          <div className="fl-feed-frame">
             {/* 実エンジン(PlayerCore)の自動プレイ。動画やモックではなく本物(D-074) */}
             <AttractBoard reducedMotion={settings.reducedMotion} options={FEED_RENDERER_OPTIONS} />
           </div>
           {/* このゲームにしかない画: 打った所と残りのローマ字 */}
           <RomajiTicker reducedMotion={settings.reducedMotion} />
+          <p className="fl-feed-note">本物のゲームを自動で動かしています</p>
         </section>
-
-        <RankingTower
-          difficulty={rankDifficulty}
-          onChangeDifficulty={setRankDifficulty}
-          onOpen={() => onShowRanking(rankDifficulty)}
-        />
       </section>
 
       {/* ── ほかの遊び方 ───────────────────────────────────── */}
+      <div className="fl-lower">
       <section className="fl-modes" aria-label="ほかの遊び方">
         <button
           type="button"
@@ -612,6 +589,12 @@ export function LandingScreen({
         />
         <TutorialDeck onOpen={() => onStart({ type: "tutorial" })} />
       </section>
+      <RankingTower
+        difficulty={rankDifficulty}
+        onChangeDifficulty={setRankDifficulty}
+        onOpen={() => onShowRanking(rankDifficulty)}
+      />
+      </div>
 
       <RankingRecoveryNotice />
 

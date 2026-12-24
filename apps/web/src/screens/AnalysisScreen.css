@@ -349,7 +349,7 @@
   margin: 0;
   padding: 10px 14px;
   background: var(--f-stage);
-  box-shadow: inset 4px 0 0 var(--f-cobalt);
+  box-shadow: 0 4px 0 var(--f-cobalt);
   font-size: 14px;
   font-weight: 700;
 }
@@ -486,7 +486,7 @@
   gap: 18px;
   padding: 16px 20px;
   background: var(--f-paper);
-  box-shadow: inset 4px 0 0 var(--f-lime), inset 0 0 0 1px var(--f-line);
+  box-shadow: 0 4px 0 var(--f-lime), inset 0 0 0 1px var(--f-line);
 }
 
 .fa .fa-focus-badge {
@@ -778,4 +778,50 @@
 :root.high-contrast .fa .fa-rank-label,
 :root.high-contrast .fa .fa-rank-foot {
   color: inherit;
+}
+
+/* ---------- 板の形をキーにそろえる(D-151) ---------- */
+
+.fa .fa-rank {
+  border-radius: 20px;
+  box-shadow: 0 6px 0 var(--f-side-cobalt);
+}
+
+.fa .fa-rank-track,
+.fa .fa-rank-track > span {
+  border-radius: 4px;
+}
+
+.fa .fa-records,
+.fa .fa-totals {
+  gap: 10px;
+}
+
+.fa .fa-record,
+.fa .fa-totals > span {
+  border-radius: var(--f-r);
+  box-shadow: 0 4px 0 var(--f-side);
+}
+
+.fa .fa-section {
+  border-radius: 20px;
+  box-shadow: 0 5px 0 var(--f-side);
+}
+
+.fa .fa-section > .fa-band {
+  border-radius: 20px 20px 0 0;
+}
+
+.fa .fa-section > :last-child {
+  border-radius: 0 0 20px 20px;
+  overflow: hidden;
+}
+
+.fa .fa-week,
+.fa .fa-chart {
+  border-radius: var(--f-r);
+}
+
+.fa kbd {
+  border-radius: 6px;
 }

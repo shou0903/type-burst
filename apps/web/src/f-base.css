@@ -1,14 +1,14 @@
 /*
- * 新デザイン(F案「中継番組の画面」)のサイト共通の土台(D-120)。
- * styles.css(旧デザイン)の後に読み込み、地色・文字色・書体・フォーカス枠を明るい地へ切り替える。
+ * サイト共通の土台。F案(D-120)の色と書体を受け継ぎ、形を「キー」にそろえた(D-151)。
+ * styles.css(旧デザイン)の後に読み込み、地色・文字色・書体・フォーカス枠を切り替える。
  * 各画面はこの変数と部品(.f-*)を使い、画面ごとのCSSファイルで組み立てる。
  *
  * 色の役割
- *   地 #ECEEF1 / 板 #FFFFFF / 墨 #0B0D12(文字・強い面)
- *   コバルト #1238E8 = 放送の地色(見出しの帯・選択中・リンク)
+ *   地 #ECEEF1 / 板 #FFFFFF / 墨 #0B0D12(文字・画面)
+ *   コバルト #1238E8 = デスクマット(見出しの面・選択中・リンク)
  *   ライム #C6F432 = 「いま押せる一番の操作」「次に打つもの」「首位」。1画面に1〜2か所だけ
  *   赤 #E0321E = 危険・失敗 / 琥珀 #FFB020 = フィーバー・注意
- * 角は丸めない。斜めに切るのは札(順位・難易度)と主ボタンだけ。
+ * 形: 板とボタンは角が丸く、下に厚み(--f-side)を持つ。押せるものは押すと沈む。
  */
 
 :root {
@@ -26,8 +26,12 @@
   --f-amber: #ffb020;
   --f-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
   --f-jp: "Murecho", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
-  --f-slant: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
-  --f-slant-s: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  /* 板・キーの側面(厚み)の色 */
+  --f-side: #c3cad7;
+  --f-side-lime: #7fa800;
+  --f-side-cobalt: #0a2398;
+  --f-r: 14px;
+  --f-r-s: 8px;
 }
 
 body {
@@ -65,7 +69,9 @@ textarea:focus-visible,
 
 /* 白い板 */
 .f-card {
+  border-radius: var(--f-r);
   background: var(--f-paper);
+  box-shadow: 0 4px 0 var(--f-side);
   color: var(--f-ink);
 }
 
@@ -77,6 +83,7 @@ textarea:focus-visible,
   gap: 12px;
   min-height: 44px;
   padding: 0 16px;
+  border-radius: 10px;
   background: var(--f-ink);
   color: #fff;
   font-size: 15px;
@@ -87,33 +94,33 @@ textarea:focus-visible,
   background: var(--f-cobalt);
 }
 
-/* 主ボタン: ライムの斜めの板。1画面に1つ */
+/* 主ボタン: ライムの Enter キー。1画面に1つ */
 .f-btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   min-height: 56px;
-  padding: 0 28px 0 32px;
+  padding: 0 24px;
   border: 0;
-  border-radius: 0;
-  background: var(--f-lime);
+  border-radius: 16px;
+  background: linear-gradient(#d6ff57, #bdeb24);
+  box-shadow: 0 7px 0 var(--f-side-lime);
   color: var(--f-ink);
   font-family: var(--f-jp);
   font-size: 20px;
   font-weight: 900;
   text-decoration: none;
   cursor: pointer;
-  clip-path: var(--f-slant);
-  transition: transform 0.08s ease, filter 0.12s ease;
 }
 
 .f-btn-primary:hover {
-  filter: brightness(0.95);
+  background: linear-gradient(#e2ff80, #c9f536);
 }
 
 .f-btn-primary:active {
-  transform: translateY(1px);
+  transform: translateY(5px);
+  box-shadow: 0 2px 0 var(--f-side-lime);
 }
 
 .f-btn-primary:disabled {
@@ -123,8 +130,8 @@ textarea:focus-visible,
 }
 
 .f-btn-primary:focus-visible {
-  outline: 0;
-  box-shadow: inset 0 0 0 3px var(--f-ink);
+  outline: 3px solid var(--f-ink);
+  outline-offset: -6px;
 }
 
 .f-btn-primary .f-key {
@@ -142,9 +149,10 @@ textarea:focus-visible,
   gap: 8px;
   min-height: 40px;
   padding: 0 16px;
-  border: 1.5px solid var(--f-ink);
-  border-radius: 0;
+  border: 0;
+  border-radius: 11px;
   background: var(--f-paper);
+  box-shadow: 0 4px 0 var(--f-side), inset 0 0 0 1px rgba(11, 13, 18, 0.1);
   color: var(--f-ink);
   font-family: var(--f-jp);
   font-size: 14px;
@@ -154,8 +162,12 @@ textarea:focus-visible,
 }
 
 .f-btn:hover {
-  background: var(--f-ink);
-  color: #fff;
+  color: var(--f-cobalt);
+}
+
+.f-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--f-side), inset 0 0 0 1px rgba(11, 13, 18, 0.1);
 }
 
 .f-btn:disabled {
@@ -168,20 +180,23 @@ textarea:focus-visible,
   color: var(--f-ink);
 }
 
-/* 切り替え(難易度・CPUの強さ・タブ)。選択中は下にコバルトの線 */
+/* 切り替え(難易度・CPUの強さ・タブ)。くぼんだ溝に、選んだキーだけが浮かぶ */
 .f-seg {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  background: var(--f-paper);
+  gap: 4px;
+  padding: 4px 4px 6px;
+  border-radius: 13px;
+  background: #d9deea;
 }
 
 .f-seg > button {
-  height: 42px;
+  height: 40px;
   border: 0;
-  border-radius: 0;
+  border-radius: 10px;
   background: transparent;
-  color: var(--f-label);
+  color: var(--f-text);
   font-family: var(--f-jp);
   font-size: 14px;
   font-weight: 700;
@@ -189,17 +204,18 @@ textarea:focus-visible,
 }
 
 .f-seg > button:hover {
-  color: var(--f-ink);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .f-seg > button[aria-pressed="true"],
 .f-seg > button[aria-selected="true"] {
-  color: var(--f-ink);
+  background: #fff;
+  box-shadow: 0 3px 0 #a9b3c7;
+  color: var(--f-cobalt);
   font-weight: 900;
-  box-shadow: inset 0 -3px 0 var(--f-cobalt);
 }
 
-/* 斜めの札(順位・難易度など) */
+/* 札(順位・難易度など) */
 .f-chip {
   display: inline-flex;
   align-items: center;
@@ -211,7 +227,7 @@ textarea:focus-visible,
   color: #fff;
   font-size: 13px;
   font-weight: 900;
-  clip-path: var(--f-slant-s);
+  border-radius: var(--f-r-s);
 }
 
 .f-chip-cobalt {
@@ -221,32 +237,6 @@ textarea:focus-visible,
 .f-chip-lime {
   background: var(--f-lime);
   color: var(--f-ink);
-}
-
-/* 四隅のかぎ括弧(映像・盤面の枠) */
-.f-corners {
-  position: relative;
-}
-
-.f-corners::before,
-.f-corners::after {
-  content: "";
-  position: absolute;
-  inset: -8px;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--f-cobalt), var(--f-cobalt)) top left / 18px 3px no-repeat,
-    linear-gradient(var(--f-cobalt), var(--f-cobalt)) top left / 3px 18px no-repeat,
-    linear-gradient(var(--f-cobalt), var(--f-cobalt)) top right / 18px 3px no-repeat,
-    linear-gradient(var(--f-cobalt), var(--f-cobalt)) top right / 3px 18px no-repeat;
-}
-
-.f-corners::after {
-  background:
-    linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom left / 18px 3px no-repeat,
-    linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom left / 3px 18px no-repeat,
-    linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom right / 18px 3px no-repeat,
-    linear-gradient(var(--f-cobalt), var(--f-cobalt)) bottom right / 3px 18px no-repeat;
 }
 
 /* 文字だけのリンク */
@@ -270,12 +260,257 @@ textarea:focus-visible,
   box-shadow: inset 0 0 0 2px var(--f-ink);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .f-btn-primary {
-    transition: none;
-  }
+/* ---------- 音の設定 ---------- */
+
+.sound-settings {
+  display: grid;
+  gap: 12px;
 }
 
-:root.reduced-motion .f-btn-primary {
-  transition: none;
+.sound-settings-volume {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.sound-settings-volume input {
+  accent-color: var(--f-cobalt);
+}
+
+.sound-settings-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.sound-settings-switch button {
+  display: grid;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 4px 0 var(--f-side), inset 0 0 0 1px rgba(11, 13, 18, 0.1);
+  color: var(--f-ink);
+  font-family: var(--f-jp);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sound-settings-switch button b {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.sound-settings-switch button span {
+  font-size: 11px;
+  color: var(--f-label);
+}
+
+.sound-settings-switch button[aria-pressed="true"] {
+  background: var(--f-cobalt);
+  box-shadow: 0 4px 0 var(--f-side-cobalt);
+  color: #fff;
+}
+
+.sound-settings-switch button[aria-pressed="true"] span {
+  color: var(--f-cobalt-soft);
+}
+
+.sound-settings-switch button:active {
+  transform: translateY(3px);
+}
+
+.sound-settings-switch button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* ---------- 打って始める ---------- */
+
+.type-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.type-start-keys {
+  display: flex;
+  gap: 4px;
+}
+
+.type-start kbd {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 27px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 3px 0 #9aa8d8;
+  color: var(--f-ink);
+  font-family: var(--f-num);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.type-start kbd.is-typed {
+  transform: translateY(3px);
+  background: var(--f-lime);
+  box-shadow: none;
+}
+
+/* ---------- れんさの再生・ことば図鑑 ---------- */
+
+.replay {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 12px;
+  padding: 16px 18px 18px;
+  border-radius: 24px;
+  background: var(--f-cobalt);
+  box-shadow: 0 6px 0 var(--f-side-cobalt);
+  color: #fff;
+}
+
+.replay-head {
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.replay-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.replay-chain {
+  font-size: 40px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.9;
+  color: var(--f-lime);
+}
+
+.replay-canvas {
+  display: block;
+  border-radius: 12px;
+  box-shadow: 0 14px 26px -6px rgba(4, 12, 70, 0.6);
+}
+
+.replay-foot {
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.words-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px 18px;
+}
+
+.words-card p,
+.words-book p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--f-text);
+}
+
+.words-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--f-label);
+}
+
+.words-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--f-ink);
+}
+
+.words-head b {
+  font-size: 26px;
+  color: var(--f-ink);
+}
+
+.words-track {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #dfe3ec;
+}
+
+.words-track > span {
+  display: block;
+  height: 100%;
+  background: var(--f-cobalt);
+}
+
+.words-caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+}
+
+.words-caps li {
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: linear-gradient(#fff, #f1f4fa);
+  box-shadow: 0 3px 0 #a9b3c7, inset 0 0 0 1px rgba(11, 13, 18, 0.1);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.words-caps .words-more {
+  background: none;
+  box-shadow: none;
+  color: var(--f-label);
+}
+
+.words-book {
+  display: grid;
+  gap: 4px;
+}
+
+.words-book summary {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) 100px;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 0;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.words-book summary .f-num {
+  font-size: 20px;
+  text-align: right;
+}
+
+.words-book .words-caps {
+  max-height: 320px;
+  padding: 4px 4px 12px;
+  overflow-y: auto;
 }

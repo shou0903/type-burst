@@ -1,7 +1,7 @@
 /*
- * ホーム画面(D-120)。F案「中継番組の画面」:
- * 左=参加(見出し・主ボタン・難易度・めあて)/ 中央=実際のゲーム画面(実エンジンの自動プレイ)/ 右=ランキング。
- * 色と部品は f-base.css。ライムはこの画面では「始める」ボタンと首位だけに使う。
+ * ホーム画面(D-151)。青いデスクマットの上に、見出しと実際のゲーム盤面を並べる。
+ * その下に、ほかの遊び方とランキング。色と部品は f-base.css。
+ * ライムはこの画面では「始める」キーと首位だけに使う。
  */
 
 .screen.landing.fl {
@@ -25,8 +25,7 @@
 
 .fl .fl-head,
 .fl .fl-settings,
-.fl .fl-hero,
-.fl .fl-modes,
+.fl .fl-lower,
 .fl .ranking-recovery,
 .fl .fl-daily,
 .fl .fl-content,
@@ -119,7 +118,9 @@
 .fl .fl-title-track {
   display: block;
   width: 120px;
-  height: 4px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
   background: #d9dce2;
 }
 
@@ -137,8 +138,9 @@
 }
 
 .fl .fl-gear-on {
-  background: var(--f-ink);
-  color: #fff;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--f-side), inset 0 0 0 1px rgba(11, 13, 18, 0.1);
+  color: var(--f-cobalt);
 }
 
 /* ---------- 設定 ---------- */
@@ -148,8 +150,7 @@
   grid-template-columns: auto auto minmax(0, 1fr);
   gap: 28px;
   margin-top: 16px;
-  padding: 20px 24px;
-  box-shadow: inset 0 4px 0 var(--f-cobalt);
+  padding: 20px 24px 24px;
 }
 
 .fl .fl-settings-group {
@@ -178,15 +179,14 @@
 }
 
 .fl .fl-font-seg {
-  width: 210px;
-  box-shadow: inset 0 0 0 1px var(--f-line);
+  width: 230px;
 }
 
 /* データの引き継ぎ(旧部品を明るい地に合わせる) */
 .fl .data-transfer {
   margin: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   padding: 0 0 0 28px;
   background: transparent;
   box-shadow: inset 1px 0 0 var(--f-line);
@@ -201,7 +201,7 @@
 
 .fl .data-transfer-badge {
   border: 0;
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   background: var(--f-ink);
   color: #fff;
 }
@@ -209,14 +209,14 @@
 .fl .data-transfer-card,
 .fl .transfer-summary {
   border: 0;
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   background: #f4f5f7;
 }
 
 .fl .data-transfer-primary,
 .fl .data-transfer-secondary,
 .fl .data-transfer-copy {
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   font-family: var(--f-jp);
 }
 
@@ -234,13 +234,13 @@
 
 .fl .transfer-code {
   border: 1.5px solid var(--f-ink);
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   background: #fff;
   color: var(--f-ink);
 }
 
 .fl .transfer-input {
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   background: #fff;
 }
 
@@ -255,24 +255,32 @@
 
 .fl .transfer-modal {
   border: 0;
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   background: #fff;
   color: var(--f-ink);
-  box-shadow: inset 0 4px 0 var(--f-cobalt), 0 20px 60px rgba(11, 13, 18, 0.18);
+  box-shadow: 0 6px 0 var(--f-side), 0 20px 60px rgba(11, 13, 18, 0.18);
 }
 
 .fl .transfer-summary-accent {
-  box-shadow: inset 4px 0 0 var(--f-cobalt);
+  box-shadow: 0 4px 0 var(--f-cobalt);
 }
 
-/* ---------- ファーストビュー ---------- */
+/* ---------- ファーストビュー: デスクマット ---------- */
 
 .fl .fl-hero {
   display: grid;
-  grid-template-columns: minmax(296px, 360px) minmax(0, 560px) minmax(264px, 304px);
-  justify-content: space-between;
-  gap: 32px;
-  margin-top: 40px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 40px 56px;
+  width: min(1392px, calc(100% - 32px));
+  margin-top: 20px;
+  padding: 36px 44px 32px 56px;
+  border-radius: 32px;
+  background: var(--f-cobalt);
+  /* マットのふちの縫い目 */
+  outline: 2px dashed rgba(255, 255, 255, 0.28);
+  outline-offset: -11px;
+  color: #fff;
 }
 
 /* 左: 参加 */
@@ -282,71 +290,108 @@
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
-}
-
-.fl .fl-pitch > .f-lab {
-  margin: 0;
+  max-width: 620px;
 }
 
 .fl .fl-h1 {
-  margin: 10px 0 0;
+  margin: 0;
 }
 
 .fl .fl-h1-brand {
   display: block;
   font-size: 15px;
-  font-weight: 900;
-  color: var(--f-cobalt);
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  color: var(--f-cobalt-soft);
 }
 
 .fl .fl-h1-copy {
   display: block;
-  margin-top: 6px;
-  font-size: 42px;
+  margin-top: 8px;
+  font-family: "Dela Gothic One", var(--f-jp);
+  font-size: clamp(46px, 5.1vw, 74px);
   font-weight: 900;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-synthesis: none;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 
 .fl .fl-lede {
+  max-width: 36em;
   margin: 16px 0 0;
   font-size: 15px;
   font-weight: 500;
-  line-height: 1.8;
-  color: var(--f-text);
+  line-height: 1.75;
+  color: #e6ebff;
 }
 
 .fl .fl-lede strong {
   font-weight: 900;
-  color: var(--f-ink);
+  color: #fff;
 }
 
 .fl .fl-facts {
   display: flex;
-  gap: 6px;
-  margin: 14px 0 0;
+  gap: 18px;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .fl .fl-facts li {
-  padding: 4px 10px;
-  background: #fff;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.fl .fl-facts li + li {
+  padding-left: 18px;
+  border-left: 2px solid rgba(255, 255, 255, 0.3);
 }
 
 .fl .fl-play {
   margin-top: 22px;
-  min-height: 64px;
-  font-size: 22px;
+  min-height: 78px;
+  padding: 0 28px;
+  border-radius: 20px;
+  box-shadow: 0 9px 0 var(--f-side-lime), 0 20px 30px rgba(4, 12, 70, 0.35);
+  font-size: 27px;
+}
+
+.fl .fl-play:active {
+  transform: translateY(7px);
+  box-shadow: 0 2px 0 var(--f-side-lime);
+}
+
+.fl .fl-play .f-key {
+  font-size: 21px;
+}
+
+.fl .fl-pitch .type-start {
+  margin-top: 24px;
 }
 
 .fl .fl-tiers {
   display: grid;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 20px;
+}
+
+.fl .fl-tiers .f-seg {
+  background: rgba(4, 14, 90, 0.42);
+}
+
+.fl .fl-tiers .f-seg > button {
+  color: #fff;
+}
+
+.fl .fl-tiers .f-seg > button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.fl .fl-tiers .f-seg > button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 3px 0 #9aa8d8;
+  color: var(--f-cobalt);
 }
 
 .fl .fl-tier-hint {
@@ -356,18 +401,18 @@
   margin: 0;
   font-size: 13px;
   font-weight: 700;
-  color: var(--f-label);
+  color: var(--f-cobalt-soft);
 }
 
 .fl .fl-tier-hint b {
   font-size: 17px;
-  color: var(--f-ink);
+  color: #fff;
 }
 
 .fl .fl-focus {
   display: grid;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: 14px;
 }
 
 .fl .fl-focus-head {
@@ -383,39 +428,44 @@
   font-weight: 900;
 }
 
+.fl .fl-focus-head .f-lab {
+  color: var(--f-cobalt-soft);
+}
+
 .fl .fl-focus-options {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .fl .fl-focus-option {
   display: grid;
-  grid-template-columns: 86px minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  column-gap: 10px;
-  align-items: center;
-  padding: 8px 12px;
+  align-content: start;
+  gap: 3px;
+  padding: 10px 12px 11px;
   border: 0;
-  background: #fff;
-  color: var(--f-ink);
+  border-radius: 12px;
+  background: rgba(4, 14, 90, 0.42);
+  color: #fff;
   font-family: var(--f-jp);
   text-align: left;
   cursor: pointer;
 }
 
 .fl .fl-focus-option:hover {
-  box-shadow: inset 0 0 0 1px var(--f-line);
+  background: rgba(4, 14, 90, 0.62);
 }
 
 .fl .fl-focus-option[aria-pressed="true"] {
-  box-shadow: inset 4px 0 0 var(--f-cobalt), inset 0 0 0 1.5px var(--f-cobalt);
+  background: #fff;
+  box-shadow: 0 4px 0 #9aa8d8;
+  color: var(--f-ink);
 }
 
 .fl .fl-focus-label {
-  grid-row: 1 / 3;
   font-size: 12px;
   font-weight: 700;
-  color: var(--f-label);
+  color: var(--f-cobalt-soft);
 }
 
 .fl .fl-focus-option[aria-pressed="true"] .fl-focus-label {
@@ -425,20 +475,28 @@
 .fl .fl-focus-option b {
   font-size: 14px;
   font-weight: 900;
+  line-height: 1.35;
 }
 
 .fl .fl-focus-option small {
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--f-cobalt-soft);
+}
+
+.fl .fl-focus-option[aria-pressed="true"] small {
   color: var(--f-label);
 }
 
 .fl .fl-note-card {
   display: grid;
   gap: 6px;
-  margin-top: 16px;
+  margin-top: 20px;
   padding: 14px 18px;
+  border-radius: var(--f-r);
   background: #fff;
-  box-shadow: inset 4px 0 0 var(--f-cobalt);
+  box-shadow: 0 5px 0 #9aa8d8;
+  color: var(--f-ink);
 }
 
 .fl .fl-note-card b {
@@ -455,7 +513,6 @@
 /* 勝負リンク(D-123)で開いたときの案内 */
 .fl .fl-challenge {
   gap: 8px;
-  box-shadow: inset 4px 0 0 var(--f-lime), inset 0 0 0 1px rgba(11, 13, 18, 0.08);
 }
 
 .fl .fl-challenge-kicker {
@@ -550,72 +607,37 @@
 }
 
 .fl .fl-tutorial-link {
-  margin-top: 14px;
+  margin-top: 16px;
   align-self: flex-start;
+  color: #fff;
 }
 
-/* 中央: 実際のゲーム画面 */
+.fl .fl-tutorial-link:hover {
+  color: var(--f-lime);
+}
+
+/* 右: 実際のゲーム画面 */
 
 .fl .fl-feed {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  justify-items: stretch;
   min-width: 0;
-}
-
-.fl .fl-feed-band {
-  display: flex;
-  height: 44px;
-}
-
-.fl .fl-feed-chip {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  background: var(--f-ink);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 900;
-}
-
-.fl .fl-feed-title {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 18px;
-  background: var(--f-cobalt);
-  color: #fff;
-}
-
-.fl .fl-feed-title b {
-  font-size: 15px;
-  font-weight: 900;
-}
-
-.fl .fl-feed-title span {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--f-cobalt-soft);
-}
-
-.fl .fl-feed-frame {
-  display: flex;
-  justify-content: center;
-  margin-top: 8px;
-  padding: 10px 0;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px var(--f-line);
 }
 
 .fl .fl-feed-frame .attract-board-canvas {
   max-width: 100%;
   height: auto !important;
-  /* 旧デザインの角丸と暗い影(styles.css)を外す */
   border: 0;
-  border-radius: 0;
-  box-shadow: none;
+  border-radius: 21px;
+  box-shadow: 0 26px 44px -8px rgba(4, 12, 70, 0.55);
+}
+
+.fl .fl-feed-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--f-cobalt-soft);
+  text-align: center;
 }
 
 /* 打った所と残りのローマ字 */
@@ -623,10 +645,10 @@
   display: flex;
   align-items: baseline;
   gap: 14px;
-  margin-top: 8px;
-  padding: 10px 16px;
+  margin-top: 14px;
+  padding: 9px 18px;
   border: 0;
-  border-radius: 0;
+  border-radius: 12px;
   background: var(--f-ink);
 }
 
@@ -685,8 +707,8 @@
 .fl .fl-tower-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 8px 0 0;
+  gap: 6px;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -697,8 +719,10 @@
   align-items: center;
   gap: 10px;
   height: 42px;
-  padding-right: 12px;
+  padding-right: 14px;
+  border-radius: 10px;
   background: #fff;
+  box-shadow: 0 2px 0 var(--f-side);
 }
 
 .fl .fl-rank {
@@ -709,7 +733,7 @@
   background: var(--f-cobalt);
   color: #fff;
   font-size: 18px;
-  clip-path: var(--f-slant-s);
+  border-radius: 10px 0 0 10px;
 }
 
 .fl .fl-rank-top {
@@ -740,7 +764,7 @@
 }
 
 .fl .fl-row-mine {
-  box-shadow: inset 0 0 0 2px var(--f-cobalt);
+  box-shadow: 0 0 0 2.5px var(--f-cobalt);
 }
 
 .fl .fl-row-viewer {
@@ -757,6 +781,7 @@
   gap: 10px;
   margin: 8px 0 0;
   padding: 16px;
+  border-radius: var(--f-r);
   background: #fff;
   font-size: 14px;
   color: var(--f-text);
@@ -779,22 +804,29 @@
 
 /* ---------- ほかの遊び方 ---------- */
 
+.fl .fl-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+  gap: 32px;
+  margin-top: 40px;
+}
+
 .fl .fl-modes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 48px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
 }
 
 .fl .fl-mode {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: 176px;
-  padding: 18px 20px;
+  min-height: 200px;
+  padding: 22px 24px 24px;
   border: 0;
-  border-radius: 0;
+  border-radius: 20px;
   background: #fff;
+  box-shadow: 0 6px 0 var(--f-side);
   color: var(--f-ink);
   font-family: var(--f-jp);
   text-align: left;
@@ -804,8 +836,13 @@
   cursor: pointer;
 }
 
-.fl button.fl-mode:hover {
-  box-shadow: inset 0 0 0 2px var(--f-ink);
+.fl button.fl-mode:hover .fl-mode-foot {
+  color: var(--f-cobalt);
+}
+
+.fl button.fl-mode:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--f-side);
 }
 
 .fl .fl-mode-head {
@@ -835,12 +872,9 @@
 }
 
 .fl .fl-mode-daily {
-  background: var(--f-cobalt);
+  background: var(--f-ink);
+  box-shadow: 0 6px 0 #000;
   color: #fff;
-}
-
-.fl .fl-mode-daily:hover {
-  box-shadow: inset 0 0 0 2px var(--f-ink);
 }
 
 .fl .fl-mode-daily:disabled {
@@ -878,10 +912,6 @@
 
 .fl .fl-mode-time {
   font-size: 40px;
-}
-
-.fl .fl-mode-cpu .f-seg {
-  box-shadow: inset 0 0 0 1px var(--f-line);
 }
 
 .fl .fl-mode-go {
@@ -952,8 +982,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 18px;
+  width: 26px;
+  height: 22px;
+  border-radius: 5px;
   color: #fff;
   font-size: 11px;
   font-style: normal;
@@ -969,15 +1000,15 @@
 .fl .ranking-recovery {
   margin: 24px auto 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   background: #fff;
   color: var(--f-ink);
-  box-shadow: inset 4px 0 0 var(--f-amber);
+  box-shadow: 0 4px 0 var(--f-amber);
 }
 
 .fl .ranking-recovery .btn-secondary {
   border: 1.5px solid var(--f-ink);
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   background: #fff;
   color: var(--f-ink);
 }
@@ -998,7 +1029,8 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 24px;
+  padding: 20px 28px;
+  border-radius: 20px 20px 0 0;
   background: var(--f-cobalt);
   color: #fff;
 }
@@ -1175,7 +1207,7 @@
   background: var(--f-cobalt);
   color: #fff;
   font-size: 16px;
-  clip-path: var(--f-slant-s);
+  border-radius: var(--f-r-s);
 }
 
 .fl .fd-rank-top {
@@ -1210,6 +1242,8 @@
   display: grid;
   gap: 10px;
   padding: 18px 24px;
+  border-radius: 0 0 20px 20px;
+  box-shadow: 0 6px 0 var(--f-side);
   background: #fff;
 }
 
@@ -1461,12 +1495,14 @@
 .fl .fl-content-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px 10px;
 }
 
 .fl .fl-content-links a {
   padding: 10px 16px;
+  border-radius: 10px;
   background: #fff;
+  box-shadow: 0 3px 0 var(--f-side);
   color: var(--f-ink);
   font-size: 14px;
   font-weight: 700;
@@ -1474,8 +1510,7 @@
 }
 
 .fl .fl-content-links a:hover {
-  background: var(--f-ink);
-  color: #fff;
+  color: var(--f-cobalt);
 }
 
 /* ---------- 遊び方・足もと ---------- */
@@ -1535,10 +1570,13 @@
  * 広告と重ならないようにする。1536px幅のノートPCでも広告と本文の間に20px以上残る。
  */
 @media (min-width: 1520px) {
+  .fl .fl-hero {
+    width: min(1392px, calc(100% - 376px));
+  }
+
   .fl .fl-head,
   .fl .fl-settings,
-  .fl .fl-hero,
-  .fl .fl-modes,
+  .fl .fl-lower,
   .fl .ranking-recovery,
   .fl .fl-daily,
   .fl .fl-content,
@@ -1563,15 +1601,18 @@
   }
 
   .fl .fl-hero {
-    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+    gap: 32px;
+    padding: 32px 32px 28px 36px;
   }
 
-  .fl .fl-tower {
-    grid-column: 1 / -1;
+  .fl .fl-focus-option small,
+  .fl .fl-focus-head .f-lab {
+    display: none;
   }
 
-  .fl .fl-modes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .fl .fl-lower {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1598,4 +1639,32 @@
   font-weight: 500;
   line-height: 1.6;
   color: var(--f-label);
+}
+
+/* ---------- 今日のチャレンジの細部をキーの形にそろえる(D-151) ---------- */
+
+.fl .fd-stat,
+.fl .fd-list li,
+.fl .fl-challenge-board li {
+  border-radius: 10px;
+}
+
+.fl .fd-stats {
+  gap: 10px;
+}
+
+.fl .fd-list {
+  gap: 5px;
+}
+
+.fl .fd-board > .f-band {
+  margin: 14px 14px 0;
+}
+
+.fl .fd-mine {
+  border-radius: 12px;
+}
+
+.fl .fl-routine li {
+  border-radius: 8px;
 }

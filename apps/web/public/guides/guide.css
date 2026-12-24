@@ -994,7 +994,7 @@ td {
 /* =====================================================================
  * 新デザイン(F案「中継番組の画面」D-120)。アプリ(src/f-base.css)と同じ色・書体・部品にそろえる。
  * 地 #ECEEF1 / 板 白 / 墨 #0B0D12 / コバルト #1238E8(リンク・選択・見出しの帯)/
- * ライム #C6F432(1ページに1つの主な行動だけ)/ 赤 #E0321E(誤り)。角は丸めず、影とグラデーションを使わない。
+ * ライム #C6F432(1ページに1つの主な行動だけ)/ 赤 #E0321E(誤り)。部品はキーキャップの形(角丸と下側の厚み、D-151)。
  * ===================================================================== */
 
 :root {
@@ -1019,13 +1019,7 @@ td {
   --f-red: #e0321e;
   --f-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
   --f-jp: "Murecho", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
-  --f-slant: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
-}
-
-*,
-*::before,
-*::after {
-  border-radius: 0 !important;
+  --f-slant: none;
 }
 
 body {
@@ -1630,3 +1624,34 @@ body:has(.cta-button[href*="#play"]) .article-cta .cta-button[href^="/tools"] {
 .input-check .input-check-note { margin: 0; font-size: 13px; }
 /* 物理キーボードの状態を調べる欄なので、タッチだけの端末では出さない */
 @media (hover: none) and (pointer: coarse) { .input-check { display: none; } }
+
+/* ---------- 部品をキーキャップの形にする(D-151)。アプリの src/f-base.css と同じ ---------- */
+
+.primary-button {
+  border-radius: 14px;
+  background: linear-gradient(#d4ff4a, #bdee25);
+  box-shadow: 0 6px 0 #86ab10 !important;
+}
+
+.primary-button:hover {
+  background: linear-gradient(#dcff66, #c6f432);
+}
+
+.primary-button:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #86ab10 !important;
+}
+
+.secondary-button,
+.header-play {
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 0 #c3cad8, inset 0 0 0 1px rgba(11, 13, 18, 0.08) !important;
+}
+
+.secondary-button:hover,
+.header-play:hover {
+  background: #fff;
+  color: var(--f-cobalt);
+}

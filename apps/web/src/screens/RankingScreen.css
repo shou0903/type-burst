@@ -109,7 +109,7 @@
   height: 34px;
   padding: 0 14px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--f-r-s);
   background: transparent;
   color: var(--f-label);
   font-family: var(--f-jp);
@@ -185,7 +185,7 @@
   background: var(--f-cobalt);
   color: #fff;
   font-size: 19px;
-  clip-path: var(--f-slant);
+  border-radius: var(--f-r-s);
 }
 
 .fk .fk-row-leader .fk-rank {
@@ -263,7 +263,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  box-shadow: inset 4px 0 0 var(--f-red);
+  box-shadow: 0 4px 0 var(--f-red);
 }
 
 .fk .fk-status-error p {
@@ -398,4 +398,20 @@
 :root.high-contrast .fk .fk-mine-label,
 :root.high-contrast .fk .fk-mine-sub {
   color: inherit;
+}
+
+/* ---------- 板の形をキーにそろえる(D-151) ---------- */
+
+.fk .fk-you,
+.fk .fk-mine {
+  border-radius: 20px;
+  box-shadow: 0 6px 0 var(--f-side-cobalt);
+}
+
+.fk .fk-status {
+  border-radius: var(--f-r);
+}
+
+.fk kbd {
+  border-radius: 6px;
 }

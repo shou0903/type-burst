@@ -11,7 +11,7 @@ import {
 import { bandDuration, trackBehaviorEvent } from "../behaviorTelemetry";
 import type { GameFeature, TelemetryPropertiesMap } from "../telemetryContract";
 import { prismTargetOf, readingOf } from "../render/BoardRenderer";
-import { fingerForKey, keyCapLabel } from "../game/fingerGuide";
+import { KeyboardGuide } from "../components/KeyboardGuide";
 import "./GameScreen.css";
 
 interface Props {
@@ -376,7 +376,6 @@ export function GameScreen({
   const targetText = player?.targetDisplayText ?? null;
   const targetReading = targetText ? readingOf(targetText) : null;
   const nextKey = targetText ? (player?.remainingRomaji[0] ?? null) : null;
-  const nextFinger = nextKey ? fingerForKey(nextKey) : null;
   const timeMs =
     mode.type === "daily" && snapshot?.mode === "survival" && snapshot.timeLimitMs
       ? Math.max(0, snapshot.timeLimitMs - snapshot.elapsedMs)
@@ -499,56 +498,43 @@ export function GameScreen({
               </span>
             )}
           </div>
-          <div className="gf-stat">
-            <span className="gf-lab">{mode.type === "daily" ? "残り時間" : "時間"}</span>
-            <span className="gf-num">{formatTime(timeMs)}</span>
-          </div>
-          <div className="gf-stat">
-            <span className="gf-lab">れんさ</span>
-            <span>
-              <span className={`gf-num${player && player.currentChain > 0 ? " gf-num-live" : ""}`}>
-                {player?.currentChain ?? 0}
-              </span>
-              <span className="gf-lab gf-after">最大 {player?.maxChain ?? 0}</span>
-            </span>
-          </div>
-          <div className="gf-stat">
-            <span className="gf-lab">打つ速さ</span>
-            <span>
+          <div className="gf-stats">
+            <div className="gf-stat">
+              <span className="gf-lab">{mode.type === "daily" ? "残り時間" : "時間"}</span>
+              <span className="gf-num">{formatTime(timeMs)}</span>
+            </div>
+            <div className="gf-stat">
+              <span className="gf-lab">最大れんさ</span>
+              <span className={`gf-num${player && player.currentChain > 0 ? " gf-num-live" : ""}`}>{player?.maxChain ?? 0}</span>
+            </div>
+            <div className="gf-stat">
+              <span className="gf-lab">速さ（打/分）</span>
               <span className="gf-num">{Math.round(player?.kpm ?? 0)}</span>
-              <span className="gf-lab gf-after">打/分</span>
-            </span>
-          </div>
-          <div className="gf-stat">
-            <span className="gf-lab">正確さ</span>
-            <span>
+            </div>
+            <div className="gf-stat">
+              <span className="gf-lab">正確さ（%）</span>
               <span className="gf-num">{((player?.accuracy ?? 1) * 100).toFixed(1)}</span>
-              <span className="gf-lab gf-after">%</span>
-            </span>
-          </div>
-          <div className="gf-stat">
-            <span className="gf-lab">レベル</span>
-            <span className="gf-num">{levelText}</span>
-          </div>
-          <div
-            className={`gf-stat gf-streak badge-reserved${
-              player && player.perfectStreak >= 2 ? "" : " badge-hidden"
-            }`}
-          >
-            <span className="gf-lab">ノーミス連続</span>
-            <span className="gf-num">{player?.perfectStreak ?? 0}</span>
+            </div>
+            <div className="gf-stat">
+              <span className="gf-lab">レベル</span>
+              <span className="gf-num">{levelText}</span>
+            </div>
+            <div className={`gf-stat${player && player.perfectStreak >= 3 ? " gf-stat-hot" : ""}`}>
+              <span className="gf-lab">ノーミス連続</span>
+              <span className="gf-num">{player?.perfectStreak ?? 0}</span>
+            </div>
           </div>
 
           {specialKinds.length > 0 && (
-            <section className="gf-specials" aria-label="盤面にある特殊ブロック">
-              <span className="gf-lab">盤面の特殊ブロック</span>
+            <section className={`gf-specials${mode.type === "duel" ? " gf-specials-compact" : ""}`} aria-label="盤面にある特殊ブロック">
+              <span className="gf-lab gf-specials-title">盤面の特殊ブロック</span>
               <ul>
                 {specialKinds.map((kind) => (
                   <li key={kind}>
                     <span className={`gf-sb gf-sb-${kind}`} aria-hidden="true" />
                     <span className="gf-sb-text">
                       <b>{SPECIAL_INFO[kind].name}</b>
-                      <span>
+                      <span className="gf-sb-effect">
                         {kind === "prism" && prismTarget ? (
                           <>
                             打つと
@@ -587,6 +573,24 @@ export function GameScreen({
               <span className="gf-lab gf-goal-next">{challenge.next}</span>
             </section>
           )}
+          {mode.type === "duel" && (
+            <div className="gf-card gf-cpu">
+              <div className="gf-card-head">
+                <span className="gf-card-title">CPU</span>
+                <span
+                  className={`gf-lab cpu-incoming badge-reserved${
+                    snapshot?.mode === "duel" && snapshot.cpu.incomingGarbage > 0 ? "" : " badge-hidden"
+                  }`}
+                >
+                  じゃま ▼{snapshot?.mode === "duel" ? snapshot.cpu.incomingGarbage : 0}
+                </span>
+                <span className="gf-num gf-num-small">
+                  {snapshot?.mode === "duel" ? snapshot.cpu.score.toLocaleString("en-US") : 0}
+                </span>
+              </div>
+              <canvas ref={cpuCanvasRef} className="cpu-canvas" />
+            </div>
+          )}
         </section>
 
         <div className="gf-board">
@@ -603,7 +607,7 @@ export function GameScreen({
         </div>
 
         <section className="gf-desk" aria-label="入力">
-          <div className="gf-input" style={{ minHeight: `${Math.round(250 + Math.max(0, fontScale - 1) * 250)}px` }}>
+          <div className="gf-input" style={{ minHeight: `${Math.round(190 + Math.max(0, fontScale - 1) * 190)}px` }}>
             <span className="gf-lab gf-lab-dark">いま打っている言葉</span>
             {targetText ? (
               <>
@@ -629,16 +633,9 @@ export function GameScreen({
                 <span className="gf-word gf-word-hint">消したいブロックの言葉を、ローマ字で打つ</span>
               </>
             )}
-            <span className="gf-nextkey">
-              <span className={`gf-keycap${nextKey ? "" : " gf-keycap-empty"}`} aria-hidden="true">
-                {nextKey ? keyCapLabel(nextKey) : "―"}
-              </span>
-              <span>
-                <span className="gf-lab gf-lab-dark">次のキー</span>
-                <span className="gf-finger">{nextFinger ?? (nextKey ? "" : "ブロックを選ぶと表示")}</span>
-              </span>
-            </span>
           </div>
+
+          <KeyboardGuide nextKey={nextKey} typing={(player?.typedRomaji.length ?? 0) > 0} />
 
           <div
             className={`gf-card gf-burst${burstUsable ? " gf-burst-ready" : ""} burst-tier-${burstTier}`}
@@ -648,42 +645,29 @@ export function GameScreen({
                 : `TYPE BURSTのたまり具合 ${gaugePercent}%`
             }
           >
-            <div className="gf-card-head">
-              <span className="gf-card-title">TYPE BURST</span>
-              <span className="gf-lab">
-                {overdrive
-                  ? burstUsable
-                    ? `いま使うと ${burstRows}段`
-                    : `100まで あと ${Math.max(0, Math.ceil(100 - burstCharge))}`
-                  : burstUsable
-                    ? "使える"
-                    : `${gaugePercent}%`}
-              </span>
-            </div>
-            <div className="gf-gauge" aria-hidden="true">
+            <div className="gf-enter">
               <span
-                className="gf-gauge-fill"
+                className="gf-enter-fill"
                 style={{ width: `${overdrive ? (burstCharge / 150) * 100 : gaugePercent}%` }}
+                aria-hidden="true"
               />
               {overdrive && (
                 <>
-                  <i style={{ left: "66.667%" }} />
-                  <i style={{ left: "83.333%" }} />
+                  <i style={{ left: "66.667%" }} aria-hidden="true" />
+                  <i style={{ left: "83.333%" }} aria-hidden="true" />
                 </>
               )}
+              <span className="gf-enter-name">TYPE BURST</span>
+              <span className="gf-enter-key">{burstUsable ? "ENTER" : `${overdrive ? Math.floor(burstCharge) : gaugePercent}%`}</span>
             </div>
             <p className="gf-card-note">
-              {overdrive
-                ? burstTier === "max"
-                  ? "Enter で下の5段をまとめて吹き飛ばす。"
-                  : burstTier === "power"
-                    ? "Enter で下の4段を吹き飛ばす。150までためると5段。"
-                    : burstTier === "ready"
-                      ? "Enter で下の3段を吹き飛ばす。125までためると4段。"
-                      : "たまったら Enter で、下の3〜5段をまとめて吹き飛ばす。"
-                : burstUsable
-                  ? "Enter で下の段をまとめて吹き飛ばす。"
-                  : "たまったら Enter で、下の段をまとめて吹き飛ばす。"}
+              {burstUsable
+                ? overdrive
+                  ? burstTier === "max"
+                    ? "下の5段をまとめて吹き飛ばす"
+                    : `下の${burstRows}段を吹き飛ばす。ためると${burstRows + 1}段`
+                  : "下の段をまとめて吹き飛ばす"
+                : "たまったら Enter で、下の段を吹き飛ばす"}
             </p>
           </div>
 
@@ -732,24 +716,6 @@ export function GameScreen({
             )}
           </div>
 
-          {mode.type === "duel" && (
-            <div className="gf-card gf-cpu">
-              <div className="gf-card-head">
-                <span className="gf-card-title">CPU</span>
-                <span
-                  className={`gf-lab cpu-incoming badge-reserved${
-                    snapshot?.mode === "duel" && snapshot.cpu.incomingGarbage > 0 ? "" : " badge-hidden"
-                  }`}
-                >
-                  じゃま ▼{snapshot?.mode === "duel" ? snapshot.cpu.incomingGarbage : 0}
-                </span>
-                <span className="gf-num gf-num-small">
-                  {snapshot?.mode === "duel" ? snapshot.cpu.score.toLocaleString("en-US") : 0}
-                </span>
-              </div>
-              <canvas ref={cpuCanvasRef} className="cpu-canvas" />
-            </div>
-          )}
           {mode.type === "duel" && (
             <div
               className={`gf-alert gf-alert-red badge-reserved${

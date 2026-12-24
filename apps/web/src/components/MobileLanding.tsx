@@ -220,7 +220,7 @@ export function MobileLanding(): JSX.Element {
           <span className="fm-feed-chip">自動プレイ</span>
           <b>実際のゲーム画面</b>
         </div>
-        <div className="fm-feed-frame f-corners">
+        <div className="fm-feed-frame">
           <AttractBoard reducedMotion={reducedMotion} />
         </div>
       </div>

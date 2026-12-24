@@ -4,17 +4,11 @@
   padding-bottom: 32px;
 }
 
-.pt.fl .fl-hero {
-  grid-template-columns: minmax(296px, 420px) minmax(0, 560px);
-  justify-content: center;
-  gap: 48px;
-}
-
 .pt .pt-duel {
   display: grid;
   gap: 12px;
-  margin-top: 24px;
-  padding: 16px 18px;
+  margin-top: 20px;
+  padding: 14px 18px 18px;
 }
 
 .pt .pt-duel-head {

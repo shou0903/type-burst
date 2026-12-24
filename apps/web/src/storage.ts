@@ -11,6 +11,7 @@ import {
   mergeLifetimeProgress,
   type LifetimeProgress,
 } from "@type-burst/progression";
+import { isSwitchType, type SwitchType } from "./audio/keySounds";
 
 const SETTINGS_KEY = "typeblast.settings.v1";
 const RESULTS_KEY = "typeblast.results.v2";
@@ -78,6 +79,10 @@ function writeTutorialCompletionMarker(): void {
 
 export interface Settings {
   soundOn: boolean;
+  /** 効果音の大きさ(0.1〜1) */
+  volume: number;
+  /** 打鍵音の種類 */
+  switchType: SwitchType;
   reducedMotion: boolean;
   highContrast: boolean;
   fontScale: FontScale;
@@ -119,6 +124,8 @@ function prefersReducedMotion(): boolean {
 function defaultSettings(): Settings {
   return {
     soundOn: true,
+    volume: 0.8,
+    switchType: "tactile",
     // 仕様書§20: OS側のアニメーション削減設定を初回起動時の既定値に反映する
     reducedMotion: prefersReducedMotion(),
     highContrast: false,
@@ -150,7 +157,11 @@ export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return defaultSettings();
-    return { ...defaultSettings(), ...(JSON.parse(raw) as Partial<Settings>) };
+    const defaults = defaultSettings();
+    const merged = { ...defaults, ...(JSON.parse(raw) as Partial<Settings>) };
+    if (!isSwitchType(merged.switchType)) merged.switchType = defaults.switchType;
+    if (typeof merged.volume !== "number" || !(merged.volume >= 0 && merged.volume <= 1)) merged.volume = defaults.volume;
+    return merged;
   } catch {
     return defaultSettings();
   }

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { CpuDifficulty, SurvivalDifficulty } from "@type-burst/game-core";
 import { AttractBoard } from "../components/AttractBoard";
 import { RomajiTicker } from "../components/RomajiTicker";
+import { SoundSettings } from "../components/SoundSettings";
+import { TypeToStart } from "../components/TypeToStart";
 import type { GameMode } from "../game/GameController";
 import { FEED_RENDERER_OPTIONS } from "../render/BoardRenderer";
 import type { DuelRecord, FontScale, Settings } from "../storage";
@@ -25,7 +27,6 @@ const FONT_SCALES: ReadonlyArray<{ value: FontScale; label: string }> = [
   { value: 1.3, label: "特大" },
 ];
 const TOGGLES = [
-  { key: "soundOn", label: "効果音" },
   { key: "reducedMotion", label: "演出を控えめにする" },
   { key: "highContrast", label: "くっきり表示(ハイコントラスト)" },
   { key: "showFurigana", label: "漢字に読みがなを表示" },
@@ -39,6 +40,8 @@ interface Props {
   best: number;
   duelRecord: DuelRecord;
   onUpdateSettings: (patch: Partial<Settings>) => void;
+  onKeySound: () => void;
+  onPreviewSound: () => void;
   onSelectSurvival: (difficulty: SurvivalDifficulty) => void;
   onSelectCpu: (difficulty: CpuDifficulty) => void;
   onStart: (mode: GameMode) => void;
@@ -53,6 +56,8 @@ export function PortalHome({
   best,
   duelRecord,
   onUpdateSettings,
+  onKeySound,
+  onPreviewSound,
   onSelectSurvival,
   onSelectCpu,
   onStart,
@@ -99,7 +104,11 @@ export function PortalHome({
       {settingsOpen && (
         <section className="fl-settings f-card" aria-label="設定">
           <div className="fl-settings-group">
-            <span className="f-lab">音と表示</span>
+            <span className="f-lab">音</span>
+            <SoundSettings settings={settings} onUpdate={onUpdateSettings} onPreview={onPreviewSound} />
+          </div>
+          <div className="fl-settings-group">
+            <span className="f-lab">表示</span>
             {TOGGLES.map(({ key, label }) => (
               <label key={key} className="fl-check">
                 <input
@@ -131,7 +140,6 @@ export function PortalHome({
 
       <section className="fl-hero">
         <div className="fl-pitch">
-          <p className="f-lab">日本語タイピング × 連鎖パズル</p>
           <h1 className="fl-h1">
             <span className="fl-h1-brand">TYPE BURST（タイプバースト）</span>
             <span className="fl-h1-copy">
@@ -149,6 +157,7 @@ export function PortalHome({
             <span>{firstRun ? "30秒の練習から始める" : `${tier.label}で始める`}</span>
             <span className="f-key">ENTER</span>
           </button>
+          <TypeToStart onKey={onKeySound} onComplete={startMain} />
 
           <div className="fl-tiers">
             <div className="f-seg" role="group" aria-label="サバイバルの難易度">
@@ -208,13 +217,7 @@ export function PortalHome({
         </div>
 
         <section className="fl-feed" aria-label="実際のゲーム画面">
-          <div className="fl-feed-band">
-            <span className="fl-feed-chip">自動プレイ</span>
-            <span className="fl-feed-title">
-              <b>実際のゲーム画面</b>
-            </span>
-          </div>
-          <div className="fl-feed-frame f-corners">
+          <div className="fl-feed-frame">
             <AttractBoard reducedMotion={settings.reducedMotion} options={FEED_RENDERER_OPTIONS} />
           </div>
           <RomajiTicker reducedMotion={settings.reducedMotion} />

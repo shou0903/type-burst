@@ -1,3 +1,4 @@
+import { WordCollectionSection } from "../components/WordCollection";
 import { useEffect, useRef, useState } from "react";
 import type { FingerStat, KeyStat, SurvivalDifficulty, TypingAnalysis } from "@type-burst/game-core";
 import { titleProgressForScore, type LifetimeProgress } from "@type-burst/progression";
@@ -425,6 +426,8 @@ export function AnalysisScreen({
             </section>
           </>
         )}
+
+        <WordCollectionSection />
       </div>
     </div>
   );

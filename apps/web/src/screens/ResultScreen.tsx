@@ -1,3 +1,7 @@
+import { ReplayCard } from "../components/ReplayCard";
+import { WordGainCard } from "../components/WordCollection";
+import type { WordGain } from "../wordCollection";
+import type { ReplayClip } from "../game/replay";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SurvivalSummary, TypingAnalysis } from "@type-burst/game-core";
 import { titleProgressForScore, type LifetimeProgress } from "@type-burst/progression";
@@ -68,6 +72,7 @@ interface Props {
   onRetry: (mode: GameMode) => void;
   onBackToTitle: () => void;
   onShowAnalysis: (analysis: TypingAnalysis, recentHistory: StoredResult[]) => void;
+  wordGain?: WordGain;
 }
 
 const DIFFICULTY_LABELS = { easy: "弱い", normal: "ふつう", hard: "強い" } as const;
@@ -96,6 +101,7 @@ export function ResultScreen({
   onRetry,
   onBackToTitle,
   onShowAnalysis,
+  wordGain,
 }: Props): JSX.Element {
   const { ref, style } = useFitToViewport<HTMLDivElement>();
   const titleLabel = titleProgressForScore(progress.totalScore).current.label;
@@ -192,6 +198,7 @@ export function ResultScreen({
     return (
       <ChallengeResultScreen
         summary={result.summary}
+        replay={result.replay}
         challenge={result.challenge}
         titleLabel={titleLabel}
         displayScore={displayScore}
@@ -314,18 +321,27 @@ export function ResultScreen({
                   タイトルへ
                 </button>
               </div>
+
+              {focusProgress && (
+                <div className="fr-goals">
+                  <FocusResultCard progress={focusProgress} />
+                </div>
+              )}
             </section>
 
             <aside className="fr-side" aria-label="次の一戦へ">
+              {result.replay && <ReplayCard clip={result.replay} reducedMotion={motionReduced} />}
+              <div className="fr-side-list">
               <TitleCard label={titleLabel} />
-              {focusProgress && <FocusResultCard progress={focusProgress} />}
               <NextMatchGoalCard summary={nextMatchGoal} />
+              {wordGain && <WordGainCard gain={wordGain} />}
               <RankingSubmitBox summary={summary} />
               {dailyAttempts(dailyProgress, dailyChallengeId()) === 0 && (
                 <DailyInviteCard
                   onStart={() => handleRetry({ type: "daily", challengeId: dailyChallengeId(), ranked: true })}
                 />
               )}
+              </div>
             </aside>
           </div>
         </div>
@@ -393,7 +409,9 @@ export function ResultScreen({
             </div>
           </section>
 
-          <aside className="fr-side fr-vs-wrap" aria-labelledby="fr-vs-title">
+          <aside className="fr-side" aria-labelledby="fr-vs-title">
+            {result.replay && <ReplayCard clip={result.replay} reducedMotion={motionReduced} />}
+            <div className="fr-side-list fr-vs-wrap">
             <div className="f-band" id="fr-vs-title">あなた と CPU のくらべ</div>
             <table className="fr-vs">
               <thead>
@@ -420,6 +438,7 @@ export function ResultScreen({
                 ))}
               </tbody>
             </table>
+            </div>
           </aside>
         </div>
       </div>
@@ -612,6 +631,8 @@ function DailyResultScreen({
           </section>
 
           <aside className="fr-side">
+            {result.replay && <ReplayCard clip={result.replay} reducedMotion={motionReduced} />}
+            <div className="fr-side-list">
             <DailyRankingBox
               challengeId={result.challengeId}
               summary={summary}
@@ -621,6 +642,7 @@ function DailyResultScreen({
               attemptToken={result.attemptToken}
               onViewer={setViewer}
             />
+            </div>
           </aside>
         </div>
       </div>
@@ -1127,6 +1149,7 @@ function RankingBoard({ children }: { children: ReactNode }): JSX.Element {
  */
 function ChallengeResultScreen({
   summary,
+  replay,
   challenge,
   titleLabel,
   displayScore,
@@ -1136,6 +1159,7 @@ function ChallengeResultScreen({
   onShowAnalysis,
 }: {
   summary: SurvivalSummary;
+  replay?: ReplayClip;
   challenge: ChallengeRef;
   titleLabel: string;
   displayScore: number;
@@ -1242,8 +1266,11 @@ function ChallengeResultScreen({
           </section>
 
           <aside className="fr-side">
+            {replay && <ReplayCard clip={replay} reducedMotion={motionReduced} />}
+            <div className="fr-side-list">
             <TitleCard label={titleLabel} />
             <ChallengeBoardBox challenge={challenge} summary={summary} />
+            </div>
           </aside>
         </div>
       </div>

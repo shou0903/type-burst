@@ -32,7 +32,7 @@
     <meta property="og:image" content="https://type-burst.com/og-image-v4.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="TYPE BURST 日本語タイピング×連鎖パズル。実際のゲーム画面で4れんさが起きた瞬間" />
+    <meta property="og:image:alt" content="TYPE BURST 日本語タイピング×連鎖パズル。実際のゲーム画面で6れんさが起きた瞬間" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="TYPE BURST（タイプバースト）の遊び方｜つなげて消す無料パズルタイピング" />
     <meta
@@ -1479,7 +1479,7 @@
         --f-cobalt-soft: #c9d3fb;
         --f-lime: #c6f432;
         --f-num: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
-        --f-slant: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+        --f-slant: none;
         font-family: "Murecho", "Yu Gothic UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
         background: #eceef1;
         color: var(--ink);
@@ -1488,7 +1488,6 @@
       *,
       *::before,
       *::after {
-        border-radius: 0 !important;
         text-shadow: none !important;
       }
 
@@ -1844,6 +1843,14 @@
       .footer-links a:hover {
         color: var(--f-lime);
       }
+
+      /* 部品をキーキャップの形にする(D-151) */
+      .play-cta { border-radius: 14px; background: linear-gradient(#d4ff4a, #bdee25) !important; box-shadow: 0 6px 0 #86ab10 !important; }
+      .play-cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #86ab10 !important; }
+      .ghost-cta { border: 0 !important; border-radius: 12px; box-shadow: 0 5px 0 #c3cad8, inset 0 0 0 1px rgba(11, 13, 18, 0.08); }
+      .game-stage { border-radius: 24px; }
+      .game-stage::after { content: none !important; }
+      .game-stage .showcase-video, .game-stage .showcase-image { border-radius: 14px; }
     </style>
   </head>
   <body>
@@ -1892,11 +1899,11 @@
         </div>
 
         <div class="game-stage" aria-label="TYPE BURSTのゲーム盤面イメージ">
-          <video class="showcase-video" autoplay muted loop playsinline preload="metadata" poster="/media/hero-gameplay-poster.jpg" aria-label="TYPE BURSTの実際のゲーム画面を自動入力で録画した映像。「駅」を打って4連鎖し、TYPE BURSTを発動する場面">
+          <video class="showcase-video" autoplay muted loop playsinline preload="metadata" poster="/media/hero-gameplay-poster.jpg" aria-label="TYPE BURSTの実際のゲーム画面を自動入力で録画した映像。「鉛筆」を打って6連鎖し、フィーバーとTYPE BURSTで全消しする場面">
             <source src="/media/hero-gameplay.mp4" type="video/mp4" />
           </video>
-          <img class="showcase-image showcase-reduced-motion" src="/media/hero-gameplay-poster.jpg" width="960" height="600" alt="TYPE BURSTの実際のサバイバル画面。4連鎖が起きた瞬間" />
-          <p class="showcase-caption"><span>実際のゲーム画面</span>4連鎖からTYPE BURSTへ。</p>
+          <img class="showcase-image showcase-reduced-motion" src="/media/hero-gameplay-poster.jpg" width="960" height="600" alt="TYPE BURSTの実際のサバイバル画面。6連鎖が起きた瞬間" />
+          <p class="showcase-caption"><span>実際のゲーム画面</span>1語から6れんさ、全消しへ。</p>
           <div class="stage-top">
             <span><strong>SURVIVAL</strong> / NORMAL</span>
             <span class="stage-score">SCORE 84,620</span>

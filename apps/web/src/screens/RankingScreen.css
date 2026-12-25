@@ -402,7 +402,10 @@
 
 /* ---------- 板の形をキーにそろえる(D-151) ---------- */
 
-.fk .fk-you,
+.fk .fk-you {
+  border-radius: 20px;
+}
+
 .fk .fk-mine {
   border-radius: 20px;
   box-shadow: 0 6px 0 var(--f-side-cobalt);

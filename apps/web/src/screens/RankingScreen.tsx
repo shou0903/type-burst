@@ -310,7 +310,9 @@ export function RankingScreen({ onBack, initialDifficulty = "normal" }: Props): 
                 <p className="fk-mine-empty">
                   {state.status === "loading"
                     ? "読み込み中…"
-                    : "この難易度で遊んで記録を送ると、ここに順位が出ます。"}
+                    : view === "legacy"
+                      ? "以前の記録では、あなたの順位は出ません。「プレイヤーベスト」で確認できます。"
+                      : "この難易度で遊んで記録を送ると、ここに順位が出ます。"}
                 </p>
               )}
             </div>
@@ -318,11 +320,17 @@ export function RankingScreen({ onBack, initialDifficulty = "normal" }: Props): 
             <section className="fk-rules" aria-labelledby="fk-rules-title">
               <h2 id="fk-rules-title">ランキングのきまり</h2>
               <ul>
-                <li>難易度ごとに、ひとりの最高得点だけを掲載します</li>
-                <li>表は上位100件まで。100位より下の自己ベストも保存して順位を数えています</li>
-                <li>順位は、ほかの人の記録更新に合わせて自動で更新されます</li>
-                {view === "players" && (
+                {view === "legacy" ? (
                   <>
+                    <li>プレイヤー識別を入れる前の記録です。いま遊んだ記録は入りません</li>
+                    <li>同じ人の記録が複数並ぶことがあります</li>
+                    <li>表は上位100件までです</li>
+                  </>
+                ) : (
+                  <>
+                    <li>難易度ごとに、ひとりの最高得点だけを掲載します</li>
+                    <li>表は上位100件まで。100位より下の自己ベストも保存して順位を数えています</li>
+                    <li>順位は、ほかの人の記録更新に合わせて自動で更新されます</li>
                     <li>別の端末で同じ記録を使うには、設定の「データの引き継ぎ」を使ってください</li>
                     <li>同じ名前でも、別のプレイヤーの場合があります</li>
                   </>
